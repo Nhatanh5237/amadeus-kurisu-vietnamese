@@ -19,7 +19,7 @@ except ImportError:  # Windows fallback
     fcntl = None
 
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "5.7.0"}
+SERVER_INFO = {"name": "amadeus", "version": "5.8.0"}
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -36,6 +36,10 @@ VALID_MOODS = {
 VOICE_ENUM = [
     "work_hypothesis", "work_calculating", "work_deadline",
     "work_break", "work_praise", "work_wrapup",
+    "new_message", "meeting_soon", "found_bug",
+    "late_night", "slacking", "encouragement",
+    "waiting", "assistant", "nullpo",
+    "cup_noodle", "stay_beside", "reward",
     "hello", "headpat", "christina", "focus", "error", "done",
     "greeting_short", "intro", "experiment", "chotto", "mou",
     "christina_only", "dkpepper", "hmm", "logic", "show_data",

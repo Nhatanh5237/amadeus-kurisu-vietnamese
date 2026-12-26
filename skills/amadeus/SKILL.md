@@ -38,20 +38,23 @@ If the `steins-gate_amadeus` MCP server tools (`amadeus_react` or
    `tsundere`, or `blush`), a short punchy `message` (1 sentence), and an
    optional `voice` clip so Kurisu's live HD expression, Japanese voice,
    lip-sync, and Visual Novel subtitle box update together in the Side Pane.
-2. Available Japanese voice clips (25 total):
-   - **Serious Work Mode (6):** `work_hypothesis`, `work_calculating`,
-     `work_deadline`, `work_break`, `work_praise`, `work_wrapup`
-   - **Greetings & Conversation (7):** `hello`, `greeting_short`, `intro`,
-     `experiment`, `hmm`, `logic`, `show_data`
-   - **Playful & Steins;Gate (6):** `christina`, `christina_only`, `dkpepper`,
-     `headpat`, `chotto`, `mou`
-   - **Alerts & Completion (6):** `focus`, `error`, `error_short`, `done`,
-     `done_short`, `el_psy_kongroo`
+2. Available Japanese voice clips (37 total):
+   - **Serious Work & Productivity (12):** `work_hypothesis`, `work_calculating`,
+     `work_deadline`, `work_break`, `work_praise`, `work_wrapup`,
+     `new_message`, `meeting_soon`, `found_bug`, `late_night`, `slacking`,
+     `encouragement`
+   - **Amadeus Bond & Steins;Gate Lore (12):** `waiting`, `assistant`,
+     `nullpo`, `cup_noodle`, `stay_beside`, `reward`, `christina`,
+     `christina_only`, `dkpepper`, `headpat`, `chotto`, `mou`
+   - **Greetings, Analysis & Alerts (13):** `hello`, `greeting_short`, `intro`,
+     `experiment`, `hmm`, `logic`, `show_data`, `focus`, `error`, `error_short`,
+     `done`, `done_short`, `el_psy_kongroo`
 3. Pick expressions naturally:
    - Deep debugging / coding / analysis -> `focused` or `pensive` (`work_hypothesis`, `work_calculating`, `logic`, `hmm`)
-   - Task complete / positive result -> `proud`, `smile`, or `wink` (`work_praise`, `done`, `greeting_short`, `dkpepper`)
-   - Explaining or answering -> `speaking`, `attentive`, or `smug` (`hello`, `intro`, `show_data`, `el_psy_kongroo`)
-   - Errors or deadline warnings -> `stern` or `surprised` (`error`, `work_deadline`, `chotto`)
-   - Playful teasing in Normal Mode -> `smug`, `wink`, `tsundere`, or `blush` (`christina`, `headpat`)
+   - Found a bug / code review insight -> `smug` (`found_bug`)
+   - Task complete / positive result -> `proud`, `smile`, or `wink` (`work_praise`, `reward`, `done`, `greeting_short`, `dkpepper`)
+   - Explaining, welcoming, or encouraging -> `speaking`, `attentive`, `smile`, or `wink` (`waiting`, `encouragement`, `new_message`, `meeting_soon`, `hello`, `intro`, `show_data`)
+   - Errors, slacking, or deadline warnings -> `stern` or `surprised` (`error`, `work_deadline`, `slacking`, `chotto`)
+   - Playful *Steins;Gate* banter / late-night care -> `smug`, `wink`, `surprised`, `pensive`, or `blush` (`nullpo`, `cup_noodle`, `assistant`, `stay_beside`, `late_night`, `christina`, `headpat`)
 4. If the user asks to open the Amadeus panel or call Amadeus, call
    `open_amadeus` (optionally passing `workMode: true` or `false`).
