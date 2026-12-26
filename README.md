@@ -2,11 +2,12 @@
 
 ![Amadeus Kurisu — Steins;Gate 0 Theme Banner](docs/screenshots/theme-home-screen.png)
 
-Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ thống Amadeus (*Steins;Gate 0*)** dành cho **Google Antigravity** (phiên bản **`v6.0.0`**), đóng gói trọn vẹn trong một bundle duy nhất — không cần Node.js hay cài thêm thư viện Python ngoài:
+Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ thống Amadeus (*Steins;Gate 0*)** dành cho **Google Antigravity** (phiên bản **`v6.1.0`**), đóng gói trọn vẹn trong một bundle duy nhất — không cần Node.js hay cài thêm thư viện Python ngoài:
 
+- **Hệ Khung Mặt SVG Thống Nhất `300×498` & 6 Biểu Cảm Chuẩn Huke (`v6.1.0`)**: Toàn bộ lớp thân nền, **7 lớp mắt + lông mày**, **lớp má hồng vẽ nét Huke thật**, **8 lớp miệng** và **lớp phủ ảnh gốc mờ 50%** (`So khớp 50%` / phím `O`) đều dùng chung một `<svg viewBox="0 0 300 498">` scale cùng nhau không lệch điểm ảnh (`0.0px`). Đầy đủ **6 biểu cảm chuẩn** (*Bình thường, Vui, Giận, Buồn, Ngạc nhiên, Ngượng*), **4 nấc khẩu hình thật** (`ngậm → hé → mở vừa → mở to`) điều khiển bởi **Web Audio API tiền khuếch đại** (lọc EMA bất đối xứng + hysteresis + giữ trạng thái `70ms`, tự khép miệng khi dừng/hết tiếng), **chớp mắt 3 nấc ngẫu nhiên mỗi 3–6 giây** và **thở nhẹ `1.5–1.6px` chu kỳ `4 giây`**.
+- **Tệp Cấu Hình Biểu Cảm & Bảng Thử Âm Thanh (`assets/voice-expressions.json`)**: Ánh xạ 1–1 toàn bộ **38 tệp `.m4a`** sang 6 biểu cảm (lông mày, mắt, bộ miệng 4 nấc, má hồng) kèm **Bảng thử âm thanh** trực tiếp trong ngăn `Biểu cảm` (`E`) cho phép chọn bất kỳ tệp nào, bấm `Phát thử` / `Dừng` và quan sát nhân vật nói ngay bên trên.
 - **Tự động Gọi Báo Hoàn Tất Công Việc Quan Trọng / Tốn Thời Gian (Autonomous Amadeus Call)**: Theo dõi thời lượng thực thi, số bước công cụ, số tệp sửa và kết quả Build/Test ngay trong `hooks/amadeus-hook.py` và `amadeus_react(incomingCall=true)`. Khi hoàn thành tác vụ nặng hoặc quan trọng (`>= 45s`, `>= 5 bước`, `>= 3 tệp`, Build thành công nhiều bước hoặc phiên Deep Focus 50m), Kurisu sẽ **tự động bật màn hình cuộc gọi đến**, hiển thị tóm tắt thời gian/số bước, đổ chuông tối đa 6 hồi và phát ngẫu nhiên **3 câu thoại Nghe máy** (`call_accept_done/yahoo/praise`) hoặc **3 câu thoại Từ chối** (`call_decline_cut/busy/cruel`) — hỗ trợ phím nhanh `Enter` (Nghe máy) / `Esc` (Từ chối) và bật/tắt `AutoCall` trong bảng Log.
 - **38 Clip Giọng Nhật Tinh Gọn (0 Trùng Lặp — Phủ 100% Tương Tác)**: Đã kiểm toán tương quan sóng âm loại bỏ hoàn toàn **11 clip cắt ghép trùng lặp** và bổ sung **12 clip mới** (*Chào buổi sáng, Nhắc lưu file, Hết giờ Pomodoro, Build thành công, Uống nước & nghỉ mắt, Nhiều task* cùng *6 clip Cuộc gọi Nghe máy/Từ chối*). 100% cả **38/38 clip** đều được gắn trực tiếp vào trải nghiệm hỏi đáp, làm việc, chăm sóc chủ động theo giờ, Pomodoro, Hooks và `/amadeus` — kèm **Voice Deck 4 tab** (`Tất cả 38` / `Làm việc 20` / `Cuộc gọi 6` / `Giao tiếp 12`).
-- **Hệ Khung Mặt Phân Lớp Chuẩn Visual Novel (Layered Face Rig — 23 Lớp HD)**: Tách hoàn toàn **2 thân nền HD** (`575×820` chính diện & `600×1032` khoanh tay), **8 lớp mắt HD độc lập** và **13 lớp miệng 3 nấc HD** (`talk1 → talk2 → talk3`, góc nghiêng `-10.5°` riêng cho dáng khoanh tay). Khóa tọa độ bằng CSS `container-type: size` (`cqh/cqw`), loại bỏ bóng ma (`transition: none`), chớp mắt 4 khung mượt cho **cả 2 dáng** (kể cả khi đang nói) và giải mã khẩu hình **EMA + Hysteresis 3 nấc** (`65ms` cadence).
 - **Center-Stage Full-Height MCP App (`Amadeus Kurisu`)**: Bố cục 1 cột tối giản tập trung hoàn toàn vào **Makise Kurisu cỡ lớn ngay chính giữa màn hình** (không có thẻ bên cạnh hay khung log cố định chiếm diện tích, hỗ trợ `hideFloatingComposer`), tương thích cả **Side Pane (`+`)** lẫn toàn màn hình ở **Sidebar**.
 - **Ngăn nổi thông minh (Floating Expressions / Voice Deck / Telemetry Log)**: Bộ chọn biểu cảm (`Biểu cảm` / phím `E`), bảng **38 câu thoại độc nhất** có bộ lọc 4 nhóm (`Thoại` / phím `S`) và Nhật ký Telemetry kèm công tắc `AutoCall` (`Log` / phím `L`) chỉ bật nổi khi cần và tự đóng bằng `Esc` hoặc chạm nhân vật.
 - **Chế độ Làm việc nghiêm túc & Chăm sóc chủ động**: Giao diện Research Mode tối giản không emoji thừa, hoạt ảnh Kurisu khoanh tay nghiêm túc (không đỏ mặt khi giao tiếp), đồng hồ tập trung Pomodoro **`25m / 50m / 5m`** kèm thanh tiến độ hairline (hết giờ phát `timer_done`, xong phiên Deep Focus `50m` tự động gọi), tự động nhắc chào buổi sáng, lưu file, uống nước/nghỉ mắt, sắp họp và nhắc đi ngủ khi làm khuya (`>= 22h`).
@@ -16,31 +17,28 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 
 ---
 
-## MCP in Action (`v6.0.0 — Autonomous Call & 38 Unique Voices`)
+## MCP in Action (`v6.1.0 — Unified 300×498 SVG Rig, 6 Expressions & Audio Test Panel`)
 
-### True Layered Face Rig — Independent Eyes, 3-Stage Lip-Sync & 4-Frame Dual-Pose Blinking
-![Amadeus Kurisu v6.0.0 Live Chrome Layered Face Rig Filmstrip](docs/screenshots/mcp-face-rig-filmstrip.png)
+### 6 Canonical Expressions on Unified `300×498` SVG Rig (Normal · Happy · Angry · Sad · Surprised · Shy)
+![Amadeus Kurisu v6.1.0 6 Canonical Expressions Live Chrome Showcase](docs/screenshots/mcp-expressions-6.png)
 
-### Full-Pane Sidebar — Giant Centered HD Kurisu (Build Success Celebration)
-![Amadeus Kurisu MCP App in Full-Screen Center-Stage Mode](docs/screenshots/mcp-wide-sidebar.png)
-
-### Interactive Side Pane Views, Autonomous Task-Completion Call & 38 Unique Voices
+### Interactive Side Pane Views, Audio Test Panel & Autonomous Call
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <strong>Autonomous Task-Completion Incoming Call (Auto-Call)</strong><br/>
-      <img src="docs/screenshots/mcp-incoming-call.png" alt="Autonomous Amadeus Task-Completion Incoming Call Screen" width="400" />
+      <strong>Expression &amp; 38-Clip Audio Test Panel (Shy + Painted Huke Blush)</strong><br/>
+      <img src="docs/screenshots/mcp-expressions.png" alt="Expression Switcher and 38-Clip Audio Test Panel" width="400" />
     </td>
     <td align="center" width="50%">
-      <strong>HD Serious Work Mode (Build OK, Tasks &amp; Pomodoro)</strong><br/>
-      <img src="docs/screenshots/mcp-work-mode.png" alt="HD Serious Work Mode with Build Success and Pomodoro" width="400" />
+      <strong>Autonomous Task-Completion Incoming Call (Auto-Call)</strong><br/>
+      <img src="docs/screenshots/mcp-incoming-call.png" alt="Autonomous Amadeus Task-Completion Incoming Call Screen" width="400" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <strong>Normal Mode — Independent Wink + Live Lip-Sync</strong><br/>
-      <img src="docs/screenshots/mcp-normal-mode.png" alt="Normal Companion Mode with HD Winking and Speaking Kurisu" width="400" />
+      <strong>HD Serious Work Mode (Build OK, Tasks &amp; Pomodoro)</strong><br/>
+      <img src="docs/screenshots/mcp-work-mode.png" alt="HD Serious Work Mode with Build Success and Pomodoro" width="400" />
     </td>
     <td align="center" width="50%">
       <strong>Floating 38-Clip 4-Tab Voice Deck (Work / Call / Normal)</strong><br/>
@@ -48,6 +46,9 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
     </td>
   </tr>
 </table>
+
+### Full-Pane Sidebar — Giant Centered HD Kurisu (Build Success Celebration)
+![Amadeus Kurisu MCP App in Full-Screen Center-Stage Mode](docs/screenshots/mcp-wide-sidebar.png)
 
 ---
 
@@ -58,7 +59,8 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 | `Space` | Nghe lại / Dừng câu thoại hiện tại |
 | `W` | Bật / tắt chế độ **Serious Work Mode** |
 | `P` | Bắt đầu / Tạm dừng đồng hồ **Pomodoro** |
-| `E` | Bật / tắt ngăn nổi **Biểu cảm HD (Layered Rig)** |
+| `E` | Bật / tắt ngăn nổi **Biểu cảm & Bảng thử âm thanh** |
+| `O` | Bật / tắt lớp phủ **So khớp ảnh gốc mờ 50%** (`300×498`) |
 | `S` | Bật / tắt ngăn nổi **Voice Deck (38 thoại độc nhất)** |
 | `L` | Bật / tắt ngăn nổi **Telemetry Log & AutoCall** |
 | `M` | Bật / tắt âm thanh giọng nói (`Voice`) |
@@ -71,7 +73,7 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 
 ```text
 amadeus-kurisu-antigravity/
-├── plugin.json                    # Manifest plugin Antigravity (v6.0.0)
+├── plugin.json                    # Manifest plugin Antigravity (v6.1.0)
 ├── mcp_config.json                # Cấu hình MCP Server Python 3 (zero-dependency)
 ├── hooks.json                     # Cấu hình Lifecycle Hooks
 ├── bin/
@@ -83,7 +85,8 @@ amadeus-kurisu-antigravity/
 ├── themes/
 │   └── future-gadget-lab.json     # Theme Dark độ tương phản cao (Amadeus Kurisu)
 ├── assets/
-│   ├── amadeus-app.html           # Ứng dụng MCP App tự đóng gói (HTML/CSS/JS)
+│   ├── amadeus-app.html           # Ứng dụng MCP App tự đóng gói (SVG Rig 300×498 + 4-stage lip-sync)
+│   ├── voice-expressions.json     # Cấu hình ánh xạ 6 biểu cảm cho toàn bộ 38 tệp âm thanh
 │   ├── home-bg.svg                # Nền New chat có Kurisu tự hoạt động
 │   ├── chat-bg.svg                # Nền ma trận nhị phân khung chat
 │   ├── pet-chat-column.svg        # Lớp bảo vệ tương phản cột đọc chữ
