@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App."""
+"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v5.5.0)."""
+
+from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import json
 import os
 import pathlib
@@ -10,8 +13,13 @@ import sys
 import tempfile
 import time
 
+try:
+    import fcntl
+except ImportError:  # Windows fallback
+    fcntl = None
+
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "5.4.0"}
+SERVER_INFO = {"name": "amadeus", "version": "5.5.0"}
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -22,17 +30,35 @@ WORLDLINES = {
 }
 
 VALID_MOODS = {"attentive", "smile", "speaking", "tsundere", "focused", "blush"}
-VALID_VOICES = {
-    "", "hello", "headpat", "christina", "focus", "error", "done",
+VOICE_ENUM = [
+    "work_hypothesis", "work_calculating", "work_deadline",
+    "work_break", "work_praise", "work_wrapup",
+    "hello", "headpat", "christina", "focus", "error", "done",
     "greeting_short", "intro", "experiment", "chotto", "mou",
     "christina_only", "dkpepper", "hmm", "logic", "show_data",
     "error_short", "done_short", "el_psy_kongroo",
-    "work_hypothesis", "work_break", "work_deadline",
-    "work_calculating", "work_praise", "work_wrapup",
-}
+]
+VALID_VOICES = {""} | set(VOICE_ENUM)
+
+
+@contextmanager
+def state_lock(data_dir: pathlib.Path):
+    """Cross-process exclusive lock shared with hooks/amadeus-hook.py."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    if fcntl is None:
+        yield
+        return
+    lock_path = data_dir / "amadeus_hook.lock"
+    with open(lock_path, "w", encoding="utf-8") as fh:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 def default_state() -> dict:
+    now = time.time()
     return {
         "mood": "focused",
         "line": "「よし、まずは仮説を立てて検証に入りましょう。」 — Được rồi, trước tiên hãy lập giả thuyết rồi bắt đầu kiểm chứng nào.",
@@ -42,15 +68,18 @@ def default_state() -> dict:
         "worldlineName": "Steins Gate",
         "syncPercent": 99.94,
         "interactions": 0,
+        "pomodoroCount": 0,
+        "volume": 0.85,
         "workMode": True,
         "soundEnabled": True,
         "hookSoundEnabled": False,
         "agentStatus": "standby",
         "lastEvent": "Boot",
         "lastTool": "",
-        "updatedAt": time.time(),
+        "lastVoiceAt": 0.0,
+        "updatedAt": now,
         "log": [
-            {"t": time.time(), "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu [004]"}
+            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu [Lab 004]"}
         ],
     }
 
@@ -64,6 +93,15 @@ def load_state(state_path: pathlib.Path) -> dict:
                 st.update(saved)
         except Exception:
             pass
+    # Sanitize numeric invariants
+    try:
+        st["volume"] = max(0.0, min(1.0, round(float(st.get("volume", 0.85)), 2)))
+    except Exception:
+        st["volume"] = 0.85
+    try:
+        st["pomodoroCount"] = max(0, int(st.get("pomodoroCount", 0)))
+    except Exception:
+        st["pomodoroCount"] = 0
     return st
 
 
@@ -77,6 +115,21 @@ def save_state(state_path: pathlib.Path, state: dict) -> None:
     except Exception:
         try:
             os.unlink(tmp_name)
+        except OSError:
+            pass
+
+
+def stop_prior_afplay(data_dir: pathlib.Path) -> None:
+    pid_file = data_dir / "amadeus_afplay.pid"
+    if pid_file.exists():
+        try:
+            old_pid = int(pid_file.read_text(encoding="utf-8").strip())
+            if old_pid > 1:
+                os.kill(old_pid, signal.SIGTERM)
+        except Exception:
+            pass
+        try:
+            pid_file.unlink()
         except OSError:
             pass
 
@@ -116,6 +169,15 @@ def build_tools_list() -> list:
                         "type": "string",
                         "description": "Optional Divergence Meter value such as 1.048596.",
                     },
+                    "voice": {
+                        "type": "string",
+                        "enum": VOICE_ENUM,
+                        "description": "Optional Japanese voice clip to queue.",
+                    },
+                    "workMode": {
+                        "type": "boolean",
+                        "description": "Optional toggle for Serious Work Mode (true) vs Normal Mode (false).",
+                    },
                 },
                 "additionalProperties": False,
             },
@@ -123,7 +185,7 @@ def build_tools_list() -> list:
                 "ui": {"resourceUri": APP_URI},
                 "com.google.antigravity/ui": {
                     "entrypoints": [
-                        {"type": "aux_pane", "title": "Amadeus Kurisu"},
+                        {"type": "aux_pane", "title": "Amadeus Kurisu", "hideFloatingComposer": True},
                         {"type": "global", "title": "Amadeus Kurisu"},
                     ]
                 },
@@ -132,7 +194,7 @@ def build_tools_list() -> list:
         {
             "name": "amadeus_react",
             "title": "Update Amadeus Kurisu Expression",
-            "description": "Update Amadeus Makise Kurisu's expression, spoken dialogue line, and optional worldline in the interactive Amadeus side pane while chatting.",
+            "description": "Update Amadeus Makise Kurisu's expression, spoken dialogue line, voice clip, and optional worldline/workMode in the interactive Amadeus side pane while chatting.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -151,15 +213,12 @@ def build_tools_list() -> list:
                     },
                     "voice": {
                         "type": "string",
-                        "enum": [
-                            "hello", "headpat", "christina", "focus", "error", "done",
-                            "greeting_short", "intro", "experiment", "chotto", "mou",
-                            "christina_only", "dkpepper", "hmm", "logic", "show_data",
-                            "error_short", "done_short", "el_psy_kongroo",
-                            "work_hypothesis", "work_break", "work_deadline",
-                            "work_calculating", "work_praise", "work_wrapup",
-                        ],
+                        "enum": VOICE_ENUM,
                         "description": "Optional Japanese voice clip to play alongside Kurisu's reaction.",
+                    },
+                    "workMode": {
+                        "type": "boolean",
+                        "description": "Optional toggle for Serious Work Mode (true) vs Normal Mode (false).",
                     },
                 },
                 "required": ["mood", "message"],
@@ -169,7 +228,7 @@ def build_tools_list() -> list:
                 "ui": {"resourceUri": APP_URI},
                 "com.google.antigravity/ui": {
                     "entrypoints": [
-                        {"type": "aux_pane", "title": "Amadeus Kurisu"}
+                        {"type": "aux_pane", "title": "Amadeus Kurisu", "hideFloatingComposer": True}
                     ]
                 },
             },
@@ -183,14 +242,17 @@ def build_tools_list() -> list:
                 "properties": {
                     "action": {
                         "type": "string",
-                        "enum": ["poll", "interact", "settings"],
+                        "enum": ["poll", "interact", "settings", "pomodoro_complete", "clear_log"],
                     },
                     "mood": {"type": "string"},
                     "line": {"type": "string"},
+                    "voiceKey": {"type": "string"},
                     "worldline": {"type": "string"},
                     "eventLabel": {"type": "string"},
+                    "workMode": {"type": "boolean"},
                     "soundEnabled": {"type": "boolean"},
                     "hookSoundEnabled": {"type": "boolean"},
+                    "volume": {"type": "number"},
                 },
                 "additionalProperties": True,
             },
@@ -203,42 +265,48 @@ def build_tools_list() -> list:
 
 def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
     args = args if isinstance(args, dict) else {}
-    state = load_state(state_path)
+    data_dir = state_path.parent
     now = time.time()
 
     if name in ("open_amadeus", "amadeus_react"):
-        mood = args.get("mood")
-        message = args.get("message")
-        worldline = args.get("worldline")
-        voice = args.get("voice")
-        changed = False
+        with state_lock(data_dir):
+            state = load_state(state_path)
+            mood = args.get("mood")
+            message = args.get("message")
+            worldline = args.get("worldline")
+            voice = args.get("voice")
+            work_mode = args.get("workMode")
+            changed = False
 
-        if mood in VALID_MOODS:
-            state["mood"] = mood
-            changed = True
-        if isinstance(message, str) and message.strip():
-            state["line"] = message.strip()[:280]
-            changed = True
-        if isinstance(worldline, str) and worldline.strip():
-            wl = worldline.strip()[:12]
-            state["worldline"] = wl
-            state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
-            changed = True
-        if isinstance(voice, str) and voice in VALID_VOICES and voice:
-            state["voiceKey"] = voice
-            state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
-            state["lastVoiceAt"] = now
-            changed = True
+            if isinstance(work_mode, bool):
+                state["workMode"] = work_mode
+                changed = True
+            if mood in VALID_MOODS:
+                state["mood"] = mood
+                changed = True
+            if isinstance(message, str) and message.strip():
+                state["line"] = message.strip()[:280]
+                changed = True
+            if isinstance(worldline, str) and worldline.strip():
+                wl = worldline.strip()[:12]
+                state["worldline"] = wl
+                state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
+                changed = True
+            if isinstance(voice, str) and voice in VALID_VOICES and voice:
+                state["voiceKey"] = voice
+                state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
+                state["lastVoiceAt"] = now
+                changed = True
 
-        if changed:
-            state["updatedAt"] = now
-            state["lastEvent"] = "AgentReact" if name == "amadeus_react" else "Open"
-            log = state.get("log") if isinstance(state.get("log"), list) else []
-            log.append({"t": now, "ev": "AMADEUS", "msg": state["line"][:64]})
-            state["log"] = log[-14:]
-            save_state(state_path, state)
-        elif not state_path.exists():
-            save_state(state_path, state)
+            if changed:
+                state["updatedAt"] = now
+                state["lastEvent"] = "AgentReact" if name == "amadeus_react" else "Open"
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": "AMADEUS", "msg": state["line"][:72]})
+                state["log"] = log[-24:]
+                save_state(state_path, state)
+            elif not state_path.exists():
+                save_state(state_path, state)
 
         summary = (
             f"Amadeus Kurisu [{state['mood']}] (WL {state['worldline']}): {state['line']}"
@@ -250,48 +318,70 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
 
     if name == "amadeus_sync":
         action = str(args.get("action") or "poll")
-        if action == "interact":
-            mood = args.get("mood")
-            line = args.get("line")
-            worldline = args.get("worldline")
-            ev_label = str(args.get("eventLabel") or "TOUCH")[:12]
+        if action == "poll":
+            state = load_state(state_path)
+            return {
+                "content": [{"type": "text", "text": "ok"}],
+                "structuredContent": state,
+            }
 
-            if mood in VALID_MOODS:
-                state["mood"] = mood
-            if isinstance(line, str) and line.strip():
-                state["line"] = line.strip()[:280]
-            if isinstance(worldline, str) and worldline.strip():
-                wl = worldline.strip()[:12]
-                state["worldline"] = wl
-                state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
-            if isinstance(args.get("voiceKey"), str) and args["voiceKey"] in VALID_VOICES:
-                state["voiceKey"] = args["voiceKey"]
+        with state_lock(data_dir):
+            state = load_state(state_path)
+            if action == "interact":
+                mood = args.get("mood")
+                line = args.get("line")
+                worldline = args.get("worldline")
+                ev_label = str(args.get("eventLabel") or "TOUCH")[:12]
 
-            state["interactions"] = int(state.get("interactions", 0)) + 1
-            sync_val = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.01, 2))
-            state["syncPercent"] = sync_val
-            state["updatedAt"] = now
-            state["lastEvent"] = f"User:{ev_label}"
-            log = state.get("log") if isinstance(state.get("log"), list) else []
-            log.append({"t": now, "ev": ev_label, "msg": state["line"][:64]})
-            state["log"] = log[-14:]
-            save_state(state_path, state)
-        elif action == "settings":
-            if isinstance(args.get("workMode"), bool):
-                state["workMode"] = args["workMode"]
-            if isinstance(args.get("soundEnabled"), bool):
-                state["soundEnabled"] = args["soundEnabled"]
-            if isinstance(args.get("hookSoundEnabled"), bool):
-                state["hookSoundEnabled"] = args["hookSoundEnabled"]
-                if not args["hookSoundEnabled"]:
-                    pid_file = state_path.parent / "amadeus_afplay.pid"
-                    if pid_file.exists():
-                        try:
-                            os.kill(int(pid_file.read_text(encoding="utf-8").strip()), signal.SIGTERM)
-                        except Exception:
-                            pass
-            state["updatedAt"] = now
-            save_state(state_path, state)
+                if mood in VALID_MOODS:
+                    state["mood"] = mood
+                if isinstance(line, str) and line.strip():
+                    state["line"] = line.strip()[:280]
+                if isinstance(worldline, str) and worldline.strip():
+                    wl = worldline.strip()[:12]
+                    state["worldline"] = wl
+                    state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
+                if isinstance(args.get("voiceKey"), str) and args["voiceKey"] in VALID_VOICES:
+                    state["voiceKey"] = args["voiceKey"]
+
+                state["interactions"] = int(state.get("interactions", 0)) + 1
+                sync_val = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.01, 2))
+                state["syncPercent"] = sync_val
+                state["updatedAt"] = now
+                state["lastEvent"] = f"User:{ev_label}"
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": ev_label, "msg": state["line"][:72]})
+                state["log"] = log[-24:]
+                save_state(state_path, state)
+
+            elif action == "settings":
+                if isinstance(args.get("workMode"), bool):
+                    state["workMode"] = args["workMode"]
+                if isinstance(args.get("soundEnabled"), bool):
+                    state["soundEnabled"] = args["soundEnabled"]
+                if isinstance(args.get("volume"), (int, float)):
+                    state["volume"] = max(0.0, min(1.0, round(float(args["volume"]), 2)))
+                if isinstance(args.get("hookSoundEnabled"), bool):
+                    state["hookSoundEnabled"] = args["hookSoundEnabled"]
+                    if not args["hookSoundEnabled"]:
+                        stop_prior_afplay(data_dir)
+                state["updatedAt"] = now
+                save_state(state_path, state)
+
+            elif action == "pomodoro_complete":
+                state["pomodoroCount"] = int(state.get("pomodoroCount", 0)) + 1
+                state["syncPercent"] = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.02, 2))
+                state["updatedAt"] = now
+                state["lastEvent"] = "PomodoroComplete"
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": "POMO", "msg": f"Hoàn tất phiên tập trung #{state['pomodoroCount']}"})
+                state["log"] = log[-24:]
+                save_state(state_path, state)
+
+            elif action == "clear_log":
+                state["log"] = [{"t": now, "ev": "SYS", "msg": "Đã làm sạch nhật ký hoạt động"}]
+                state["updatedAt"] = now
+                save_state(state_path, state)
 
         return {
             "content": [{"type": "text", "text": "ok"}],

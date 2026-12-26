@@ -4,6 +4,11 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="${HOME}/.gemini/config/plugins/steins-gate"
 
+if ! command -v /usr/bin/python3 >/dev/null 2>&1 && ! command -v python3 >/dev/null 2>&1; then
+  echo "Error: Python 3.9+ is required to run the Amadeus MCP server and hooks." >&2
+  exit 1
+fi
+
 mkdir -p "${TARGET_DIR}"
 
 for item in plugin.json mcp_config.json hooks.json assets bin hooks skills themes; do
@@ -15,7 +20,7 @@ done
 
 chmod +x "${TARGET_DIR}/bin/amadeus-mcp-server.py" "${TARGET_DIR}/hooks/amadeus-hook.py"
 
-echo "Installed Amadeus Kurisu plugin to: ${TARGET_DIR}"
+echo "Installed Amadeus Kurisu plugin v5.5.0 to: ${TARGET_DIR}"
 echo "Next steps in Antigravity:"
 echo "  1. Open Settings > Appearance > Preset (or Plugins > Amadeus Kurisu) and apply theme 'Amadeus Kurisu'."
 echo "  2. Open the Side Pane (+) or Left Sidebar -> 'Amadeus Kurisu' (refresh MCP Servers or restart once if newly installed)."
