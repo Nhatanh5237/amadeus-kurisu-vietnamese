@@ -2,9 +2,9 @@
 
 ![Amadeus Kurisu — Steins;Gate 0 Theme Banner](docs/screenshots/theme-home-screen.png)
 
-Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ thống Amadeus (*Steins;Gate 0*)** dành cho **Google Antigravity** (phiên bản **`v5.8.0`**), đóng gói trọn vẹn trong một bundle duy nhất — không cần Node.js hay cài thêm thư viện Python ngoài:
+Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ thống Amadeus (*Steins;Gate 0*)** dành cho **Google Antigravity** (phiên bản **`v5.9.0`**), đóng gói trọn vẹn trong một bundle duy nhất — không cần Node.js hay cài thêm thư viện Python ngoài:
 
-- **13 Biểu cảm HD Sắc nét (Pixel-Locked, Zero-Jitter)**: Phục hồi độ phân giải cao toàn bộ nét vẽ cho cả tư thế chính diện (`575×820`) lẫn khoanh tay đủ cánh tay (`600×1032`) gồm **8 biểu cảm chính diện** (*Chính diện*, *Cười dịu*, *Nháy mắt `wink`*, *Cười tự tin `smug`*, *Suy tư `pensive`*, *Ngạc nhiên `surprised`*, chớp mắt & nói chuyện) và **5 biểu cảm khoanh tay** (*Tập trung*, *Khoanh tay cười tự tin `proud`*, *Nghiêm nghị `stern`*, chớp mắt & nói chuyện).
+- **Hệ Khung Mặt Phân Lớp Chuẩn Visual Novel (`v5.9.0` Layered Face Rig — 23 Lớp HD)**: Tách hoàn toàn **2 thân nền HD** (`575×820` chính diện & `600×1032` khoanh tay), **8 lớp mắt HD độc lập** (không làm nháy mắt khi nói chuyện) và **13 lớp miệng 3 nấc HD** (`talk1 → talk2 → talk3`, riêng góc nghiêng `-10.5°` cho dáng khoanh tay). Khóa tọa độ bằng CSS `container-type: size` (`cqh/cqw`) không lệch điểm ảnh ở mọi kích cỡ cửa sổ, loại bỏ hoàn toàn bóng ma (`transition: none`), chớp mắt 4 khung mượt cho **cả 2 dáng** (kể cả khi đang nói) và bộ giải mã khẩu hình **EMA + Hysteresis 3 nấc** (`65ms` cadence) triệt tiêu rung miệng 60Hz — đồng thời giảm dung lượng `amadeus-app.html` tới **778 KiB** (`3.21 MiB → 2.46 MiB`).
 - **Center-Stage Full-Height MCP App (`Amadeus Kurisu`)**: Bố cục 1 cột tối giản tập trung hoàn toàn vào **Makise Kurisu cỡ lớn ngay chính giữa màn hình** (không có thẻ bên cạnh hay khung log cố định chiếm diện tích, hỗ trợ `hideFloatingComposer`), tương thích cả **Side Pane (`+`)** lẫn toàn màn hình ở **Sidebar**.
 - **Ngăn nổi thông minh (Floating Expressions / Voice Deck / Telemetry Log)**: Bộ chọn biểu cảm (`Biểu cảm` / phím `E`), bảng **37 câu thoại** có bộ lọc (`Thoại` / phím `S`) và Nhật ký Telemetry (`Log` / phím `L`) chỉ bật nổi khi cần và tự đóng bằng `Esc` hoặc chạm nhân vật.
 - **Chế độ Làm việc nghiêm túc (Serious Work Mode)**: Giao diện Research Mode tối giản không emoji thừa, hoạt ảnh Kurisu khoanh tay nghiêm túc (tự chớp mắt & cử động miệng theo giọng nói thật, không đỏ mặt khi giao tiếp), đồng hồ tập trung Pomodoro **`25m / 50m / 5m`** kèm thanh tiến độ hairline, nút `Reset`, tự nhắc đi ngủ khi làm khuya (`>= 22h`) và giọng thưởng khi hoàn tất phiên.
@@ -15,12 +15,15 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 
 ---
 
-## MCP in Action (`v5.8.0 HD`)
+## MCP in Action (`v5.9.0 Layered Face Rig`)
+
+### True Layered Face Rig — Independent Eyes, 3-Stage Lip-Sync & 4-Frame Dual-Pose Blinking
+![Amadeus Kurisu v5.9.0 Live Chrome Layered Face Rig Filmstrip](docs/screenshots/mcp-face-rig-filmstrip.png)
 
 ### Full-Pane Sidebar — Giant Centered HD Kurisu (Proud Arms-Crossed Smile)
 ![Amadeus Kurisu MCP App in Full-Screen Center-Stage Mode](docs/screenshots/mcp-wide-sidebar.png)
 
-### Interactive Side Pane Views & 13 HD Expressions
+### Interactive Side Pane Views & Layered HD Expressions
 
 <table>
   <tr>
@@ -29,17 +32,17 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
       <img src="docs/screenshots/mcp-work-mode.png" alt="HD Serious Work Mode with Full Crossed Arms Kurisu and Pomodoro" width="400" />
     </td>
     <td align="center" width="50%">
-      <strong>Normal Mode — New HD Amadeus Wink</strong><br/>
-      <img src="docs/screenshots/mcp-normal-mode.png" alt="Normal Companion Mode with HD Winking Kurisu" width="400" />
+      <strong>Normal Mode — Independent Wink + Live Lip-Sync</strong><br/>
+      <img src="docs/screenshots/mcp-normal-mode.png" alt="Normal Companion Mode with HD Winking and Speaking Kurisu" width="400" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <strong>Floating Expression Switcher (13 HD Sprites)</strong><br/>
-      <img src="docs/screenshots/mcp-expressions.png" alt="Floating 13-Expression HD Switcher Overlay" width="400" />
+      <strong>Floating Expression Switcher (Layered HD Rig)</strong><br/>
+      <img src="docs/screenshots/mcp-expressions.png" alt="Floating Layered HD Rig Expression Switcher Overlay" width="400" />
     </td>
     <td align="center" width="50%">
-      <strong>Floating 37-Clip Voice Deck &amp; Lip-Sync</strong><br/>
+      <strong>Floating 37-Clip Voice Deck &amp; 3-Stage Lip-Sync</strong><br/>
       <img src="docs/screenshots/mcp-soundboard.png" alt="Floating 37-Clip Japanese Voice Deck Overlay" width="400" />
     </td>
   </tr>
@@ -54,7 +57,7 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 | `Space` | Nghe lại / Dừng câu thoại hiện tại |
 | `W` | Bật / tắt chế độ **Serious Work Mode** |
 | `P` | Bắt đầu / Tạm dừng đồng hồ **Pomodoro** |
-| `E` | Bật / tắt ngăn nổi **Biểu cảm HD (13 sprite)** |
+| `E` | Bật / tắt ngăn nổi **Biểu cảm HD (Layered Rig)** |
 | `S` | Bật / tắt ngăn nổi **Voice Deck (37 thoại)** |
 | `L` | Bật / tắt ngăn nổi **Telemetry Log** |
 | `M` | Bật / tắt âm thanh giọng nói (`Voice`) |
@@ -66,7 +69,7 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 
 ```text
 amadeus-kurisu-antigravity/
-├── plugin.json                    # Manifest plugin Antigravity (v5.8.0)
+├── plugin.json                    # Manifest plugin Antigravity (v5.9.0)
 ├── mcp_config.json                # Cấu hình MCP Server Python 3 (zero-dependency)
 ├── hooks.json                     # Cấu hình Lifecycle Hooks
 ├── bin/
