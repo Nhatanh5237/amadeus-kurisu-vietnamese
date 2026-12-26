@@ -187,7 +187,7 @@ def main() -> None:
             elif event == "PostToolUse":
                 state["lastTool"] = tool_name
                 if err:
-                    state["mood"] = "focused" if work_mode else "tsundere"
+                    state["mood"] = "stern"
                     state["agentStatus"] = "error"
                     state["line"] = f"「ちょっと、エラーが出てるわよ！ログを確認して。」 — Lỗi từ {tool_name or 'lệnh vừa rồi'}!"
                     if now - last_voice_at > 6.0:
@@ -197,7 +197,7 @@ def main() -> None:
                     state["agentStatus"] = "working"
                     entry = {"t": now, "ev": "OK", "msg": f"Hoàn tất {tool_name or 'tool'}"}
             elif event == "Stop":
-                state["mood"] = "focused" if work_mode else "smile"
+                state["mood"] = "proud" if work_mode else "wink"
                 state["agentStatus"] = "standby"
                 state["line"] = (
                     "「悪くない結果ね。さすがラボメン、見直したわ。」 — Kết quả không tệ đâu. Quả nhiên là Lab Mem."

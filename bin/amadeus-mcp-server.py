@@ -19,7 +19,7 @@ except ImportError:  # Windows fallback
     fcntl = None
 
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "5.6.0"}
+SERVER_INFO = {"name": "amadeus", "version": "5.7.0"}
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -29,7 +29,10 @@ WORLDLINES = {
     "1.048599": "Amadeus Synchronization",
 }
 
-VALID_MOODS = {"attentive", "smile", "speaking", "tsundere", "focused", "blush"}
+VALID_MOODS = {
+    "attentive", "smile", "speaking", "tsundere", "focused", "blush",
+    "wink", "smug", "pensive", "surprised", "proud", "stern",
+}
 VOICE_ENUM = [
     "work_hypothesis", "work_calculating", "work_deadline",
     "work_break", "work_praise", "work_wrapup",
@@ -201,7 +204,7 @@ def build_tools_list() -> list:
                     "mood": {
                         "type": "string",
                         "enum": sorted(VALID_MOODS),
-                        "description": "Kurisu's expression: attentive, smile, speaking, tsundere, focused, or blush.",
+                        "description": "Kurisu's expression: attentive, smile, wink, smug, pensive, surprised, speaking, focused, proud, stern, tsundere, or blush.",
                     },
                     "message": {
                         "type": "string",

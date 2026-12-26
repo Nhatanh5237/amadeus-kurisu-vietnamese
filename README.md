@@ -2,10 +2,11 @@
 
 ![Amadeus Kurisu — Steins;Gate 0 Theme Banner](docs/screenshots/theme-home-screen.png)
 
-Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ thống Amadeus (*Steins;Gate 0*)** dành cho **Google Antigravity** (phiên bản **`v5.6.0`**), đóng gói trọn vẹn trong một bundle duy nhất — không cần Node.js hay cài thêm thư viện Python ngoài:
+Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ thống Amadeus (*Steins;Gate 0*)** dành cho **Google Antigravity** (phiên bản **`v5.7.0`**), đóng gói trọn vẹn trong một bundle duy nhất — không cần Node.js hay cài thêm thư viện Python ngoài:
 
-- **Center-Stage Full-Height MCP App (`Amadeus Kurisu`)**: Bố cục 1 cột tối giản tập trung hoàn toàn vào **Makise Kurisu cỡ lớn ngay chính giữa màn hình** (không có thẻ bên cạnh hay khung log cố định chiếm diện tích, sử dụng ảnh gốc HD `507×748` và `hideFloatingComposer`), hỗ trợ cả **Side Pane (`+`)** lẫn toàn màn hình ở **Sidebar**.
-- **Ngăn nổi thông minh (Floating Voice Deck & Telemetry Log)**: Bảng 25 câu thoại có bộ lọc (`Thoại (25)` / phím `S`) và Nhật ký Telemetry (`Log` / phím `L`) chỉ bật nổi khi cần và tự đóng bằng `Esc` hoặc chạm nhân vật, nhường tối đa không gian cho nhân vật.
+- **13 Biểu cảm HD Sắc nét (Pixel-Locked, Zero-Jitter)**: Phục hồi độ phân giải cao toàn bộ nét vẽ cho cả tư thế chính diện (`575×820`) lẫn khoanh tay đủ cánh tay (`600×1032`) gồm **8 biểu cảm chính diện** (*Chính diện*, *Cười dịu*, *Nháy mắt `wink`*, *Cười tự tin `smug`*, *Suy tư `pensive`*, *Ngạc nhiên `surprised`*, chớp mắt & nói chuyện) và **5 biểu cảm khoanh tay** (*Tập trung*, *Khoanh tay cười tự tin `proud`*, *Nghiêm nghị `stern`*, chớp mắt & nói chuyện).
+- **Center-Stage Full-Height MCP App (`Amadeus Kurisu`)**: Bố cục 1 cột tối giản tập trung hoàn toàn vào **Makise Kurisu cỡ lớn ngay chính giữa màn hình** (không có thẻ bên cạnh hay khung log cố định chiếm diện tích, hỗ trợ `hideFloatingComposer`), tương thích cả **Side Pane (`+`)** lẫn toàn màn hình ở **Sidebar**.
+- **Ngăn nổi thông minh (Floating Expressions / Voice Deck / Telemetry Log)**: Bộ chọn biểu cảm (`Biểu cảm` / phím `E`), bảng 25 câu thoại có bộ lọc (`Thoại` / phím `S`) và Nhật ký Telemetry (`Log` / phím `L`) chỉ bật nổi khi cần và tự đóng bằng `Esc` hoặc chạm nhân vật.
 - **Chế độ Làm việc nghiêm túc (Serious Work Mode)**: Giao diện Research Mode tối giản không emoji thừa, hoạt ảnh Kurisu khoanh tay nghiêm túc (tự chớp mắt & cử động miệng theo giọng nói thật, không đỏ mặt khi giao tiếp), đồng hồ tập trung Pomodoro **`25m / 50m / 5m`** kèm thanh tiến độ hairline, nút `Reset` và đếm số phiên hoàn thành lưu bền vững.
 - **25 clip giọng Nhật + Voice Deck có bộ lọc & Thanh âm lượng**: Giải mã trực tiếp bằng Web Audio API `AnalyserNode` để khớp khẩu hình theo từng âm tiết; tích hợp bộ lọc **`Tất cả (25)` / `Làm việc (6)` / `Giao tiếp (19)`**, thanh chỉnh âm lượng (`Vol`) đồng bộ cả web lẫn `afplay`, bộ hiệu ứng *Steins;Gate* (Dk Pepper, Time Leap, Nixie Relay, chuông cuộc gọi Amadeus) và cơ chế chống lặp/chồng tiếng (`playGen`, `voiceNonce`, `fcntl.flock`).
 - **Lifecycle Hooks (`hooks.json`)**: Tự động đồng bộ trạng thái phiên làm việc (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop`) trực tiếp lên thẻ trạng thái (`ONLINE` / `THINKING` / `RUNNING` / `ERROR` / `FOCUS`) và nhật ký Telemetry có dấu thời gian.
@@ -14,32 +15,32 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 
 ---
 
-## MCP in Action (`v5.6.0`)
+## MCP in Action (`v5.7.0 HD`)
 
-### Full-Pane Sidebar — Giant Centered Kurisu Stage (Zero Side Clutter)
+### Full-Pane Sidebar — Giant Centered HD Kurisu (Proud Arms-Crossed Smile)
 ![Amadeus Kurisu MCP App in Full-Screen Center-Stage Mode](docs/screenshots/mcp-wide-sidebar.png)
 
-### Interactive Side Pane Views
+### Interactive Side Pane Views & 13 HD Expressions
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <strong>Serious Work Mode (Full-Height Kurisu &amp; Pomodoro)</strong><br/>
-      <img src="docs/screenshots/mcp-work-mode.png" alt="Serious Work Mode with Full-Height Arms-Crossed Kurisu and Pomodoro" width="400" />
+      <strong>HD Serious Work Mode (Full Crossed Arms &amp; Pomodoro)</strong><br/>
+      <img src="docs/screenshots/mcp-work-mode.png" alt="HD Serious Work Mode with Full Crossed Arms Kurisu and Pomodoro" width="400" />
     </td>
     <td align="center" width="50%">
-      <strong>Normal Companion Mode (Native HD Portrait)</strong><br/>
-      <img src="docs/screenshots/mcp-normal-mode.png" alt="Normal Companion Mode with Giant Centered HD Kurisu Portrait" width="400" />
+      <strong>Normal Mode — New HD Amadeus Wink</strong><br/>
+      <img src="docs/screenshots/mcp-normal-mode.png" alt="Normal Companion Mode with HD Winking Kurisu" width="400" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <strong>Floating 25-Clip Voice Deck Overlay</strong><br/>
-      <img src="docs/screenshots/mcp-soundboard.png" alt="Floating 25-Clip Japanese Voice Deck Overlay" width="400" />
+      <strong>Floating Expression Switcher (13 HD Sprites)</strong><br/>
+      <img src="docs/screenshots/mcp-expressions.png" alt="Floating 13-Expression HD Switcher Overlay" width="400" />
     </td>
     <td align="center" width="50%">
-      <strong>Amadeus Incoming Call Simulator</strong><br/>
-      <img src="docs/screenshots/mcp-incoming-call.png" alt="Amadeus Incoming Call Overlay" width="400" />
+      <strong>Floating 25-Clip Voice Deck &amp; Lip-Sync</strong><br/>
+      <img src="docs/screenshots/mcp-soundboard.png" alt="Floating 25-Clip Japanese Voice Deck Overlay" width="400" />
     </td>
   </tr>
 </table>
@@ -53,6 +54,7 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 | `Space` | Nghe lại / Dừng câu thoại hiện tại |
 | `W` | Bật / tắt chế độ **Serious Work Mode** |
 | `P` | Bắt đầu / Tạm dừng đồng hồ **Pomodoro** |
+| `E` | Bật / tắt ngăn nổi **Biểu cảm HD (13 sprite)** |
 | `S` | Bật / tắt ngăn nổi **Voice Deck (25 thoại)** |
 | `L` | Bật / tắt ngăn nổi **Telemetry Log** |
 | `M` | Bật / tắt âm thanh giọng nói (`Voice`) |
@@ -64,7 +66,7 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 
 ```text
 amadeus-kurisu-antigravity/
-├── plugin.json                    # Manifest plugin Antigravity (v5.6.0)
+├── plugin.json                    # Manifest plugin Antigravity (v5.7.0)
 ├── mcp_config.json                # Cấu hình MCP Server Python 3 (zero-dependency)
 ├── hooks.json                     # Cấu hình Lifecycle Hooks
 ├── bin/

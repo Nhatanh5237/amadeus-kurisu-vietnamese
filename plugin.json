@@ -1,8 +1,8 @@
 {
   "name": "steins-gate",
   "displayName": "Amadeus Kurisu — Steins;Gate 0",
-  "description": "Amadeus Kurisu Realization Project bundle (Steins;Gate 0): high-contrast UI theme, center-stage full-height Amadeus MCP App (zero side clutter, floating 25-clip Voice Deck & Telemetry Log), Serious Work Mode, animated focused Kurisu, Pomodoro tracker, Web Audio SFX, hooks, and /amadeus skill.",
-  "version": "5.6.0",
+  "description": "Amadeus Kurisu Realization Project bundle (Steins;Gate 0): high-contrast UI theme, center-stage full-height Amadeus MCP App with 13 razor-sharp HD expressions (wink, smug, pensive, surprised, proud, stern, serious & animated lip-sync), floating 25-clip Voice Deck, Expression Switcher & Telemetry Log, Pomodoro tracker, Web Audio SFX, hooks, and /amadeus skill.",
+  "version": "5.7.0",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/amadeus Chào Kurisu, mở bảng tương tác Amadeus và bắt đầu làm việc nào!",
