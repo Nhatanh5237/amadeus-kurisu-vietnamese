@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v5.9.0)."""
+"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v6.0.0)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ except ImportError:  # Windows fallback
     fcntl = None
 
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "5.9.0"}
+SERVER_INFO = {"name": "amadeus", "version": "6.0.0"}
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -33,17 +33,22 @@ VALID_MOODS = {
     "attentive", "smile", "speaking", "tsundere", "focused", "blush",
     "wink", "smug", "pensive", "surprised", "proud", "stern",
 }
+
+# 38 100% unique, zero-duplicate Japanese Makise Kurisu voice clips
 VOICE_ENUM = [
-    "work_hypothesis", "work_calculating", "work_deadline",
-    "work_break", "work_praise", "work_wrapup",
-    "new_message", "meeting_soon", "found_bug",
-    "late_night", "slacking", "encouragement",
-    "waiting", "assistant", "nullpo",
-    "cup_noodle", "stay_beside", "reward",
-    "hello", "headpat", "christina", "focus", "error", "done",
-    "greeting_short", "intro", "experiment", "chotto", "mou",
-    "christina_only", "dkpepper", "hmm", "logic", "show_data",
-    "error_short", "done_short", "el_psy_kongroo",
+    # Work, Productivity & Wellness (20)
+    "morning_greeting", "work_hypothesis", "work_calculating", "many_tasks",
+    "build_success", "save_reminder", "found_bug", "error", "focus",
+    "work_deadline", "slacking", "new_message", "meeting_soon", "timer_done",
+    "hydrate_rest", "work_break", "late_night", "encouragement", "work_praise",
+    "work_wrapup",
+    # Autonomous Task-Completion Calls (6: 3 Accept + 3 Decline)
+    "call_accept_done", "call_accept_yahoo", "call_accept_praise",
+    "call_decline_cut", "call_decline_busy", "call_decline_cruel",
+    # Amadeus Bond, Q&A & Steins;Gate Lore (12)
+    "hello", "waiting", "done", "headpat", "assistant", "christina_only",
+    "dkpepper", "nullpo", "cup_noodle", "stay_beside", "reward",
+    "el_psy_kongroo",
 ]
 VALID_VOICES = {""} | set(VOICE_ENUM)
 
@@ -71,6 +76,9 @@ def default_state() -> dict:
         "line": "「よし、まずは仮説を立てて検証に入りましょう。」 — Được rồi, trước tiên hãy lập giả thuyết rồi bắt đầu kiểm chứng nào.",
         "voiceKey": "work_hypothesis",
         "voiceNonce": 0,
+        "callNonce": 0,
+        "incomingCall": None,
+        "autoCallEnabled": True,
         "worldline": "1.048596",
         "worldlineName": "Steins Gate",
         "syncPercent": 99.94,
@@ -86,7 +94,7 @@ def default_state() -> dict:
         "lastVoiceAt": 0.0,
         "updatedAt": now,
         "log": [
-            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu [Lab 004]"}
+            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v6.0 [Lab 004]"}
         ],
     }
 
@@ -100,7 +108,6 @@ def load_state(state_path: pathlib.Path) -> dict:
                 st.update(saved)
         except Exception:
             pass
-    # Sanitize numeric invariants
     try:
         st["volume"] = max(0.0, min(1.0, round(float(st.get("volume", 0.85)), 2)))
     except Exception:
@@ -109,6 +116,7 @@ def load_state(state_path: pathlib.Path) -> dict:
         st["pomodoroCount"] = max(0, int(st.get("pomodoroCount", 0)))
     except Exception:
         st["pomodoroCount"] = 0
+    st["autoCallEnabled"] = bool(st.get("autoCallEnabled", True))
     return st
 
 
@@ -200,8 +208,8 @@ def build_tools_list() -> list:
         },
         {
             "name": "amadeus_react",
-            "title": "Update Amadeus Kurisu Expression",
-            "description": "Update Amadeus Makise Kurisu's expression, spoken dialogue line, voice clip, and optional worldline/workMode in the interactive Amadeus side pane while chatting.",
+            "title": "Update Amadeus Kurisu Expression & Autonomous Call",
+            "description": "Update Amadeus Makise Kurisu's expression, spoken dialogue line, Japanese voice clip, and optionally trigger an Amadeus Incoming Call when completing an important or time-consuming task.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -221,11 +229,23 @@ def build_tools_list() -> list:
                     "voice": {
                         "type": "string",
                         "enum": VOICE_ENUM,
-                        "description": "Optional Japanese voice clip to play alongside Kurisu's reaction.",
+                        "description": "Optional unique Japanese voice clip (38 total) to play alongside Kurisu's reaction.",
                     },
                     "workMode": {
                         "type": "boolean",
                         "description": "Optional toggle for Serious Work Mode (true) vs Normal Mode (false).",
+                    },
+                    "incomingCall": {
+                        "type": "boolean",
+                        "description": "Set true when completing an important or long-running task so Amadeus Kurisu automatically rings the user's Incoming Call screen.",
+                    },
+                    "callReason": {
+                        "type": "string",
+                        "description": "Short summary of the completed important task shown on Kurisu's Incoming Call screen.",
+                    },
+                    "elapsedSec": {
+                        "type": "number",
+                        "description": "Optional elapsed duration in seconds for the completed task.",
                     },
                 },
                 "required": ["mood", "message"],
@@ -243,13 +263,16 @@ def build_tools_list() -> list:
         {
             "name": "amadeus_sync",
             "title": "Sync Amadeus State",
-            "description": "App-only state persistence and live hook polling for the Amadeus UI.",
+            "description": "App-only state persistence and live hook/call polling for the Amadeus UI.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": {
                         "type": "string",
-                        "enum": ["poll", "interact", "settings", "pomodoro_complete", "clear_log"],
+                        "enum": [
+                            "poll", "interact", "settings", "pomodoro_complete",
+                            "clear_log", "trigger_call", "resolve_call",
+                        ],
                     },
                     "mood": {"type": "string"},
                     "line": {"type": "string"},
@@ -259,7 +282,10 @@ def build_tools_list() -> list:
                     "workMode": {"type": "boolean"},
                     "soundEnabled": {"type": "boolean"},
                     "hookSoundEnabled": {"type": "boolean"},
+                    "autoCallEnabled": {"type": "boolean"},
                     "volume": {"type": "number"},
+                    "callReason": {"type": "string"},
+                    "accepted": {"type": "boolean"},
                 },
                 "additionalProperties": True,
             },
@@ -283,6 +309,9 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
             worldline = args.get("worldline")
             voice = args.get("voice")
             work_mode = args.get("workMode")
+            trigger_call = bool(args.get("incomingCall"))
+            call_reason = str(args.get("callReason") or "").strip()[:140]
+            elapsed_sec = int(args.get("elapsedSec") or 0)
             changed = False
 
             if isinstance(work_mode, bool):
@@ -299,7 +328,22 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 state["worldline"] = wl
                 state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
                 changed = True
-            if isinstance(voice, str) and voice in VALID_VOICES and voice:
+
+            if trigger_call and state.get("autoCallEnabled", True):
+                call_nonce = int(state.get("callNonce") or 0) + 1
+                state["callNonce"] = call_nonce
+                state["incomingCall"] = {
+                    "active": True,
+                    "nonce": call_nonce,
+                    "reason": call_reason or state["line"][:90] or "Hoàn thành công việc quan trọng",
+                    "elapsedSec": max(0, elapsed_sec),
+                    "toolCount": 0,
+                    "editCount": 0,
+                    "hadBuildSuccess": False,
+                    "createdAt": now,
+                }
+                changed = True
+            elif isinstance(voice, str) and voice in VALID_VOICES and voice:
                 state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
@@ -307,17 +351,18 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
 
             if changed:
                 state["updatedAt"] = now
-                state["lastEvent"] = "AgentReact" if name == "amadeus_react" else "Open"
+                state["lastEvent"] = "AutoCall" if trigger_call else ("AgentReact" if name == "amadeus_react" else "Open")
                 log = state.get("log") if isinstance(state.get("log"), list) else []
-                log.append({"t": now, "ev": "AMADEUS", "msg": state["line"][:72]})
+                ev_tag = "CALL" if trigger_call else "AMADEUS"
+                log_msg = (call_reason or state["line"])[:72]
+                log.append({"t": now, "ev": ev_tag, "msg": log_msg})
                 state["log"] = log[-24:]
                 save_state(state_path, state)
             elif not state_path.exists():
                 save_state(state_path, state)
 
-        summary = (
-            f"Amadeus Kurisu [{state['mood']}] (WL {state['worldline']}): {state['line']}"
-        )
+        call_note = " [INCOMING CALL TRIGGERED]" if trigger_call else ""
+        summary = f"Amadeus Kurisu [{state['mood']}] (WL {state['worldline']}){call_note}: {state['line']}"
         return {
             "content": [{"type": "text", "text": summary}],
             "structuredContent": state,
@@ -366,6 +411,8 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["workMode"] = args["workMode"]
                 if isinstance(args.get("soundEnabled"), bool):
                     state["soundEnabled"] = args["soundEnabled"]
+                if isinstance(args.get("autoCallEnabled"), bool):
+                    state["autoCallEnabled"] = args["autoCallEnabled"]
                 if isinstance(args.get("volume"), (int, float)):
                     state["volume"] = max(0.0, min(1.0, round(float(args["volume"]), 2)))
                 if isinstance(args.get("hookSoundEnabled"), bool):
@@ -373,6 +420,45 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     if not args["hookSoundEnabled"]:
                         stop_prior_afplay(data_dir)
                 state["updatedAt"] = now
+                save_state(state_path, state)
+
+            elif action == "trigger_call":
+                call_nonce = int(state.get("callNonce") or 0) + 1
+                state["callNonce"] = call_nonce
+                reason = str(args.get("callReason") or "Hoàn thành phiên làm việc quan trọng")[:140]
+                state["incomingCall"] = {
+                    "active": True,
+                    "nonce": call_nonce,
+                    "reason": reason,
+                    "elapsedSec": max(0, int(args.get("elapsedSec") or 0)),
+                    "toolCount": 0,
+                    "editCount": 0,
+                    "hadBuildSuccess": False,
+                    "createdAt": now,
+                }
+                state["updatedAt"] = now
+                state["lastEvent"] = "CallTriggered"
+                save_state(state_path, state)
+
+            elif action == "resolve_call":
+                if isinstance(state.get("incomingCall"), dict):
+                    state["incomingCall"]["active"] = False
+                accepted = bool(args.get("accepted"))
+                mood = args.get("mood")
+                line = args.get("line")
+                vk = args.get("voiceKey")
+                if mood in VALID_MOODS:
+                    state["mood"] = mood
+                if isinstance(line, str) and line.strip():
+                    state["line"] = line.strip()[:280]
+                if isinstance(vk, str) and vk in VALID_VOICES and vk:
+                    state["voiceKey"] = vk
+                state["interactions"] = int(state.get("interactions", 0)) + 1
+                state["updatedAt"] = now
+                state["lastEvent"] = "CallAccepted" if accepted else "CallDeclined"
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": "CALL" if accepted else "WARN", "msg": state["line"][:72]})
+                state["log"] = log[-24:]
                 save_state(state_path, state)
 
             elif action == "pomodoro_complete":
@@ -426,7 +512,6 @@ def main() -> None:
         method = msg.get("method")
         params = msg.get("params") or {}
 
-        # Notifications have no id -> no response
         if req_id is None:
             continue
 

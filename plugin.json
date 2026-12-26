@@ -1,8 +1,8 @@
 {
   "name": "steins-gate",
   "displayName": "Amadeus Kurisu — Steins;Gate 0",
-  "description": "Amadeus Kurisu Realization Project bundle (Steins;Gate 0): high-contrast UI theme, center-stage full-height Amadeus MCP App with True Visual Novel Layered Face Rig (independent HD eye layers, 3-stage EMA hysteresis lip-sync & 4-frame dual-pose blinking), 37 Japanese Makise Kurisu voice clips, floating Voice Deck, Expression Switcher & Telemetry Log, Pomodoro tracker, Web Audio SFX, hooks, and /amadeus skill.",
-  "version": "5.9.0",
+  "description": "Amadeus Kurisu Realization Project bundle (Steins;Gate 0): high-contrast UI theme, center-stage Amadeus MCP App with 23-layer Visual Novel HD Face Rig (independent eyes, 3-stage EMA lip-sync & 4-frame dual-pose blinking), 38 unique zero-duplicate Japanese voice clips covering 100% of Q&A/work/care interactions, Autonomous Task-Completion Incoming Calls (6 Accept/Decline call clips), Pomodoro tracker, Web Audio SFX, smart lifecycle hooks, and /amadeus skill.",
+  "version": "6.0.0",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/amadeus Chào Kurisu, mở bảng tương tác Amadeus và bắt đầu làm việc nào!",
