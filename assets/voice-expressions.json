@@ -1,13 +1,19 @@
 {
-  "version": "6.1.0",
-  "description": "Cấu hình ánh xạ 6 biểu cảm chuẩn (lông mày, mắt, má, bộ miệng 4 nấc ngậm/hé/mở vừa/mở to) cho toàn bộ 38 tệp âm thanh Amadeus Makise Kurisu trên hệ tọa độ thống nhất 300x498.",
+  "version": "6.2.0",
+  "description": "Cấu hình ánh xạ 6 biểu cảm chân thực chuẩn Huke Steins;Gate 0 (lông mày, mắt, má hồng màu nước nhẹ, bộ miệng 4 nấc tiết chế ngậm/hé 14x4/mở vừa 17x6/mở rõ 17x10 — không mở quá to) cho toàn bộ 38 tệp âm thanh Amadeus Makise Kurisu trên hệ tọa độ SVG thống nhất 300x498.",
   "coordinateSystem": {
     "front": {
       "width": 300,
       "height": 498,
       "eyeBox": { "x": 82, "y": 126, "width": 136, "height": 52 },
       "cheekBox": { "x": 88, "y": 168, "width": 124, "height": 40 },
-      "mouthBox": { "x": 126, "y": 204, "width": 48, "height": 32 }
+      "mouthBox": { "x": 126, "y": 204, "width": 48, "height": 32 },
+      "mouthStagesPx": {
+        "closed": "13x2",
+        "small": "14x4",
+        "medium": "17x6",
+        "wide": "17x10"
+      }
     },
     "crossed": {
       "width": 600,
@@ -23,10 +29,10 @@
       "brows": "normal",
       "eyes": "open",
       "speakEyes": "open",
-      "mouthSet": { "closed": "smile", "small": "talk1", "medium": "talk2", "wide": "talk3" },
+      "mouthSet": { "closed": "neutral", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "media_1798298987614_2f1ff24a.png + media_1798292203674_66e14014.jpg"
+      "source": "media_1798298987614_2f1ff24a.png + media_1798292287887_517c215f.png"
     },
     "happy": {
       "id": "happy",
@@ -34,10 +40,11 @@
       "brows": "happy",
       "eyes": "happy",
       "speakEyes": "happy",
+      "afterSpeakEyes": "beam",
       "mouthSet": { "closed": "smile", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "kurisu_s3_happy_wide (image-generator) + media_1798292203674_66e14014.jpg"
+      "source": "media_1798292203674_66e14014.jpg + kurisu_s3_happy_open"
     },
     "angry": {
       "id": "angry",
@@ -48,18 +55,18 @@
       "mouthSet": { "closed": "angry", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "kurisu_s3_angry (image-generator)"
+      "source": "kurisu_real_angry_1798312789093.jpg (image-generator)"
     },
     "sad": {
       "id": "sad",
       "label": "Buồn",
       "brows": "sad",
-      "eyes": "closed",
-      "speakEyes": "half",
+      "eyes": "sad",
+      "speakEyes": "sad",
       "mouthSet": { "closed": "sad", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "media_1798292287887_517c215f.png + kurisu_s3_half_small (image-generator)"
+      "source": "kurisu_real_sad_1798312789068.jpg (image-generator)"
     },
     "surprised": {
       "id": "surprised",
@@ -67,10 +74,10 @@
       "brows": "surprised",
       "eyes": "surprised",
       "speakEyes": "surprised",
-      "mouthSet": { "closed": "surprised", "small": "talk1", "medium": "surprised", "wide": "talk3" },
+      "mouthSet": { "closed": "neutral", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "kurisu_s3_surprised (image-generator)"
+      "source": "kurisu_real_surprised_1798312852863.jpg (image-generator)"
     },
     "shy": {
       "id": "shy",
@@ -81,7 +88,7 @@
       "mouthSet": { "closed": "shy", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": true,
       "pose": "front",
-      "source": "kurisu_s3_shy_blush (image-generator, painted Huke cheek blush)"
+      "source": "kurisu_real_shy_1798312835388.jpg (image-generator, subtle watercolor Huke cheek blush)"
     }
   },
   "voices": {
@@ -100,7 +107,7 @@
     "meeting_soon":       { "file": "assets/voices/meeting_soon.m4a",       "expression": "happy",     "label": "Sắp họp" },
     "timer_done":         { "file": "assets/voices/timer_done.m4a",         "expression": "happy",     "label": "Hết giờ Pomodoro" },
     "hydrate_rest":       { "file": "assets/voices/hydrate_rest.m4a",       "expression": "happy",     "label": "Uống nước & nghỉ mắt" },
-    "work_break":         { "file": "assets/voices/work_break.m4a",         "expression": "sad",       "label": "Nhắc nghỉ ngơi" },
+    "work_break":         { "file": "assets/voices/work_break.m4a",         "expression": "shy",       "label": "Nhắc nghỉ ngơi" },
     "late_night":         { "file": "assets/voices/late_night.m4a",         "expression": "sad",       "label": "Nhắc ngủ sớm" },
     "encouragement":      { "file": "assets/voices/encouragement.m4a",      "expression": "happy",     "label": "Động viên" },
     "work_praise":        { "file": "assets/voices/work_praise.m4a",        "expression": "happy",     "label": "Khen kết quả" },

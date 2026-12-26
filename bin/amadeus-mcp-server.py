@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v6.1.0)."""
+"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v6.2.0)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ except ImportError:  # Windows fallback
     fcntl = None
 
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "6.1.0"}
+SERVER_INFO = {"name": "amadeus", "version": "6.2.0"}
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -32,6 +32,7 @@ WORLDLINES = {
 VALID_MOODS = {
     "attentive", "smile", "speaking", "tsundere", "focused", "blush",
     "wink", "smug", "pensive", "surprised", "proud", "stern",
+    "normal", "happy", "angry", "sad", "shy", "beam",
 }
 
 # 38 100% unique, zero-duplicate Japanese Makise Kurisu voice clips
@@ -94,7 +95,7 @@ def default_state() -> dict:
         "lastVoiceAt": 0.0,
         "updatedAt": now,
         "log": [
-            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v6.0 [Lab 004]"}
+            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v6.2 [Lab 004]"}
         ],
     }
 
