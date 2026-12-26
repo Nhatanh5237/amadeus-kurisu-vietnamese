@@ -20,7 +20,7 @@ done
 
 chmod +x "${TARGET_DIR}/bin/amadeus-mcp-server.py" "${TARGET_DIR}/hooks/amadeus-hook.py"
 
-echo "Installed Amadeus Kurisu plugin v5.5.0 to: ${TARGET_DIR}"
+echo "Installed Amadeus Kurisu plugin v5.6.0 to: ${TARGET_DIR}"
 echo "Next steps in Antigravity:"
 echo "  1. Open Settings > Appearance > Preset (or Plugins > Amadeus Kurisu) and apply theme 'Amadeus Kurisu'."
 echo "  2. Open the Side Pane (+) or Left Sidebar -> 'Amadeus Kurisu' (refresh MCP Servers or restart once if newly installed)."

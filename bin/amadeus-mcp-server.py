@@ -19,7 +19,7 @@ except ImportError:  # Windows fallback
     fcntl = None
 
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "5.5.0"}
+SERVER_INFO = {"name": "amadeus", "version": "5.6.0"}
 
 WORLDLINES = {
     "1.048596": "Steins Gate",

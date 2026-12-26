@@ -2,9 +2,10 @@
 
 ![Amadeus Kurisu — Steins;Gate 0 Theme Banner](docs/screenshots/theme-home-screen.png)
 
-Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ thống Amadeus (*Steins;Gate 0*)** dành cho **Google Antigravity** (phiên bản **`v5.5.0`**), đóng gói trọn vẹn trong một bundle duy nhất — không cần Node.js hay cài thêm thư viện Python ngoài:
+Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ thống Amadeus (*Steins;Gate 0*)** dành cho **Google Antigravity** (phiên bản **`v5.6.0`**), đóng gói trọn vẹn trong một bundle duy nhất — không cần Node.js hay cài thêm thư viện Python ngoài:
 
-- **Adaptive Interactive MCP App (`Amadeus Kurisu`)**: Tự động chuyển đổi linh hoạt giữa giao diện gọn nhẹ 1 cột ở **Side Pane (`+`)** và bố cục **Research Terminal 2 cột** khi mở toàn màn hình ở **Sidebar** (gắn sẵn bảng Voice Deck 25 thoại + Telemetry Log thời gian thực), hỗ trợ `hideFloatingComposer` để không bao giờ bị thanh nhập che khuất nút điều khiển.
+- **Center-Stage Full-Height MCP App (`Amadeus Kurisu`)**: Bố cục 1 cột tối giản tập trung hoàn toàn vào **Makise Kurisu cỡ lớn ngay chính giữa màn hình** (không có thẻ bên cạnh hay khung log cố định chiếm diện tích, sử dụng ảnh gốc HD `507×748` và `hideFloatingComposer`), hỗ trợ cả **Side Pane (`+`)** lẫn toàn màn hình ở **Sidebar**.
+- **Ngăn nổi thông minh (Floating Voice Deck & Telemetry Log)**: Bảng 25 câu thoại có bộ lọc (`Thoại (25)` / phím `S`) và Nhật ký Telemetry (`Log` / phím `L`) chỉ bật nổi khi cần và tự đóng bằng `Esc` hoặc chạm nhân vật, nhường tối đa không gian cho nhân vật.
 - **Chế độ Làm việc nghiêm túc (Serious Work Mode)**: Giao diện Research Mode tối giản không emoji thừa, hoạt ảnh Kurisu khoanh tay nghiêm túc (tự chớp mắt & cử động miệng theo giọng nói thật, không đỏ mặt khi giao tiếp), đồng hồ tập trung Pomodoro **`25m / 50m / 5m`** kèm thanh tiến độ hairline, nút `Reset` và đếm số phiên hoàn thành lưu bền vững.
 - **25 clip giọng Nhật + Voice Deck có bộ lọc & Thanh âm lượng**: Giải mã trực tiếp bằng Web Audio API `AnalyserNode` để khớp khẩu hình theo từng âm tiết; tích hợp bộ lọc **`Tất cả (25)` / `Làm việc (6)` / `Giao tiếp (19)`**, thanh chỉnh âm lượng (`Vol`) đồng bộ cả web lẫn `afplay`, bộ hiệu ứng *Steins;Gate* (Dk Pepper, Time Leap, Nixie Relay, chuông cuộc gọi Amadeus) và cơ chế chống lặp/chồng tiếng (`playGen`, `voiceNonce`, `fcntl.flock`).
 - **Lifecycle Hooks (`hooks.json`)**: Tự động đồng bộ trạng thái phiên làm việc (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop`) trực tiếp lên thẻ trạng thái (`ONLINE` / `THINKING` / `RUNNING` / `ERROR` / `FOCUS`) và nhật ký Telemetry có dấu thời gian.
@@ -13,28 +14,28 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 
 ---
 
-## MCP in Action (`v5.5.0`)
+## MCP in Action (`v5.6.0`)
 
-### Full-Pane Sidebar — 2-Column Research Terminal (Docked Voice Deck & Live Telemetry)
-![Amadeus Kurisu MCP App in Wide Sidebar Mode](docs/screenshots/mcp-wide-sidebar.png)
+### Full-Pane Sidebar — Giant Centered Kurisu Stage (Zero Side Clutter)
+![Amadeus Kurisu MCP App in Full-Screen Center-Stage Mode](docs/screenshots/mcp-wide-sidebar.png)
 
 ### Interactive Side Pane Views
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <strong>Serious Work Mode (Pomodoro Progress &amp; Volume)</strong><br/>
-      <img src="docs/screenshots/mcp-work-mode.png" alt="Serious Work Mode with Pomodoro Progress Bar, Volume Control, and Arms-Crossed Kurisu" width="400" />
+      <strong>Serious Work Mode (Full-Height Kurisu &amp; Pomodoro)</strong><br/>
+      <img src="docs/screenshots/mcp-work-mode.png" alt="Serious Work Mode with Full-Height Arms-Crossed Kurisu and Pomodoro" width="400" />
     </td>
     <td align="center" width="50%">
-      <strong>Normal Companion Mode &amp; Worldline Shift</strong><br/>
-      <img src="docs/screenshots/mcp-normal-mode.png" alt="Normal Companion Mode with Interactive Actions and Worldline Divergence" width="400" />
+      <strong>Normal Companion Mode (Native HD Portrait)</strong><br/>
+      <img src="docs/screenshots/mcp-normal-mode.png" alt="Normal Companion Mode with Giant Centered HD Kurisu Portrait" width="400" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <strong>Filterable 25-Clip Voice Deck</strong><br/>
-      <img src="docs/screenshots/mcp-soundboard.png" alt="Filterable 25-Clip Japanese Voice Deck Drawer" width="400" />
+      <strong>Floating 25-Clip Voice Deck Overlay</strong><br/>
+      <img src="docs/screenshots/mcp-soundboard.png" alt="Floating 25-Clip Japanese Voice Deck Overlay" width="400" />
     </td>
     <td align="center" width="50%">
       <strong>Amadeus Incoming Call Simulator</strong><br/>
@@ -52,9 +53,10 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 | `Space` | Nghe lại / Dừng câu thoại hiện tại |
 | `W` | Bật / tắt chế độ **Serious Work Mode** |
 | `P` | Bắt đầu / Tạm dừng đồng hồ **Pomodoro** |
-| `S` | Mở / đóng **Voice Deck (25 thoại)** *(ở chế độ Side Pane)* |
+| `S` | Bật / tắt ngăn nổi **Voice Deck (25 thoại)** |
+| `L` | Bật / tắt ngăn nổi **Telemetry Log** |
 | `M` | Bật / tắt âm thanh giọng nói (`Voice`) |
-| `Esc` | Đóng màn hình cuộc gọi / đóng Voice Deck / dừng âm thanh |
+| `Esc` | Đóng màn hình cuộc gọi / đóng ngăn nổi / dừng âm thanh |
 
 ---
 
@@ -62,7 +64,7 @@ Plugin tổng hợp lấy cảm hứng từ **Dự án Hiện thực hóa Hệ t
 
 ```text
 amadeus-kurisu-antigravity/
-├── plugin.json                    # Manifest plugin Antigravity (v5.5.0)
+├── plugin.json                    # Manifest plugin Antigravity (v5.6.0)
 ├── mcp_config.json                # Cấu hình MCP Server Python 3 (zero-dependency)
 ├── hooks.json                     # Cấu hình Lifecycle Hooks
 ├── bin/
@@ -108,7 +110,7 @@ Hoặc sao chép thủ công toàn bộ thư mục dự án (trừ `.git` và `d
 
 ### Sau khi cài đặt
 1. **Áp dụng Theme:** Vào **Settings > Appearance > Preset** (hoặc trang plugin **Amadeus Kurisu — Steins;Gate 0**) → chọn **Amadeus Kurisu**.
-2. **Mở bảng tương tác:** Nhấn dấu **`+`** trên thanh **Side Pane** bên phải → chọn **Amadeus Kurisu** (hoặc chọn ở thanh **Sidebar** bên trái cho giao diện Terminal 2 cột). Nếu là lần cài đầu tiên hoặc sau khi nâng cấp, làm mới **MCP Servers** hoặc khởi động lại Antigravity một lần.
+2. **Mở bảng tương tác:** Nhấn dấu **`+`** trên thanh **Side Pane** bên phải → chọn **Amadeus Kurisu** (hoặc mở toàn màn hình ở thanh **Sidebar** bên trái). Nếu là lần cài đầu tiên hoặc sau khi nâng cấp, làm mới **MCP Servers** hoặc khởi động lại Antigravity một lần.
 3. **Trò chuyện cùng Amadeus:** Gõ `/amadeus` trong khung chat.
 
 ---
