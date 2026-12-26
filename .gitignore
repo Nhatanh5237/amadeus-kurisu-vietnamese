@@ -1,0 +1,12 @@
+# Runtime plugin state & locks
+.data/
+amadeus_state.json
+*.pid
+*.lock
+*.tmp
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

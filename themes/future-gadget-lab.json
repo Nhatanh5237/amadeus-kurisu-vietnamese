@@ -1,0 +1,62 @@
+{
+  "id": "future-gadget-lab",
+  "label": "Amadeus Kurisu",
+  "mode": "dark",
+  "seeds": {
+    "background": "#070b10",
+    "foreground": "#f3f6fa",
+    "primary": "#f08c2e",
+    "primaryForeground": "#0d0803",
+    "codeForeground": "#67e8f9",
+    "sidebar": "#04070b",
+    "card": "#121821",
+    "homeGlow": "#126d8226",
+    "border": "#38bdf822",
+    "cardBorder": "#e88c3050",
+    "link": "#4cc2ff",
+    "success": "#4ade94",
+    "warning": "#f7b749",
+    "error": "#ff6675",
+    "sidebarStrong": "#020406",
+    "cardStrong": "#0f141c",
+    "borderStrong": "#38bdf840",
+    "cardBorderStrong": "#f08c2e7d"
+  },
+  "syntax": {
+    "comment": "#8e9db0",
+    "punctuation": "#b0becf",
+    "property": "#ffd080",
+    "deleted": "#ff6675",
+    "inserted": "#4ade94",
+    "tag": "#ff7a6b",
+    "constant": "#ffa64d",
+    "number": "#ffa64d",
+    "string": "#67e8f9",
+    "attrName": "#ffd080",
+    "builtin": "#4cc2ff",
+    "operator": "#cbd5e1",
+    "variable": "#f3f6fa",
+    "attrValue": "#67e8f9",
+    "keyword": "#f47296",
+    "function": "#4cc2ff",
+    "className": "#ffcf70",
+    "regex": "#4ade94"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/home-bg.svg",
+      "rendering": "auto",
+      "opacity": 0.96
+    },
+    "chat": {
+      "src": "assets/chat-bg.svg",
+      "rendering": "auto",
+      "opacity": 0.62
+    },
+    "chatColumn": {
+      "src": "assets/pet-chat-column.svg",
+      "rendering": "auto",
+      "opacity": 1
+    }
+  }
+}
