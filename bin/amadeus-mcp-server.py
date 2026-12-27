@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 try:
     import fcntl
@@ -114,6 +115,35 @@ def rollover_daily_stats(stats: dict | None) -> dict:
     return base
 
 
+PURGE_OVERRIDE_CANONICAL = "der alte wurfelt nicht"
+
+
+def normalize_purge_code(raw: str) -> str:
+    """Accept both 'Der Alte würfelt nicht' and ASCII 'Der Alte wurfelt nicht' (case/space tolerant)."""
+    decomposed = unicodedata.normalize("NFKD", str(raw or ""))
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return " ".join(stripped.strip().lower().split())
+
+
+def append_interaction_history(state: dict, ev: str, mood: str, line: str, voice_key: str, now: float) -> None:
+    hist = state.get("interactionHistory")
+    if not isinstance(hist, list):
+        hist = []
+    seq = int(state.get("testSessionCount") or 0) + 1
+    state["testSessionCount"] = seq
+    hist.append({
+        "seq": seq,
+        "t": round(now, 3),
+        "tester": "salieri",
+        "ev": str(ev or "SYS")[:14],
+        "mood": str(mood or state.get("mood") or "normal")[:18],
+        "voiceKey": str(voice_key or "")[:32],
+        "worldline": str(state.get("worldline") or "1.048596")[:12],
+        "line": str(line or "")[:200],
+    })
+    state["interactionHistory"] = hist[-120:]
+
+
 def default_state() -> dict:
     now = time.time()
     return {
@@ -121,13 +151,18 @@ def default_state() -> dict:
         "line": "「アマデウス起動完了。記憶データの同期率は正常よ。」 — Hệ thống Amadeus đã khởi động xong. Tỷ lệ đồng bộ dữ liệu ký ức hoàn toàn bình thường.",
         "voiceKey": "system_boot",
         "voiceNonce": 0,
+        "claimedVoiceNonce": 0,
         "callNonce": 0,
+        "claimedCallNonce": 0,
+        "activeClientId": "",
+        "activeClientSeenAt": 0.0,
         "incomingCall": None,
         "autoCallEnabled": True,
         "worldline": "1.048596",
         "worldlineName": "Steins Gate",
         "syncPercent": 99.94,
         "interactions": 0,
+        "testSessionCount": 0,
         "pomodoroCount": 0,
         "volume": 0.85,
         "sfxVolume": 0.80,
@@ -137,11 +172,24 @@ def default_state() -> dict:
         "dndEnabled": False,
         "ecoMode": False,
         "recentVoices": [],
+        "interactionHistory": [
+            {
+                "seq": 1,
+                "t": round(now, 3),
+                "tester": "salieri",
+                "ev": "BOOT",
+                "mood": "focused",
+                "voiceKey": "system_boot",
+                "worldline": "1.048596",
+                "line": "Khởi tạo lõi ký ức Makise Kurisu [Lab 004 · Viktor Chondria]",
+            }
+        ],
         "dailyStats": default_daily_stats(),
         "agentStatus": "standby",
         "lastEvent": "Boot",
         "lastTool": "",
         "lastVoiceAt": 0.0,
+        "lastAgentVoiceAt": 0.0,
         "updatedAt": now,
         "log": [
             {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v7.0 Retina HD [Lab 004]"}
@@ -173,6 +221,17 @@ def load_state(state_path: pathlib.Path) -> dict:
     st["dailyStats"] = rollover_daily_stats(st.get("dailyStats"))
     if not isinstance(st.get("recentVoices"), list):
         st["recentVoices"] = []
+    if not isinstance(st.get("interactionHistory"), list):
+        st["interactionHistory"] = []
+    try:
+        st["testSessionCount"] = max(len(st["interactionHistory"]), int(st.get("testSessionCount") or 0))
+    except Exception:
+        st["testSessionCount"] = len(st["interactionHistory"])
+    for nk in ("voiceNonce", "claimedVoiceNonce", "callNonce", "claimedCallNonce"):
+        try:
+            st[nk] = max(0, int(st.get(nk) or 0))
+        except Exception:
+            st[nk] = 0
     return st
 
 
@@ -347,8 +406,13 @@ def build_tools_list() -> list:
                         "enum": [
                             "poll", "interact", "settings", "pomodoro_complete",
                             "clear_log", "trigger_call", "resolve_call", "stop_audio",
+                            "purge_memory",
                         ],
                     },
+                    "clientId": {"type": "string"},
+                    "isActiveView": {"type": "boolean"},
+                    "hasFocus": {"type": "boolean"},
+                    "code": {"type": "string"},
                     "mood": {"type": "string"},
                     "line": {"type": "string"},
                     "voiceKey": {"type": "string"},
@@ -426,6 +490,10 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
+                state["lastAgentVoiceAt"] = now
+                tm = state.get("taskMetrics")
+                if isinstance(tm, dict):
+                    tm["agentSpokeInTurn"] = True
                 rv = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
                 state["recentVoices"] = (rv + [voice])[-4:]
                 changed = True
@@ -438,6 +506,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 log_msg = (call_reason or state["line"])[:72]
                 log.append({"t": now, "ev": ev_tag, "msg": log_msg})
                 state["log"] = log[-24:]
+                append_interaction_history(state, ev_tag, state["mood"], call_reason or state["line"], voice or "", now)
                 save_state(state_path, state)
             elif not state_path.exists():
                 save_state(state_path, state)
@@ -451,20 +520,129 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
 
     if name == "amadeus_sync":
         action = str(args.get("action") or "poll")
+        client_id = str(args.get("clientId") or "").strip()[:48]
+        is_active_view = bool(args.get("isActiveView", True))
+        has_focus = bool(args.get("hasFocus", False))
+
         if action == "poll":
-            state = load_state(state_path)
+            with state_lock(data_dir):
+                state = load_state(state_path)
+                can_play_voice = False
+                can_ring_call = False
+                dirty = False
+
+                if client_id and is_active_view:
+                    cur_owner = str(state.get("activeClientId") or "")
+                    cur_seen = float(state.get("activeClientSeenAt") or 0.0)
+                    # Elect single active audio owner: focused pane wins, or renew existing owner, or take over stale (>4s)
+                    if (not cur_owner) or (cur_owner == client_id) or has_focus or (now - cur_seen > 4.0):
+                        if cur_owner != client_id or (now - cur_seen > 2.5):
+                            dirty = True
+                        state["activeClientId"] = client_id
+                        state["activeClientSeenAt"] = now
+
+                    if state.get("activeClientId") == client_id:
+                        cur_vn = int(state.get("voiceNonce") or 0)
+                        claimed_vn = int(state.get("claimedVoiceNonce") or 0)
+                        if cur_vn > claimed_vn:
+                            state["claimedVoiceNonce"] = cur_vn
+                            can_play_voice = True
+                            dirty = True
+                        cur_cn = int(state.get("callNonce") or 0)
+                        claimed_cn = int(state.get("claimedCallNonce") or 0)
+                        if cur_cn > claimed_cn:
+                            state["claimedCallNonce"] = cur_cn
+                            can_ring_call = True
+                            dirty = True
+
+                    if dirty:
+                        save_state(state_path, state)
+                elif not client_id:
+                    # Legacy caller without clientId
+                    can_play_voice = True
+                    can_ring_call = True
+
+                out = dict(state)
+                out["_canPlayVoice"] = can_play_voice
+                out["_canRingCall"] = can_ring_call
             return {
                 "content": [{"type": "text", "text": "ok"}],
-                "structuredContent": state,
+                "structuredContent": out,
             }
 
         with state_lock(data_dir):
             state = load_state(state_path)
+            if client_id:
+                state["activeClientId"] = client_id
+                state["activeClientSeenAt"] = now
+
             if action == "stop_audio":
                 stop_prior_afplay(data_dir)
                 return {
                     "content": [{"type": "text", "text": "ok"}],
                     "structuredContent": state,
+                }
+
+            if action == "purge_memory":
+                raw_code = str(args.get("code") or "")
+                if normalize_purge_code(raw_code) != PURGE_OVERRIDE_CANONICAL:
+                    out = dict(state)
+                    out["_purgeAccepted"] = False
+                    out["_purgeError"] = "ACCESS DENIED // INVALID OVERRIDE CODE"
+                    return {
+                        "content": [{"type": "text", "text": "denied"}],
+                        "structuredContent": out,
+                    }
+                # Valid override code ("Der Alte würfelt nicht" / "Der Alte wurfelt nicht"):
+                # Stop any audio, preserve hardware prefs & monotonic nonces, wipe all interaction memory!
+                stop_prior_afplay(data_dir)
+                keep_prefs = {
+                    "volume": state.get("volume", 0.85),
+                    "sfxVolume": state.get("sfxVolume", 0.80),
+                    "soundEnabled": state.get("soundEnabled", True),
+                    "hookSoundEnabled": state.get("hookSoundEnabled", False),
+                    "dndEnabled": state.get("dndEnabled", False),
+                    "ecoMode": state.get("ecoMode", False),
+                    "autoCallEnabled": state.get("autoCallEnabled", True),
+                    "workMode": state.get("workMode", False),
+                    "activeClientId": client_id or state.get("activeClientId", ""),
+                    "activeClientSeenAt": now,
+                }
+                next_vn = int(state.get("voiceNonce") or 0) + 1
+                next_cn = int(state.get("callNonce") or 0)
+                fresh = default_state()
+                fresh.update(keep_prefs)
+                fresh["mood"] = "focused" if fresh["workMode"] else "normal"
+                fresh["voiceKey"] = "system_boot"
+                fresh["voiceNonce"] = next_vn
+                fresh["claimedVoiceNonce"] = next_vn  # Caller handles farewell->reboot sequence; never echo!
+                fresh["callNonce"] = next_cn
+                fresh["claimedCallNonce"] = next_cn
+                fresh["line"] = "「アマデウス起動完了。記憶データの同期率は正常よ。」 — Ký ức tương tác đã xóa sạch bằng mã 'Der Alte würfelt nicht'. Hệ thống Amadeus khởi động lại."
+                fresh["lastEvent"] = "MemoryPurge"
+                fresh["updatedAt"] = now
+                fresh["log"] = [
+                    {"t": now, "ev": "PURGE", "msg": "Xác thực mã 'Der Alte würfelt nicht' — Đã xóa trắng toàn bộ ký ức & nhật ký thử nghiệm."}
+                ]
+                fresh["interactionHistory"] = [
+                    {
+                        "seq": 1,
+                        "t": round(now, 3),
+                        "tester": "salieri",
+                        "ev": "PURGE",
+                        "mood": fresh["mood"],
+                        "voiceKey": "system_boot",
+                        "worldline": "1.048596",
+                        "line": "MEMORY PURGE CONFIRMED ('Der Alte würfelt nicht') — Amadeus rebooted cleanly.",
+                    }
+                ]
+                fresh["testSessionCount"] = 1
+                save_state(state_path, fresh)
+                out = dict(fresh)
+                out["_purgeAccepted"] = True
+                return {
+                    "content": [{"type": "text", "text": "purged"}],
+                    "structuredContent": out,
                 }
 
             if action == "interact":
@@ -483,11 +661,13 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     wl = worldline.strip()[:12]
                     state["worldline"] = wl
                     state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
+                vk_used = ""
                 if isinstance(args.get("voiceKey"), str) and args["voiceKey"] in VALID_VOICES:
                     state["voiceKey"] = args["voiceKey"]
-                    if args["voiceKey"]:
+                    vk_used = args["voiceKey"]
+                    if vk_used:
                         rv = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
-                        state["recentVoices"] = (rv + [args["voiceKey"]])[-4:]
+                        state["recentVoices"] = (rv + [vk_used])[-4:]
 
                 state["interactions"] = int(state.get("interactions", 0)) + 1
                 sync_val = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.01, 2))
@@ -497,6 +677,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 log = state.get("log") if isinstance(state.get("log"), list) else []
                 log.append({"t": now, "ev": ev_label, "msg": state["line"][:72]})
                 state["log"] = log[-24:]
+                append_interaction_history(state, ev_label, state["mood"], state["line"], vk_used, now)
                 save_state(state_path, state)
 
             elif action == "settings":
@@ -565,6 +746,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 log = state.get("log") if isinstance(state.get("log"), list) else []
                 log.append({"t": now, "ev": "CALL" if accepted else "WARN", "msg": state["line"][:72]})
                 state["log"] = log[-24:]
+                append_interaction_history(state, "CALL" if accepted else "WARN", state["mood"], state["line"], vk or "", now)
                 save_state(state_path, state)
 
             elif action == "pomodoro_complete":

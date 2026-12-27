@@ -494,6 +494,9 @@
   .sfx-bar input[type="range"] { width: 52px; height: 3px; accent-color: var(--cyan); cursor: pointer; }
   .mini-btn.on { border-color: var(--cyan); color: var(--accent-hi); background: rgba(76, 194, 255, 0.16); }
   .mini-btn.dnd-on { border-color: var(--amber); color: var(--amber-hi); background: rgba(240, 140, 46, 0.20); }
+  .mini-btn.purge-btn { border-color: rgba(255, 92, 108, 0.45); color: #ff99a3; }
+  .mini-btn.purge-btn:hover { background: rgba(255, 92, 108, 0.22); border-color: var(--crimson); color: #ffd4d9; }
+  .log-tag.PURGE { color: #ff7a88; font-weight: 700; }
   .log-strip {
     padding: 7px 10px; font-family: var(--mono); font-size: 10px; color: var(--muted);
     max-height: 155px; overflow-y: auto;
@@ -635,6 +638,61 @@
   .call-decline { border: 1px solid rgba(255, 92, 108, 0.6); background: rgba(255, 92, 108, 0.18); color: #ff99a3; font-weight: 700; padding: 9px 24px; border-radius: 999px; cursor: pointer; font-size: 13px; }
   .call-decline:hover { background: rgba(255, 92, 108, 0.30); }
   .call-kbd { font-family: var(--mono); font-size: 10px; color: var(--muted); opacity: 0.78; margin-top: 2px; }
+
+  /* ---- VIKTOR CHONDRIA MEMORY PURGE MODAL ("Der Alte würfelt nicht") ---- */
+  .purge-overlay {
+    position: fixed; inset: 0; z-index: 35;
+    background: radial-gradient(circle at 50% 40%, rgba(36, 12, 18, 0.94), rgba(4, 7, 12, 0.98) 72%);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .purge-card {
+    width: 100%; max-width: 390px;
+    background: rgba(8, 13, 21, 0.97);
+    border: 1px solid rgba(255, 92, 108, 0.55);
+    box-shadow: 0 0 28px rgba(255, 92, 108, 0.22), inset 0 0 24px rgba(240, 140, 46, 0.06);
+    border-radius: 12px; padding: 16px 16px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .purge-card.shake { animation: purgeShake 0.34s ease-in-out; }
+  @keyframes purgeShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); }
+    45% { transform: translateX(7px); }
+    70% { transform: translateX(-4px); }
+    88% { transform: translateX(4px); }
+  }
+  .purge-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 1.4px;
+    color: #ff8a96; font-weight: 700;
+  }
+  .purge-desc { font-size: 12px; line-height: 1.45; color: var(--fg); }
+  .purge-desc code {
+    font-family: var(--mono); font-size: 11px; color: var(--amber-hi);
+    background: rgba(240, 140, 46, 0.14); padding: 1px 5px; border-radius: 4px;
+  }
+  .purge-input {
+    width: 100%; box-sizing: border-box;
+    background: rgba(4, 8, 13, 0.96);
+    border: 1px solid rgba(240, 140, 46, 0.48);
+    border-radius: 7px; padding: 8px 10px;
+    color: var(--fg); font-family: var(--mono); font-size: 12.5px;
+    outline: none;
+  }
+  .purge-input:focus { border-color: var(--crimson); box-shadow: 0 0 0 2px rgba(255, 92, 108, 0.22); }
+  .purge-hint { font-family: var(--mono); font-size: 9.8px; color: var(--muted); }
+  .purge-err { font-family: var(--mono); font-size: 10.2px; color: #ff7a88; min-height: 14px; }
+  .purge-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+  .stage-wrap.purge-glitch { animation: purgeGlitch 0.85s ease-in-out; }
+  @keyframes purgeGlitch {
+    0%   { filter: none; }
+    18%  { filter: hue-rotate(30deg) contrast(1.45) brightness(1.2); transform: translateX(-2px); }
+    38%  { filter: saturate(0.25) contrast(1.6) brightness(0.72); transform: translateX(2px); }
+    62%  { filter: hue-rotate(-25deg) contrast(1.35) brightness(1.1); transform: translateX(-1px); }
+    100% { filter: none; transform: none; }
+  }
 
   @media (max-width: 640px) {
     .topbar { flex-direction: column; align-items: stretch; gap: 5px; padding: 6px 8px; }
@@ -802,12 +860,15 @@
           <button id="btnDnd" class="mini-btn" title="Im lặng thông minh (tắt âm thanh, giữ nguyên khẩu hình &amp; phụ đề) [D]">DND: OFF</button>
           <button id="btnEco" class="mini-btn" title="Chế độ tiết kiệm pin (giảm vẽ nền Canvas) [X]">Eco: OFF</button>
           <button id="btnAutoCall" class="mini-btn" title="Tự động gọi khi hoàn thành việc quan trọng / tốn nhiều thời gian">AutoCall: ON</button>
-          <button id="btnClearLog" class="mini-btn" title="Làm sạch nhật ký">Xóa</button>
+          <button id="btnExportLog" class="mini-btn" title="Xuất nhật ký tương tác thử nghiệm (Tester: salieri)">Xuất</button>
+          <button id="btnClearLog" class="mini-btn" title="Làm sạch nhật ký hiển thị tạm">Xóa</button>
+          <button id="btnPurgeMem" class="mini-btn purge-btn" title="Giao thức xóa ký ức Amadeus (mã: Der Alte wurfelt nicht)">Purge</button>
           <button id="btnCloseLog" class="mini-btn" title="Đóng [Esc]">Đóng</button>
         </div>
       </div>
       <div class="stats-strip">
         <div class="stats-pill-row">
+          <span>Thử: <strong id="statTestCount">0</strong></span>
           <span>Hôm nay: <strong id="statPomoToday">0</strong> phiên</span>
           <span>Streak: <strong id="statStreak">1</strong> ngày</span>
           <span>Build OK: <strong id="statBuild">0</strong></span>
@@ -885,6 +946,25 @@
     <button id="btnDeclineCall" class="call-decline">Từ chối</button>
   </div>
   <div class="call-kbd">Enter: Nghe máy · Esc: Từ chối</div>
+</div>
+
+<div id="purgeOverlay" class="purge-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="purgeTitle">
+  <div id="purgeCard" class="purge-card">
+    <div class="purge-head">
+      <span id="purgeTitle">VIKTOR CHONDRIA // MEMORY PURGE</span>
+      <span>LAB 004</span>
+    </div>
+    <div class="purge-desc">
+      Giao thức xóa sạch toàn bộ nhật ký tương tác &amp; khôi phục lõi ký ức gốc của <strong>Amadeus Kurisu</strong> (Tester: <code>salieri</code>). Nhập chính xác mã ghi đè để xác nhận:
+    </div>
+    <input id="purgeCodeInput" class="purge-input" type="text" autocomplete="off" spellcheck="false" placeholder="Der Alte wurfelt nicht" aria-label="Mã xóa ký ức Amadeus" />
+    <div class="purge-hint">Mã bảo mật Einstein · Chấp nhận <code>Der Alte würfelt nicht</code> hoặc <code>Der Alte wurfelt nicht</code></div>
+    <div id="purgeErr" class="purge-err" aria-live="polite"></div>
+    <div class="purge-actions">
+      <button id="btnPurgeCancel" class="mini-btn">Hủy [Esc]</button>
+      <button id="btnPurgeConfirm" class="mini-btn purge-btn">Xác nhận xóa [Enter]</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -974,11 +1054,25 @@
   // 1. SEP-1865 MCP Apps JSON-RPC 2.0 Bridge
   // -------------------------------------------------------------------------
   const isEmbedded = window.parent && window.parent !== window;
+  const CLIENT_ID = 'amadeus-' + Math.random().toString(36).slice(2, 9) + '-' + Date.now().toString(36);
+  let windowHasFocus = document.hasFocus ? document.hasFocus() : true;
   let nextRpcId = 1;
   const pendingRpc = new Map();
   let hostCaps = {};
   let hostReady = false;
   let pollBusy = false;
+
+  function isTrulyVisibleView() {
+    return !document.hidden
+      && document.visibilityState !== 'hidden'
+      && (window.innerWidth || 0) > 40
+      && (window.innerHeight || 0) > 40;
+  }
+
+  window.addEventListener('focus', () => { windowHasFocus = true; });
+  window.addEventListener('blur', () => { windowHasFocus = false; });
+  window.addEventListener('pointerdown', () => { windowHasFocus = true; }, { passive: true, capture: true });
+  window.addEventListener('keydown', () => { windowHasFocus = true; }, { passive: true, capture: true });
 
   function applyHostContext(ctx) {
     if (!ctx) return;
@@ -1237,7 +1331,7 @@
     stopVoice(false, true);
     renderMoodBase(state.mood);
     if (state.hookSoundEnabled) {
-      callServer('amadeus_sync', { action: 'stop_audio' });
+      callServer('amadeus_sync', { action: 'stop_audio', clientId: CLIENT_ID });
     }
   }
 
@@ -1739,6 +1833,9 @@
     autoCallEnabled: true,
     dndEnabled: false,
     ecoMode: false,
+    interactions: 0,
+    testSessionCount: 0,
+    interactionHistory: [],
     dailyStats: { date: '', pomodoroToday: 0, streakDays: 1, buildSuccessToday: 0, errorsResolvedToday: 0, commitsToday: 0 },
     callNonce: 0,
     incomingCall: null,
@@ -1955,6 +2052,10 @@
     setDnd: (on) => { state.dndEnabled = Boolean(on); if (state.dndEnabled) stopVoice(false, false); updateSettingsControlsUI(); },
     setSound: (on) => { state.soundEnabled = Boolean(on); if (!state.soundEnabled) stopVoice(false, false); updateSettingsControlsUI(); },
     closeAudioCtx: async () => { if (audioCtx && audioCtx.state !== 'closed') { await audioCtx.close(); } },
+    openPurgeModal: () => openPurgeModal(),
+    submitPurgeCode: (code) => executeMemoryPurge(code),
+    exportLogText: () => buildViktorChondriaLogReport(),
+    clientId: CLIENT_ID,
     getAudioState: () => ({
       playGen,
       sfxGen,
@@ -2218,6 +2319,7 @@
     if (sfxSlider) sfxSlider.value = String(Math.round(effectiveSfxVol() * 100));
     const ds = state.dailyStats || {};
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    setTxt('statTestCount', Number(state.testSessionCount || (state.interactionHistory || []).length || state.interactions || 0));
     setTxt('statPomoToday', Number(ds.pomodoroToday || 0));
     setTxt('statStreak', Math.max(1, Number(ds.streakDays || 1)));
     setTxt('statBuild', Number(ds.buildSuccessToday || 0));
@@ -2281,10 +2383,11 @@
       applyWorkModeUI();
       renderLog(state.log);
       if (state.line) vnText.textContent = state.line;
-      // If a fresh important-task call just triggered within the last 45s before pane opened, ring immediately!
+      // If a fresh important-task call just triggered within the last 45s before pane opened, ring only if server granted call lease!
       if (state.autoCallEnabled && incomingCallObj && incomingCallObj.active && callAgeSec < 45) {
         lastHandledCallNonce = incomingCallNonce;
-        openIncomingCallUI(incomingCallObj.reason || 'Hoàn thành công việc quan trọng', true, true);
+        const allowInitRing = isTrulyVisibleView() && (!isEmbedded || sc._canRingCall === true);
+        openIncomingCallUI(incomingCallObj.reason || 'Hoàn thành công việc quan trọng', true, allowInitRing);
       } else {
         lastHandledCallNonce = incomingCallNonce;
       }
@@ -2303,6 +2406,23 @@
 
     const prevLine = state.line;
     const hasFreshVoiceEvent = incomingNonce > lastPlayedVoiceNonce && Boolean(sc.voiceKey);
+
+    // When embedded inside Antigravity, route tool-result audio/call claims through the atomic server lease
+    // so Side Pane + Sidebar can NEVER both play the same open_amadeus/amadeus_react voice simultaneously!
+    if (fromToolResult && isEmbedded && hostCaps.serverTools && (hasFreshVoiceEvent || hasFreshCall)) {
+      Object.assign(state, sc);
+      if (typeof sc.workMode === 'boolean') state.workMode = sc.workMode;
+      if (typeof sc.autoCallEnabled === 'boolean') state.autoCallEnabled = sc.autoCallEnabled;
+      renderNixie(state.worldline || '1.048596');
+      updateSettingsControlsUI();
+      applyWorkModeUI();
+      renderLog(state.log);
+      if (!isVoicePlaying && state.line) vnText.textContent = state.line;
+      if (!isVoicePlaying) renderMoodBase(state.mood);
+      pollServerState(true);
+      return;
+    }
+
     if (incomingNonce > lastPlayedVoiceNonce) lastPlayedVoiceNonce = incomingNonce;
 
     Object.assign(state, sc);
@@ -2313,10 +2433,12 @@
     applyWorkModeUI();
     renderLog(state.log);
 
-    const isVisible = !document.hidden && document.visibilityState !== 'hidden';
+    const isVisible = isTrulyVisibleView();
+    const serverGrantedVoice = (!isEmbedded || sc._canPlayVoice === true);
+    const serverGrantedCall = (!isEmbedded || sc._canRingCall === true);
     if (hasFreshCall) {
       lastHandledCallNonce = incomingCallNonce;
-      openIncomingCallUI(incomingCallObj.reason || 'Hoàn thành công việc quan trọng', true, isVisible);
+      openIncomingCallUI(incomingCallObj.reason || 'Hoàn thành công việc quan trọng', true, isVisible && serverGrantedCall);
       return;
     }
 
@@ -2325,11 +2447,12 @@
     const isHookVoice = hasFreshVoiceEvent && hasValidVoice && (sc.lastEvent === 'PostToolUse' || sc.lastEvent === 'Stop' || sc.lastEvent === 'SessionStart' || sc.lastEvent === 'PreInvocation');
 
     if (isAgentToolVoice && isVisible) {
-      // Agent tool calls (amadeus_react / open_amadeus) do not spawn afplay, so WebView always plays them unless muted/DND
-      speakLine(state.line, state.mood, state.voiceKey, Boolean(state.soundEnabled && !state.dndEnabled));
+      // Agent tool calls (amadeus_react / open_amadeus): play only if this pane owns the single-consumer voice lease
+      const canPlay = Boolean(serverGrantedVoice && state.soundEnabled && !state.dndEnabled);
+      speakLine(state.line, state.mood, canPlay ? state.voiceKey : '', canPlay);
     } else if (isHookVoice && isVisible) {
-      // Hook events: if Hook: ON, macOS afplay owns audio -> WebView runs silent visual lip-sync (zero double voice!)
-      const playInWebView = Boolean(state.soundEnabled && !state.dndEnabled && !state.hookSoundEnabled);
+      // Hook events: single-consumer lease guarantees at most ONE open pane speaks; Hook: ON uses afplay + visual lip-sync
+      const playInWebView = Boolean(serverGrantedVoice && state.soundEnabled && !state.dndEnabled && !state.hookSoundEnabled);
       speakLine(state.line, state.mood, playInWebView ? state.voiceKey : '', playInWebView);
     } else if (state.line !== prevLine && !isVoicePlaying) {
       speakLine(state.line, state.mood, '', false);
@@ -2338,14 +2461,28 @@
     }
   }
 
-  async function pollServerState() {
-    if (!hostReady || !hostCaps.serverTools || pollBusy || document.hidden) return;
+  let pendingForcePoll = false;
+  async function pollServerState(forceFocus = false) {
+    if (!hostReady || !hostCaps.serverTools || !isTrulyVisibleView()) return;
+    if (pollBusy) {
+      if (forceFocus) pendingForcePoll = true;
+      return;
+    }
     pollBusy = true;
-    const sc = await callServer('amadeus_sync', { action: 'poll' });
+    const sc = await callServer('amadeus_sync', {
+      action: 'poll',
+      clientId: CLIENT_ID,
+      isActiveView: true,
+      hasFocus: Boolean(forceFocus || windowHasFocus),
+    });
     pollBusy = false;
     if (sc) ingestServerState(sc, false);
+    if (pendingForcePoll) {
+      pendingForcePoll = false;
+      pollServerState(true);
+    }
   }
-  setInterval(pollServerState, 1600);
+  setInterval(() => pollServerState(false), 1600);
 
   // -------------------------------------------------------------------------
   // 4. Interactions, Floating Drawers (Expressions / Voices / Log), Pomodoro
@@ -2419,12 +2556,25 @@
 
     state.syncPercent = Math.min(99.99, +(Number(state.syncPercent || 99.94) + syncDelta).toFixed(2));
     document.getElementById('syncReadout').textContent = state.syncPercent.toFixed(2) + '%';
+    state.interactions = Number(state.interactions || 0) + 1;
+    state.testSessionCount = Number(state.testSessionCount || 0) + 1;
+    state.interactionHistory = [...(state.interactionHistory || []), {
+      seq: state.testSessionCount,
+      t: nowMs / 1000,
+      tester: 'salieri',
+      ev: evLabel,
+      mood,
+      voiceKey,
+      worldline: opts.worldline || state.worldline || '1.048596',
+      line,
+    }].slice(-120);
     state.log = [...(state.log || []), { t: nowMs / 1000, ev: evLabel, msg: line.slice(0, 64) }].slice(-24);
+    updateSettingsControlsUI();
     renderLog(state.log);
 
     if (!opts.skipServerSync) {
       const saved = await callServer('amadeus_sync', {
-        action: 'interact', mood, line, voiceKey, worldline: opts.worldline, eventLabel: evLabel,
+        action: 'interact', clientId: CLIENT_ID, mood, line, voiceKey, worldline: opts.worldline, eventLabel: evLabel,
       });
       if (saved && saved.updatedAt) {
         state.updatedAt = saved.updatedAt;
@@ -2582,7 +2732,7 @@
     } else {
       triggerVoicedReaction('hello', 'AMADEUS', null, 'NORMAL MODE', { bypassDebounce: true, moodOverride: 'wink' });
     }
-    const saved = await callServer('amadeus_sync', { action: 'settings', workMode: state.workMode });
+    const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, workMode: state.workMode });
     if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
   }
   document.getElementById('btnWorkMode').addEventListener('click', toggleWorkMode);
@@ -2790,7 +2940,7 @@
           if (preset.isWork) {
             state.pomodoroCount = Number(state.pomodoroCount || 0) + 1;
             document.getElementById('pomoCounter').textContent = `${state.pomodoroCount} phiên`;
-            callServer('amadeus_sync', { action: 'pomodoro_complete' });
+            callServer('amadeus_sync', { action: 'pomodoro_complete', clientId: CLIENT_ID });
           }
           updatePomoUI();
           if (preset.isWork && preset.minutes >= 50 && state.autoCallEnabled) {
@@ -2850,7 +3000,7 @@
     if (currentFallbackAudio) currentFallbackAudio.volume = state.volume;
     if (volSaveTimer) clearTimeout(volSaveTimer);
     volSaveTimer = setTimeout(async () => {
-      const saved = await callServer('amadeus_sync', { action: 'settings', volume: state.volume });
+      const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, volume: state.volume });
       if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
     }, 260);
   });
@@ -2859,7 +3009,7 @@
     state.soundEnabled = !state.soundEnabled;
     if (!state.soundEnabled) stopVoice(false, true);
     updateSettingsControlsUI();
-    const saved = await callServer('amadeus_sync', { action: 'settings', soundEnabled: state.soundEnabled });
+    const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, soundEnabled: state.soundEnabled });
     if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
   }
   document.getElementById('btnSound').addEventListener('click', toggleMute);
@@ -2867,16 +3017,220 @@
   document.getElementById('btnHookChime').addEventListener('click', async () => {
     state.hookSoundEnabled = !state.hookSoundEnabled;
     updateSettingsControlsUI();
-    const saved = await callServer('amadeus_sync', { action: 'settings', hookSoundEnabled: state.hookSoundEnabled });
+    const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, hookSoundEnabled: state.hookSoundEnabled });
     if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
   });
 
   document.getElementById('btnClearLog').addEventListener('click', async () => {
-    state.log = [{ t: Date.now() / 1000, ev: 'SYS', msg: 'Đã làm sạch nhật ký hoạt động' }];
+    state.log = [{ t: Date.now() / 1000, ev: 'SYS', msg: 'Đã làm sạch nhật ký hiển thị tạm' }];
     renderLog(state.log);
-    const saved = await callServer('amadeus_sync', { action: 'clear_log' });
+    const saved = await callServer('amadeus_sync', { action: 'clear_log', clientId: CLIENT_ID });
     if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
   });
+
+  // ---- Viktor Chondria Interaction Log Export & "Der Alte würfelt nicht" Memory Purge Protocol ----
+  const purgeOverlay = document.getElementById('purgeOverlay');
+  const purgeCard = document.getElementById('purgeCard');
+  const purgeCodeInput = document.getElementById('purgeCodeInput');
+  const purgeErrEl = document.getElementById('purgeErr');
+  let purgeRebootTimer = null;
+
+  function normalizePurgeCode(raw) {
+    return String(raw || '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+  }
+
+  function buildViktorChondriaLogReport() {
+    const ds = state.dailyStats || {};
+    const hist = (state.interactionHistory && state.interactionHistory.length)
+      ? state.interactionHistory
+      : (state.log || []).map((it, idx) => ({
+          seq: idx + 1, t: it.t, tester: 'salieri', ev: it.ev, mood: state.mood, voiceKey: '', worldline: state.worldline, line: it.msg,
+        }));
+    const lines = [
+      '========================================================================',
+      'VIKTOR CHONDRIA UNIVERSITY // AMADEUS SYSTEM INTERACTION TEST LOG',
+      '========================================================================',
+      `Subject AI   : Makise Kurisu [Amadeus Lab Mem 004]`,
+      `Tester ID    : Okabe Rintaro [salieri]`,
+      `Worldline    : ${state.worldline || '1.048596'} (${state.worldlineName || 'Steins Gate'})`,
+      `Sync Rate    : ${Number(state.syncPercent || 99.94).toFixed(2)}%`,
+      `Test Records : ${Number(state.testSessionCount || hist.length)}`,
+      `Daily Stats  : Pomodoro=${ds.pomodoroToday || 0} | Streak=${ds.streakDays || 1}d | BuildOK=${ds.buildSuccessToday || 0} | Fixed=${ds.errorsResolvedToday || 0} | Git=${ds.commitsToday || 0}`,
+      `Exported At  : ${new Date().toISOString()}`,
+      `Override Key : [PROTECTED — Einstein Memory Purge Protocol]`,
+      '------------------------------------------------------------------------',
+    ];
+    for (const h of hist) {
+      const ts = h.t ? new Date(h.t > 1e12 ? h.t : h.t * 1000).toISOString().replace('T', ' ').slice(0, 19) : '----';
+      const seqStr = String(h.seq || 0).padStart(3, '0');
+      lines.push(`#${seqStr} [${ts}] [${h.ev || 'SYS'}] (${h.mood || 'normal'} · WL ${h.worldline || state.worldline}${h.voiceKey ? ' · ' + h.voiceKey : ''}) ${h.line || ''}`);
+    }
+    return lines.join('\n') + '\n';
+  }
+
+  const btnExportLogEl = document.getElementById('btnExportLog');
+  if (btnExportLogEl) {
+    btnExportLogEl.addEventListener('click', () => {
+      try {
+        const text = buildViktorChondriaLogReport();
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `amadeus-salieri-log-${dateTag}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        spawnCenterFx('LOG EXPORTED');
+      } catch (_e) {
+        spawnCenterFx('EXPORT READY');
+      }
+    });
+  }
+
+  function openPurgeModal() {
+    closeDrawers();
+    if (!purgeOverlay) return;
+    if (purgeErrEl) purgeErrEl.textContent = '';
+    if (purgeCodeInput) purgeCodeInput.value = '';
+    purgeOverlay.classList.remove('hidden');
+    setTimeout(() => { if (purgeCodeInput) purgeCodeInput.focus(); }, 30);
+  }
+
+  function closePurgeModal() {
+    if (purgeOverlay) purgeOverlay.classList.add('hidden');
+    if (purgeErrEl) purgeErrEl.textContent = '';
+  }
+
+  async function executeMemoryPurge(rawCodeInput) {
+    const codeStr = (rawCodeInput !== undefined) ? String(rawCodeInput) : (purgeCodeInput ? purgeCodeInput.value : '');
+    const validLocal = (normalizePurgeCode(codeStr) === 'der alte wurfelt nicht');
+    if (!validLocal) {
+      if (purgeErrEl) purgeErrEl.textContent = 'ACCESS DENIED // MÃ XÓA KHÔNG HỢP LỆ';
+      if (purgeCard) {
+        purgeCard.classList.remove('shake');
+        void purgeCard.offsetWidth;
+        purgeCard.classList.add('shake');
+      }
+      playTone(220, 0.14, 'sawtooth', 0.045, 0);
+      playTone(170, 0.18, 'sawtooth', 0.045, 0.14);
+      return { accepted: false, error: 'ACCESS DENIED' };
+    }
+
+    let serverResp = null;
+    if (isEmbedded && hostReady && hostCaps.serverTools) {
+      serverResp = await callServer('amadeus_sync', {
+        action: 'purge_memory',
+        code: codeStr,
+        clientId: CLIENT_ID,
+      });
+      if (serverResp && serverResp._purgeAccepted === false) {
+        if (purgeErrEl) purgeErrEl.textContent = serverResp._purgeError || 'ACCESS DENIED';
+        return { accepted: false, error: serverResp._purgeError || 'ACCESS DENIED' };
+      }
+    }
+
+    closePurgeModal();
+    if (purgeRebootTimer) { clearTimeout(purgeRebootTimer); purgeRebootTimer = null; }
+    stopVoice(false, true);
+    localInteractLockUntil = Date.now() + 9500;
+
+    // Cinematic Steins;Gate 0 Memory Purge sequence:
+    // 1. Matrix glitch + Time-Leap SFX + Kurisu's heartfelt farewell ('stay_beside')
+    stageWrap.classList.remove('purge-glitch');
+    void stageWrap.offsetWidth;
+    stageWrap.classList.add('purge-glitch');
+    playTimeLeapSfx();
+    const nowSec = Date.now() / 1000;
+
+    // Reset local memory/stats cleanly to Viktor Chondria factory defaults
+    if (serverResp && serverResp._purgeAccepted) {
+      Object.assign(state, serverResp);
+      if (serverResp.voiceNonce !== undefined) lastPlayedVoiceNonce = Math.max(lastPlayedVoiceNonce, Number(serverResp.voiceNonce));
+    } else {
+      state.interactions = 0;
+      state.testSessionCount = 1;
+      state.pomodoroCount = 0;
+      state.syncPercent = 99.94;
+      state.worldline = '1.048596';
+      state.worldlineName = 'Steins Gate';
+      state.incomingCall = null;
+      state.dailyStats = { date: new Date().toISOString().slice(0, 10), pomodoroToday: 0, streakDays: 1, buildSuccessToday: 0, errorsResolvedToday: 0, commitsToday: 0 };
+      state.log = [{ t: nowSec, ev: 'PURGE', msg: "Xác thực 'Der Alte würfelt nicht' — Đã xóa trắng toàn bộ ký ức & nhật ký." }];
+      state.interactionHistory = [{
+        seq: 1, t: nowSec, tester: 'salieri', ev: 'PURGE', mood: 'normal', voiceKey: 'system_boot', worldline: '1.048596',
+        line: "MEMORY PURGE CONFIRMED ('Der Alte würfelt nicht') — Amadeus rebooted cleanly.",
+      }];
+      state.updatedAt = nowSec;
+    }
+
+    // Divergence scramble -> Steins Gate 1.048596
+    let step = 0;
+    if (scrambleTimer) { clearInterval(scrambleTimer); scrambleTimer = null; }
+    scrambleTimer = setInterval(() => {
+      step += 1;
+      renderNixie((Math.random() * 1.4).toFixed(6));
+      if (step >= 8) {
+        clearInterval(scrambleTimer);
+        scrambleTimer = null;
+        renderNixie('1.048596');
+      }
+    }, 55);
+
+    updateSettingsControlsUI();
+    renderLog(state.log);
+    spawnCenterFx('MEMORY PURGE');
+    speakLine(
+      "MEMORY PURGE ('Der Alte würfelt nicht') — 「たとえ記憶のデータでも…ずっとあなたの隣にいたいんだ。」 — Dù chỉ là dữ liệu ký ức, tôi vẫn luôn muốn ở bên cậu...",
+      'sad',
+      'stay_beside',
+      true,
+      360,
+      true
+    );
+
+    // 2. Clean reboot into fresh Amadeus memory after farewell completes (~4.9s)
+    purgeRebootTimer = setTimeout(() => {
+      purgeRebootTimer = null;
+      const bootMood = state.workMode ? 'focused' : 'normal';
+      spawnCenterFx('AMADEUS REBOOT');
+      speakLine(
+        '「アマデウス起動完了。記憶データの同期率は正常よ。」 — Ký ức đã được xóa trắng hoàn toàn. Hệ thống Amadeus khởi động lại — chào mừng Salieri.',
+        bootMood,
+        'system_boot',
+        true,
+        0,
+        false
+      );
+    }, 4900);
+
+    return { accepted: true };
+  }
+
+  const btnPurgeMemEl = document.getElementById('btnPurgeMem');
+  if (btnPurgeMemEl) btnPurgeMemEl.addEventListener('click', openPurgeModal);
+  const btnPurgeCancelEl = document.getElementById('btnPurgeCancel');
+  if (btnPurgeCancelEl) btnPurgeCancelEl.addEventListener('click', closePurgeModal);
+  const btnPurgeConfirmEl = document.getElementById('btnPurgeConfirm');
+  if (btnPurgeConfirmEl) btnPurgeConfirmEl.addEventListener('click', () => executeMemoryPurge());
+  if (purgeCodeInput) {
+    purgeCodeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        executeMemoryPurge();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closePurgeModal();
+      }
+    });
+  }
 
   // Auto-Call setting toggle
   const btnAutoCallEl = document.getElementById('btnAutoCall');
@@ -2884,7 +3238,7 @@
     btnAutoCallEl.addEventListener('click', async () => {
       state.autoCallEnabled = !state.autoCallEnabled;
       updateSettingsControlsUI();
-      const saved = await callServer('amadeus_sync', { action: 'settings', autoCallEnabled: state.autoCallEnabled });
+      const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, autoCallEnabled: state.autoCallEnabled });
       if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
     });
   }
@@ -2894,7 +3248,7 @@
     if (state.dndEnabled) stopVoice(false, true);
     updateSettingsControlsUI();
     spawnCenterFx(state.dndEnabled ? 'DND SILENT' : 'AUDIO READY');
-    const saved = await callServer('amadeus_sync', { action: 'settings', dndEnabled: state.dndEnabled });
+    const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, dndEnabled: state.dndEnabled });
     if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
   }
   const btnDndEl = document.getElementById('btnDnd');
@@ -2905,7 +3259,7 @@
     updateSettingsControlsUI();
     drawMatrix();
     spawnCenterFx(state.ecoMode ? 'ECO CANVAS' : 'LIVE MATRIX');
-    const saved = await callServer('amadeus_sync', { action: 'settings', ecoMode: state.ecoMode });
+    const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, ecoMode: state.ecoMode });
     if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
   }
   const btnEcoEl = document.getElementById('btnEco');
@@ -2924,7 +3278,7 @@
       }
       if (sfxSaveTimer) clearTimeout(sfxSaveTimer);
       sfxSaveTimer = setTimeout(async () => {
-        const saved = await callServer('amadeus_sync', { action: 'settings', sfxVolume: state.sfxVolume });
+        const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, sfxVolume: state.sfxVolume });
         if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
       }, 260);
     });
@@ -2945,7 +3299,7 @@
     const entry = VOICE_LINES[vk];
     triggerVoicedReaction(vk, 'CALL', null, 'CONNECTED', { bypassDebounce: true, skipServerSync: true });
     const saved = await callServer('amadeus_sync', {
-      action: 'resolve_call', accepted: true, mood: entry[0], line: entry[1], voiceKey: vk,
+      action: 'resolve_call', clientId: CLIENT_ID, accepted: true, mood: entry[0], line: entry[1], voiceKey: vk,
     });
     if (saved && saved.updatedAt) {
       state.updatedAt = saved.updatedAt;
@@ -2961,7 +3315,7 @@
     const entry = VOICE_LINES[vk];
     triggerVoicedReaction(vk, 'WARN', null, 'DECLINED', { bypassDebounce: true, skipServerSync: true });
     const saved = await callServer('amadeus_sync', {
-      action: 'resolve_call', accepted: false, mood: entry[0], line: entry[1], voiceKey: vk,
+      action: 'resolve_call', clientId: CLIENT_ID, accepted: false, mood: entry[0], line: entry[1], voiceKey: vk,
     });
     if (saved && saved.updatedAt) {
       state.updatedAt = saved.updatedAt;
@@ -3042,6 +3396,10 @@
 
   // Keyboard Shortcuts
   document.addEventListener('keydown', (e) => {
+    if (purgeOverlay && !purgeOverlay.classList.contains('hidden')) {
+      if (e.key === 'Escape') { e.preventDefault(); closePurgeModal(); }
+      return;
+    }
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!callOverlay.classList.contains('hidden')) {
@@ -3138,7 +3496,12 @@
   }
 
   resizeMatrix();
-  window.addEventListener('resize', resizeMatrix);
+  window.addEventListener('resize', () => {
+    resizeMatrix();
+    if (!isTrulyVisibleView() && (isVoicePlaying || activeSfxNodes.size > 0)) {
+      stopVoice(false, true);
+    }
+  });
   let matrixTick = 0;
   if (!reduceMotion) {
     setInterval(() => {

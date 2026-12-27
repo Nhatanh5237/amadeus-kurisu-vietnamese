@@ -101,6 +101,8 @@ def rollover_daily_stats(stats: dict | None) -> dict:
 
 def default_task_metrics() -> dict:
     return {
+        "turnActive": False,
+        "agentSpokeInTurn": False,
         "startedAt": 0.0,
         "toolCount": 0,
         "editCount": 0,
@@ -142,6 +144,7 @@ def default_state() -> dict:
         "lastEvent": "SessionStart",
         "lastTool": "",
         "lastVoiceAt": 0.0,
+        "lastAgentVoiceAt": 0.0,
         "taskMetrics": default_task_metrics(),
         "updatedAt": now,
         "log": [],
@@ -248,12 +251,37 @@ def play_single_macos_voice(plugin_root: str, data_dir: pathlib.Path, voice_key:
 
 
 def pick_non_repeating(candidates: list[str], recent: list[str]) -> str:
-    """Anti-repeat selector: avoid repeating the most recently played voice clips."""
+    """Anti-repeat selector: never repeat the immediate last clip (recent[-1]) and prefer avoiding recent[-2:]."""
+    if not candidates:
+        return ""
     recent_tail = recent[-2:] if recent else []
     for c in candidates:
         if c not in recent_tail:
             return c
-    return candidates[0] if candidates else ""
+    last_one = recent[-1] if recent else ""
+    for c in candidates:
+        if c != last_one:
+            return c
+    return candidates[0]
+
+
+def append_interaction_history(state: dict, ev: str, mood: str, line: str, voice_key: str, now: float) -> None:
+    hist = state.get("interactionHistory")
+    if not isinstance(hist, list):
+        hist = []
+    seq = int(state.get("testSessionCount") or 0) + 1
+    state["testSessionCount"] = seq
+    hist.append({
+        "seq": seq,
+        "t": round(now, 3),
+        "tester": "salieri",
+        "ev": str(ev or "HOOK")[:14],
+        "mood": str(mood or state.get("mood") or "normal")[:18],
+        "voiceKey": str(voice_key or "")[:32],
+        "worldline": str(state.get("worldline") or "1.048596")[:12],
+        "line": str(line or "")[:200],
+    })
+    state["interactionHistory"] = hist[-120:]
 
 
 def extract_text_hint(payload: dict) -> str:
@@ -347,40 +375,46 @@ def main() -> None:
                 entry = {"t": now, "ev": "SESSION", "msg": f"Khởi tạo phiên (Streak {ds['streakDays']} ngày)"}
 
             elif event == "PreInvocation":
-                is_imp = any(k in hint_low for k in IMPORTANT_KEYWORDS) or len(hint) >= 120
-                is_many = any(k in hint_low for k in MANY_TASK_KEYWORDS)
-                is_deadline = any(k in hint_low for k in DEADLINE_KEYWORDS)
-                is_thanks = any(k in hint_low for k in THANK_KEYWORDS)
-                tm = default_task_metrics()
-                tm["startedAt"] = now
-                tm["importantFlag"] = is_imp or is_many or is_deadline
-                tm["summary"] = hint[:90]
-                state["taskMetrics"] = tm
-                state["agentStatus"] = "thinking"
-
-                if is_thanks and not work_mode and (now - last_voice_at > 6.0):
-                    state["mood"] = "shy"
-                    state["line"] = "「あ、ありがとう…急に言われると反応に困るじゃない。」 — C-Cảm ơn... nói đột ngột thế làm tôi bối rối không biết phản ứng sao đấy."
-                    voice_to_trigger = "thank_you"
-                elif is_deadline:
-                    state["mood"] = "angry" if not work_mode else "stern"
-                    state["line"] = "「ちょっと、締め切りマジかよ！今すぐ取りかかりなさい！」 — Gấp lắm rồi kìa! Bắt tay xử lý ngay lập tức đi!"
-                    if now - last_voice_at > 8.0:
-                        voice_to_trigger = "work_deadline"
-                elif is_many:
-                    state["mood"] = "normal"
-                    state["line"] = "「タスク多いね。大丈夫、優先度から一緒に片付けよう。」 — Nhiều task quá nhỉ. Đừng lo, mình sắp xếp ưu tiên rồi xử lý từng cái nhé."
-                    if now - last_voice_at > 8.0:
-                        voice_to_trigger = "many_tasks"
-                elif work_mode:
-                    state["mood"] = "focused"
-                    state["line"] = "「今計算中よ。少し待ってて、すぐ結論を出すから。」 — Tôi đang tính toán, chờ một chút nhé."
+                # Antigravity fires PreInvocation on EVERY intermediate LLM step inside a single reply!
+                # Only initialize a new turn and optionally voice high-signal cues on the FIRST step of a turn
+                # so Kurisu never spams 'new_message' 3-4 times mid-reply or collides with 'Stop'!
+                already_active = bool(tm.get("turnActive")) and (now - float(tm.get("startedAt") or 0.0) < 600.0)
+                if already_active:
+                    state["agentStatus"] = "thinking"
                 else:
-                    state["mood"] = "surprised"
-                    state["line"] = "「あ、新着メッセージだよ。私と一緒に確認しよう。」 — Có yêu cầu mới rồi! Để tôi cùng phân tích với cậu nhé."
-                    if now - last_voice_at > 15.0:
-                        voice_to_trigger = pick_non_repeating(["new_message", "focus"], recent)
-                entry = {"t": now, "ev": "THINK", "msg": "Đang phân tích & xử lý yêu cầu"}
+                    is_imp = any(k in hint_low for k in IMPORTANT_KEYWORDS) or len(hint) >= 120
+                    is_many = any(k in hint_low for k in MANY_TASK_KEYWORDS)
+                    is_deadline = any(k in hint_low for k in DEADLINE_KEYWORDS)
+                    is_thanks = any(k in hint_low for k in THANK_KEYWORDS)
+                    tm = default_task_metrics()
+                    tm["turnActive"] = True
+                    tm["startedAt"] = now
+                    tm["importantFlag"] = is_imp or is_many or is_deadline
+                    tm["summary"] = hint[:90]
+                    state["taskMetrics"] = tm
+                    state["agentStatus"] = "thinking"
+
+                    if is_thanks and not work_mode and (now - last_voice_at > 8.0):
+                        state["mood"] = "shy"
+                        state["line"] = "「あ、ありがとう…急に言われると反応に困るじゃない。」 — C-Cảm ơn... nói đột ngột thế làm tôi bối rối không biết phản ứng sao đấy."
+                        voice_to_trigger = "thank_you"
+                    elif is_deadline:
+                        state["mood"] = "angry" if not work_mode else "stern"
+                        state["line"] = "「ちょっと、締め切りマジかよ！今すぐ取りかかりなさい！」 — Gấp lắm rồi kìa! Bắt tay xử lý ngay lập tức đi!"
+                        if now - last_voice_at > 10.0:
+                            voice_to_trigger = "work_deadline"
+                    elif is_many:
+                        state["mood"] = "normal"
+                        state["line"] = "「タスク多いね。大丈夫、優先度から一緒に片付けよう。」 — Nhiều task quá nhỉ. Đừng lo, mình sắp xếp ưu tiên rồi xử lý từng cái nhé."
+                        if now - last_voice_at > 10.0:
+                            voice_to_trigger = "many_tasks"
+                    elif work_mode:
+                        state["mood"] = "focused"
+                        state["line"] = "「今計算中よ。少し待ってて、すぐ結論を出すから。」 — Tôi đang tính toán, chờ một chút nhé."
+                    else:
+                        state["mood"] = "normal"
+                        state["line"] = "「あ、新着メッセージだよ。私と一緒に確認しよう。」 — Đã nhận yêu cầu rồi, để tôi xem kỹ cùng cậu nhé."
+                    entry = {"t": now, "ev": "THINK", "msg": "Đang phân tích & xử lý yêu cầu"}
 
             elif event == "PreToolUse":
                 state["lastTool"] = tool_name
@@ -543,12 +577,15 @@ def main() -> None:
                     state["line"] = f"Cuộc gọi đến từ Amadeus Kurisu — {reason}."
                     entry = {"t": now, "ev": "CALL", "msg": f"Tự động gọi báo xong ({meta_badge})"}
                     play_macos_ring = True
+                elif bool(tm.get("agentSpokeInTurn")) or (now - float(state.get("lastAgentVoiceAt") or 0.0) < 30.0):
+                    # Agent already spoke proactively via amadeus_react / open_amadeus in this turn — do NOT talk over it at Stop!
+                    entry = {"t": now, "ev": "DONE", "msg": "Hoàn tất phản hồi (/amadeus)"}
                 else:
                     if had_build:
                         state["mood"] = "proud" if work_mode else "happy"
                         state["line"] = "「ビルド成功だよ！ほら、私と組めば完璧でしょ？」 — Build thành công rồi kìa! Hợp tác với tôi là hoàn hảo đúng không?"
-                        if now - last_voice_at > 6.0:
-                            voice_to_trigger = pick_non_repeating(["build_success", "genius_girl"], recent)
+                        if now - last_voice_at > 8.0:
+                            voice_to_trigger = pick_non_repeating(["build_success", "genius_girl", "work_praise"], recent)
                     elif hour >= 23 or hour < 4:
                         state["mood"] = "sad"
                         state["line"] = "「遅くまで頑張りすぎだよ。無理しないで、早く寝てね。」 — Xong rồi đấy, khuya lắm rồi cậu nhớ đi ngủ sớm nhé."
@@ -557,13 +594,13 @@ def main() -> None:
                     elif work_mode:
                         state["mood"] = "proud"
                         state["line"] = "「悪くない結果ね。さすがラボメン、見直したわ。」 — Kết quả không tệ đâu. Quả nhiên là Lab Mem."
-                        if now - last_voice_at > 6.0:
+                        if now - last_voice_at > 8.0:
                             voice_to_trigger = pick_non_repeating(["work_praise", "genius_girl", "done"], recent)
                     else:
                         state["mood"] = "happy"
                         state["line"] = "「終わったわよ。結果を確認してね。」 — Xong rồi đấy! Cậu kiểm tra lại kết quả nhé."
-                        if now - last_voice_at > 6.0:
-                            voice_to_trigger = pick_non_repeating(["done", "genius_girl", "work_praise"], recent)
+                        if now - last_voice_at > 8.0:
+                            voice_to_trigger = pick_non_repeating(["done", "genius_girl", "work_praise", "el_psy_kongroo"], recent)
                     entry = {"t": now, "ev": "DONE", "msg": "Hoàn tất phản hồi"}
 
                 state["taskMetrics"] = default_task_metrics()
@@ -573,6 +610,7 @@ def main() -> None:
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
                 state["recentVoices"] = (recent + [voice_to_trigger])[-4:]
+                append_interaction_history(state, entry["ev"] if entry else (event or "HOOK"), state["mood"], state["line"], voice_to_trigger, now)
                 if state.get("hookSoundEnabled") and sound_enabled and not dnd_enabled:
                     play_single_macos_voice(plugin_root, data_dir, voice_to_trigger, volume)
             elif play_macos_ring and state.get("hookSoundEnabled") and sound_enabled and not dnd_enabled:
