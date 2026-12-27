@@ -194,6 +194,18 @@ def build_tools_list() -> list:
                         "type": "boolean",
                         "description": "Optional toggle for Serious Work Mode (true) vs Normal Mode (false).",
                     },
+                    "incomingCall": {
+                        "type": "boolean",
+                        "description": "Optional autonomous incoming call trigger.",
+                    },
+                    "callReason": {
+                        "type": "string",
+                        "description": "Optional short summary for incoming call.",
+                    },
+                    "elapsedSec": {
+                        "type": "number",
+                        "description": "Optional elapsed duration in seconds.",
+                    },
                 },
                 "additionalProperties": False,
             },
@@ -210,7 +222,7 @@ def build_tools_list() -> list:
         {
             "name": "amadeus_react",
             "title": "Update Amadeus Kurisu Expression & Autonomous Call",
-            "description": "Update Amadeus Makise Kurisu's expression, spoken dialogue line, Japanese voice clip, and optionally trigger an Amadeus Incoming Call when completing an important or time-consuming task.",
+            "description": "Update Amadeus Makise Kurisu's expression, spoken dialogue line, Japanese voice clip, and optionally trigger an Amadeus Incoming Call in the active Amadeus Side Pane without opening a second pane.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -251,14 +263,6 @@ def build_tools_list() -> list:
                 },
                 "required": ["mood", "message"],
                 "additionalProperties": False,
-            },
-            "_meta": {
-                "ui": {"resourceUri": APP_URI},
-                "com.google.antigravity/ui": {
-                    "entrypoints": [
-                        {"type": "aux_pane", "title": "Amadeus Kurisu", "hideFloatingComposer": True}
-                    ]
-                },
             },
         },
         {
