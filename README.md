@@ -165,3 +165,5 @@ amadeus-kurisu-antigravity/
 ## Bản quyền
 
 Mã nguồn phát hành theo giấy phép [MIT](LICENSE). Đây là dự án fan-made phi thương mại; nhân vật *Makise Kurisu*, biểu tượng *Amadeus* và nguyên tác *Steins;Gate / Steins;Gate 0* thuộc bản quyền của **MAGES. Inc., Chiyomaru Studio và Nitroplus**.
+
+> Phiên bản tùy biến/Việt hóa dựa trên dự án gốc [amadeus-kurisu-antigravity](https://github.com/quochoangngo911-dev/amadeus-kurisu-antigravity) của `quochoangngo911-dev` (MIT License).
