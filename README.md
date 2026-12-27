@@ -11,7 +11,8 @@
 [![Runtime](https://img.shields.io/badge/Python_3.9%2B-Zero_Dependencies-4ade94?style=flat-square)](bin/amadeus-mcp-server.py)
 [![Voices](https://img.shields.io/badge/JP_Voices-44_Unique_%2B_5%3A12_Prologue-ffd280?style=flat-square)](assets/voice-expressions.json)
 [![Architecture](https://img.shields.io/badge/Scientific_Spec-Audio%20·%20Pixels%20·%20FSM-93a4b8?style=flat-square)](docs/SCIENTIFIC_ARCHITECTURE.md)
-[![License](https://img.shields.io/badge/license-MIT-93a4b8?style=flat-square)](LICENSE)
+[![Code License](https://img.shields.io/badge/Code-PolyForm_Noncommercial_1.0.0-ff5c6c?style=flat-square)](LICENSE)
+[![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-f08c2e?style=flat-square)](LICENSE-CONTENT)
 
 [Tính năng](#tính-năng-chính) · [Giao diện](#giao-diện-thực-tế) · [Kiến trúc khoa học](docs/SCIENTIFIC_ARCHITECTURE.md) · [Đóng góp](CONTRIBUTING.md) · [Ứng xử & Nguyên tác](CODE_OF_CONDUCT.md) · [Yêu cầu hệ thống](#yêu-cầu-hệ-thống) · [Cài đặt](#cài-đặt-nhanh) · [Phím tắt](#phím-tắt) · [Cấu trúc](#cấu-trúc-dự-án)
 
@@ -205,6 +206,8 @@ amadeus-kurisu-antigravity/
 ├── docs/
 │   ├── SCIENTIFIC_ARCHITECTURE.md  # Đặc tả khoa học độc lập (Audio DSP · Retina 2× · Canonical FSM)
 │   └── screenshots/*.png           # Banner, ảnh minh họa giao diện Retina @2x & biểu đồ RMS/EMA
+├── LICENSE                         # Giấy phép mã nguồn PolyForm Noncommercial License 1.0.0
+├── LICENSE-CONTENT                 # Giấy phép tài liệu & đồ họa CC BY-NC 4.0
 ├── CODE_OF_CONDUCT.md            # Quy tắc ứng xử & Hiến chương tôn trọng nguyên tác (tab Code of conduct)
 ├── CONTRIBUTING.md                 # Quy chuẩn kỹ thuật, bất biến hình học/DSP & quy trình PR (tab Contributing)
 ├── install.sh                      # Script cài đặt tự động cho macOS / Linux
@@ -216,4 +219,8 @@ amadeus-kurisu-antigravity/
 
 ## Bản quyền
 
-Mã nguồn phát hành theo giấy phép [MIT](LICENSE). Đây là dự án fan-made phi thương mại tuân thủ [Hiến chương Tôn trọng Nguyên tác](CODE_OF_CONDUCT.md); nhân vật *Makise Kurisu*, biểu tượng *Amadeus* và nguyên tác *Steins;Gate / Steins;Gate 0* thuộc bản quyền của **MAGES. Inc., Chiyomaru Studio và Nitroplus**.
+Dự án áp dụng **bộ đôi giấy phép phi thương mại hoàn toàn** (thay thế giấy phép MIT trước đây) và tuân thủ nghiêm ngặt [Hiến chương Tôn trọng Nguyên tác](CODE_OF_CONDUCT.md):
+
+- **Mã nguồn & Phần mềm** (`*.py`, `*.html`, `*.js`, `*.css`, `*.json`, `*.sh`, `*.ps1`): phát hành theo **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`) — chỉ cho phép sử dụng, chỉnh sửa và chia sẻ vì mục đích **phi thương mại** (nghiên cứu, học tập, sở thích cá nhân, tổ chức phi lợi nhuận).
+- **Tài liệu, Sơ đồ, Ảnh minh họa & Đồ họa tự tạo** (`*.md`, `docs/`, bố cục tự thiết kế): phát hành theo **[Creative Commons Attribution-NonCommercial 4.0 International (`CC BY-NC 4.0`)](LICENSE-CONTENT)**.
+- **Quyền sở hữu trí tuệ bên thứ ba:** Nhân vật *Makise Kurisu*, biểu tượng *Amadeus*, mỹ thuật gốc của *Huke*, âm thanh thoại tiếng Nhật và nguyên tác *Steins;Gate / Steins;Gate 0* thuộc bản quyền hợp pháp của **MAGES. Inc., Chiyomaru Studio và Nitroplus**. Đây là dự án fan-made **100% phi thương mại**.

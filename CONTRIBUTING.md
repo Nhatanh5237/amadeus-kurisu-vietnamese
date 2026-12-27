@@ -9,6 +9,8 @@
 [![SEP-1865](https://img.shields.io/badge/MCP_App_Cap-7.1_MiB_%2F_10_MiB-4ade94?style=flat-square)](assets/amadeus-app.html)
 [![Zero Dep](https://img.shields.io/badge/Python_3.9%2B-Zero_Dependencies-ffd280?style=flat-square)](mcp_config.json)
 [![Code of Conduct](https://img.shields.io/badge/Ứng_xử-CODE__OF__CONDUCT.md-93a4b8?style=flat-square)](CODE_OF_CONDUCT.md)
+[![Code License](https://img.shields.io/badge/Code-PolyForm_NC_1.0.0-ff5c6c?style=flat-square)](LICENSE)
+[![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-93a4b8?style=flat-square)](LICENSE-CONTENT)
 
 [1. Bản đồ Mã nguồn](#1-bản-đồ-mã-nguồn--nguyên-tắc-kiến-trúc) · [2. Quy chuẩn Điểm ảnh 2×](#2-quy-chuẩn-điểm-ảnh-hệ-tọa-độ-retina-2--zero-drift) · [3. Quy chuẩn Âm thanh & DSP](#3-quy-chuẩn-âm-thanh-single-consumer-lease--dsp) · [4. FSM, Hooks & Theme](#4-máy-trạng-thái-steinsgate-0-lifecycle-hooks--theme) · [5. Kiểm định & Quy trình PR](#5-quy-trình-phát-triển-kiểm-định--tiêu-chuẩn-pull-request)
 
@@ -169,7 +171,7 @@ Hãy xác minh đủ **4 bước** sau trên nhánh của bạn:
 
 - **Phạm vi thay đổi:** *(UI WebView / MCP Server / Lifecycle Hook / Theme / Voice & Rig)*
 - **Kiểm định đã chạy:** *(kết quả `py_compile`, dung lượng `amadeus-app.html`, kiểm tra chồng tiếng multi-pane, ảnh chụp `@2x` nếu sửa UI/Rig)*
-- **Xác nhận bất biến:** *(đã giữ `zero-dependency`, không sửa nét mắt/mày trái quy tắc `0px`, không làm gãy `systemPurged` / `Single-Consumer Lease`, tuân thủ đầy đủ [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) về tôn trọng nguyên tác)*
+- **Xác nhận bất biến & Giấy phép:** *(đã giữ `zero-dependency`, không sửa nét mắt/mày trái quy tắc `0px`, không làm gãy `systemPurged` / `Single-Consumer Lease`; mã nguồn mới đồng ý phát hành dưới [PolyForm Noncommercial 1.0.0](LICENSE), tài liệu/media dưới [CC BY-NC 4.0](LICENSE-CONTENT) và tuân thủ đầy đủ [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md))*
 
 ---
 

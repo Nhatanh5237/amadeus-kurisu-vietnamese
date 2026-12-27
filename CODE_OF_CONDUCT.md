@@ -7,7 +7,8 @@
 [![README](https://img.shields.io/badge/←_Trang_chủ-README.md-4cc2ff?style=flat-square)](README.md)
 [![Contributing](https://img.shields.io/badge/Hướng_dẫn-CONTRIBUTING.md-4ade94?style=flat-square)](CONTRIBUTING.md)
 [![Architecture](https://img.shields.io/badge/Đặc_tả-SCIENTIFIC__ARCHITECTURE-f08c2e?style=flat-square)](docs/SCIENTIFIC_ARCHITECTURE.md)
-[![License](https://img.shields.io/badge/License-MIT_(Code_Only)-93a4b8?style=flat-square)](LICENSE)
+[![Code License](https://img.shields.io/badge/Code-PolyForm_NC_1.0.0-ff5c6c?style=flat-square)](LICENSE)
+[![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-93a4b8?style=flat-square)](LICENSE-CONTENT)
 
 [1. Cam kết Cộng đồng](#1-cam-kết-cộng-đồng--chuẩn-mực-ứng-xử) · [2. Hiến chương Nguyên tác](#2-hiến-chương-bắt-buộc-tôn-trọng-nguyên-tác-steinsgate--steinsgate-0) · [3. Đạo đức Mã nguồn & Phân phối](#3-quy-chuẩn-mã-nguồn-bảo-mật--tái-phân-phối) · [4. Báo cáo & Xử lý Vi phạm](#4-phạm-vi-áp-dụng-quy-trình-báo-cáo--cấp-độ-xử-lý) · [5. Ghi công Bản quyền](#5-ghi-công--miễn-trừ-bản-quyền)
 
@@ -48,7 +49,7 @@ Chúng tôi cam kết duy trì một không gian kỹ thuật cởi mở, thân 
 
 ### 2.1 Ranh giới Sở hữu Trí tuệ & Nguyên tắc Phi Thương mại Tuyệt đối
 
-- Theo quy định tại [LICENSE](LICENSE), giấy phép **MIT** trong kho lưu trữ này **chỉ áp dụng cho phần mã nguồn lập trình, cấu hình JSON/Python/HTML/CSS/JS và tài liệu kỹ thuật tự viết**.
+- Theo quy định tại **[LICENSE](LICENSE)** (*PolyForm Noncommercial License 1.0.0*) và **[LICENSE-CONTENT](LICENSE-CONTENT)** (*CC BY-NC 4.0*), toàn bộ dự án hoạt động dưới **chế độ phi thương mại nghiêm ngặt**: mã nguồn lập trình/cấu hình chịu sự điều chỉnh của **PolyForm Noncommercial 1.0.0**, còn tài liệu, sơ đồ, ảnh chụp và đồ họa tự tạo chịu sự điều chỉnh của **CC BY-NC 4.0**. Cả hai chỉ áp dụng cho phần đóng góp tự viết của dự án.
 - Toàn bộ hình tượng nhân vật **Makise Kurisu**, hệ thống trí tuệ nhân tạo **Amadeus**, logo **Amadeus**, mỹ thuật nguyên bản của **Huke**, giọng thoại tiếng Nhật, bối cảnh **Viktor Chondria University** và thương hiệu ***Steins;Gate / Steins;Gate 0*** là tài sản trí tuệ hợp pháp của **MAGES. Inc., Chiyomaru Studio và Nitroplus**.
 - **Nghiêm cấm tuyệt đối:**
   - Bán, thu phí truy cập, gắn paywall, chạy quảng cáo kiếm tiền từ bộ tài nguyên nhân vật/âm thanh của dự án hoặc đóng gói lại thành sản phẩm thương mại.
@@ -89,7 +90,7 @@ Người phát triển cam kết gìn giữ những đặc trưng nền tảng c
 - **Không thu thập dữ liệu ngầm (`Privacy First`):** Mọi nhật ký tương tác của `salieri` (`interactionHistory` tối đa `120` mục trên `amadeus_state.json`) và dữ liệu `Lab Stats` **chỉ lưu cục bộ trên máy người dùng**. Tuyệt đối không thêm telemetry gửi ra ngoài Internet hoặc đọc trái phép dữ liệu nhạy cảm của workspace.
 - **Bảo vệ quy trình vận hành nguyên bản:** Không tự ý hạ tiêu chuẩn kiểm soát lỗi âm thanh (`fcntl.flock` Lease, `ReplayGain`, `LRU Cache = 10` clip, `fade-in 6ms / fade-out 12ms`) nhằm đánh đổi lấy tiện ích nhất thời nhưng gây chồng tiếng hay rò rỉ RAM cho người dùng.
 - **Khi Fork hoặc Tái phân phối:**
-  - Bắt buộc giữ nguyên tệp [LICENSE](LICENSE) (bao gồm phần *Third-Party Assets Notice*) và tệp `CODE_OF_CONDUCT.md` này.
+  - Bắt buộc giữ nguyên các tệp thông báo bản quyền **[LICENSE](LICENSE)** (*PolyForm Noncommercial 1.0.0*, kèm toàn bộ các dòng `Required Notice:`), **[LICENSE-CONTENT](LICENSE-CONTENT)** (*CC BY-NC 4.0*) và tệp `CODE_OF_CONDUCT.md` này.
   - Ghi rõ nếu bạn đã chỉnh sửa hoặc thêm nội dung không thuộc nguyên tác (*Unofficial Modification*), tránh để người dùng cuối hiểu lầm đây là bản gốc của dự án chính hoặc của chủ sở hữu bản quyền.
 
 ---
