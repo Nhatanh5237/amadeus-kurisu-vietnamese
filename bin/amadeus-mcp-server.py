@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v6.2.0)."""
+"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v7.0.0)."""
 
 from __future__ import annotations
 
 import argparse
 from contextlib import contextmanager
+import datetime
 import json
 import os
 import pathlib
@@ -19,7 +20,7 @@ except ImportError:  # Windows fallback
     fcntl = None
 
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "6.2.0"}
+SERVER_INFO = {"name": "amadeus", "version": "7.0.0"}
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -35,20 +36,21 @@ VALID_MOODS = {
     "normal", "happy", "angry", "sad", "shy", "beam",
 }
 
-# 38 100% unique, zero-duplicate Japanese Makise Kurisu voice clips
+# 44 100% unique, zero-duplicate Japanese Makise Kurisu voice clips
 VOICE_ENUM = [
-    # Work, Productivity & Wellness (20)
+    # Work, Productivity & Wellness (21)
     "morning_greeting", "work_hypothesis", "work_calculating", "many_tasks",
-    "build_success", "save_reminder", "found_bug", "error", "focus",
-    "work_deadline", "slacking", "new_message", "meeting_soon", "timer_done",
-    "hydrate_rest", "work_break", "late_night", "encouragement", "work_praise",
-    "work_wrapup",
+    "build_success", "save_reminder", "found_bug", "error", "error_resolved",
+    "focus", "work_deadline", "slacking", "new_message", "meeting_soon",
+    "timer_done", "hydrate_rest", "work_break", "late_night", "encouragement",
+    "work_praise", "work_wrapup",
     # Autonomous Task-Completion Calls (6: 3 Accept + 3 Decline)
     "call_accept_done", "call_accept_yahoo", "call_accept_praise",
     "call_decline_cut", "call_decline_busy", "call_decline_cruel",
-    # Amadeus Bond, Q&A & Steins;Gate Lore (12)
-    "hello", "waiting", "done", "headpat", "assistant", "christina_only",
-    "dkpepper", "nullpo", "cup_noodle", "stay_beside", "reward",
+    # Amadeus Bond, Q&A & Steins;Gate Lore (17)
+    "system_boot", "hello", "waiting", "done", "headpat", "dont_stare",
+    "assistant", "christina_only", "genius_girl", "dkpepper", "nullpo",
+    "time_leap", "cup_noodle", "thank_you", "stay_beside", "reward",
     "el_psy_kongroo",
 ]
 VALID_VOICES = {""} | set(VOICE_ENUM)
@@ -70,12 +72,53 @@ def state_lock(data_dir: pathlib.Path):
             fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
+def today_str() -> str:
+    return datetime.date.today().isoformat()
+
+
+def default_daily_stats(date_s: str | None = None) -> dict:
+    return {
+        "date": date_s or today_str(),
+        "pomodoroToday": 0,
+        "streakDays": 1,
+        "buildSuccessToday": 0,
+        "errorsResolvedToday": 0,
+        "commitsToday": 0,
+    }
+
+
+def rollover_daily_stats(stats: dict | None) -> dict:
+    cur = today_str()
+    base = default_daily_stats(cur)
+    if not isinstance(stats, dict):
+        return base
+    prev_date = str(stats.get("date") or "")
+    prev_streak = max(1, int(stats.get("streakDays") or 1))
+    if prev_date == cur:
+        base.update({
+            "date": cur,
+            "pomodoroToday": max(0, int(stats.get("pomodoroToday") or 0)),
+            "streakDays": prev_streak,
+            "buildSuccessToday": max(0, int(stats.get("buildSuccessToday") or 0)),
+            "errorsResolvedToday": max(0, int(stats.get("errorsResolvedToday") or 0)),
+            "commitsToday": max(0, int(stats.get("commitsToday") or 0)),
+        })
+        return base
+    try:
+        prev_d = datetime.date.fromisoformat(prev_date)
+        delta = (datetime.date.today() - prev_d).days
+        base["streakDays"] = (prev_streak + 1) if delta == 1 else (prev_streak if delta == 0 else 1)
+    except Exception:
+        base["streakDays"] = 1
+    return base
+
+
 def default_state() -> dict:
     now = time.time()
     return {
         "mood": "focused",
-        "line": "「よし、まずは仮説を立てて検証に入りましょう。」 — Được rồi, trước tiên hãy lập giả thuyết rồi bắt đầu kiểm chứng nào.",
-        "voiceKey": "work_hypothesis",
+        "line": "「アマデウス起動完了。記憶データの同期率は正常よ。」 — Hệ thống Amadeus đã khởi động xong. Tỷ lệ đồng bộ dữ liệu ký ức hoàn toàn bình thường.",
+        "voiceKey": "system_boot",
         "voiceNonce": 0,
         "callNonce": 0,
         "incomingCall": None,
@@ -86,16 +129,21 @@ def default_state() -> dict:
         "interactions": 0,
         "pomodoroCount": 0,
         "volume": 0.85,
+        "sfxVolume": 0.80,
         "workMode": True,
         "soundEnabled": True,
         "hookSoundEnabled": False,
+        "dndEnabled": False,
+        "ecoMode": False,
+        "recentVoices": [],
+        "dailyStats": default_daily_stats(),
         "agentStatus": "standby",
         "lastEvent": "Boot",
         "lastTool": "",
         "lastVoiceAt": 0.0,
         "updatedAt": now,
         "log": [
-            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v6.2 [Lab 004]"}
+            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v7.0 Retina HD [Lab 004]"}
         ],
     }
 
@@ -109,15 +157,21 @@ def load_state(state_path: pathlib.Path) -> dict:
                 st.update(saved)
         except Exception:
             pass
-    try:
-        st["volume"] = max(0.0, min(1.0, round(float(st.get("volume", 0.85)), 2)))
-    except Exception:
-        st["volume"] = 0.85
+    for k, dv in (("volume", 0.85), ("sfxVolume", 0.80)):
+        try:
+            st[k] = max(0.0, min(1.0, round(float(st.get(k, dv)), 2)))
+        except Exception:
+            st[k] = dv
     try:
         st["pomodoroCount"] = max(0, int(st.get("pomodoroCount", 0)))
     except Exception:
         st["pomodoroCount"] = 0
     st["autoCallEnabled"] = bool(st.get("autoCallEnabled", True))
+    st["dndEnabled"] = bool(st.get("dndEnabled", False))
+    st["ecoMode"] = bool(st.get("ecoMode", False))
+    st["dailyStats"] = rollover_daily_stats(st.get("dailyStats"))
+    if not isinstance(st.get("recentVoices"), list):
+        st["recentVoices"] = []
     return st
 
 
@@ -188,7 +242,7 @@ def build_tools_list() -> list:
                     "voice": {
                         "type": "string",
                         "enum": VOICE_ENUM,
-                        "description": "Optional Japanese voice clip to queue.",
+                        "description": "Optional Japanese voice clip (44 unique clips) to queue.",
                     },
                     "workMode": {
                         "type": "boolean",
@@ -242,7 +296,7 @@ def build_tools_list() -> list:
                     "voice": {
                         "type": "string",
                         "enum": VOICE_ENUM,
-                        "description": "Optional unique Japanese voice clip (38 total) to play alongside Kurisu's reaction.",
+                        "description": "Optional unique Japanese voice clip (44 total) to play alongside Kurisu's reaction.",
                     },
                     "workMode": {
                         "type": "boolean",
@@ -268,7 +322,7 @@ def build_tools_list() -> list:
         {
             "name": "amadeus_sync",
             "title": "Sync Amadeus State",
-            "description": "App-only state persistence and live hook/call polling for the Amadeus UI.",
+            "description": "App-only state persistence and live hook/call/stats polling for the Amadeus UI.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -288,7 +342,10 @@ def build_tools_list() -> list:
                     "soundEnabled": {"type": "boolean"},
                     "hookSoundEnabled": {"type": "boolean"},
                     "autoCallEnabled": {"type": "boolean"},
+                    "dndEnabled": {"type": "boolean"},
+                    "ecoMode": {"type": "boolean"},
                     "volume": {"type": "number"},
+                    "sfxVolume": {"type": "number"},
                     "callReason": {"type": "string"},
                     "accepted": {"type": "boolean"},
                 },
@@ -352,6 +409,8 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
+                rv = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
+                state["recentVoices"] = (rv + [voice])[-4:]
                 changed = True
 
             if changed:
@@ -400,6 +459,9 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
                 if isinstance(args.get("voiceKey"), str) and args["voiceKey"] in VALID_VOICES:
                     state["voiceKey"] = args["voiceKey"]
+                    if args["voiceKey"]:
+                        rv = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
+                        state["recentVoices"] = (rv + [args["voiceKey"]])[-4:]
 
                 state["interactions"] = int(state.get("interactions", 0)) + 1
                 sync_val = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.01, 2))
@@ -418,8 +480,16 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["soundEnabled"] = args["soundEnabled"]
                 if isinstance(args.get("autoCallEnabled"), bool):
                     state["autoCallEnabled"] = args["autoCallEnabled"]
+                if isinstance(args.get("dndEnabled"), bool):
+                    state["dndEnabled"] = args["dndEnabled"]
+                    if args["dndEnabled"]:
+                        stop_prior_afplay(data_dir)
+                if isinstance(args.get("ecoMode"), bool):
+                    state["ecoMode"] = args["ecoMode"]
                 if isinstance(args.get("volume"), (int, float)):
                     state["volume"] = max(0.0, min(1.0, round(float(args["volume"]), 2)))
+                if isinstance(args.get("sfxVolume"), (int, float)):
+                    state["sfxVolume"] = max(0.0, min(1.0, round(float(args["sfxVolume"]), 2)))
                 if isinstance(args.get("hookSoundEnabled"), bool):
                     state["hookSoundEnabled"] = args["hookSoundEnabled"]
                     if not args["hookSoundEnabled"]:
@@ -468,11 +538,14 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
 
             elif action == "pomodoro_complete":
                 state["pomodoroCount"] = int(state.get("pomodoroCount", 0)) + 1
+                ds = rollover_daily_stats(state.get("dailyStats"))
+                ds["pomodoroToday"] = int(ds.get("pomodoroToday") or 0) + 1
+                state["dailyStats"] = ds
                 state["syncPercent"] = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.02, 2))
                 state["updatedAt"] = now
                 state["lastEvent"] = "PomodoroComplete"
                 log = state.get("log") if isinstance(state.get("log"), list) else []
-                log.append({"t": now, "ev": "POMO", "msg": f"Hoàn tất phiên tập trung #{state['pomodoroCount']}"})
+                log.append({"t": now, "ev": "POMO", "msg": f"Hoàn tất phiên tập trung #{state['pomodoroCount']} (Hôm nay: {ds['pomodoroToday']})"})
                 state["log"] = log[-24:]
                 save_state(state_path, state)
 

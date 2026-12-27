@@ -1,8 +1,8 @@
 {
   "name": "steins-gate",
   "displayName": "Amadeus Kurisu — Steins;Gate 0",
-  "description": "Amadeus Kurisu Realization Project bundle (Steins;Gate 0): high-contrast UI theme, center-stage Amadeus MCP App with unified 300x498 SVG Face Rig (6 realistic Huke expressions with subtle watercolor cheek blush, restrained 4-stage stepwise Web Audio lip-sync capped at natural 17px width, expression-aware 3-6s blinks, 1.6px/4s breathing & Audio Test Panel), voice-expressions.json config for 38 unique Japanese voice clips, Autonomous Task-Completion Calls, Pomodoro tracker, Web Audio SFX, smart hooks, and /amadeus skill.",
-  "version": "6.2.0",
+  "description": "Amadeus Kurisu Realization Project bundle (Steins;Gate 0): high-contrast UI theme, center-stage Amadeus MCP App with native 2x Retina WebP Face Rig (0px double-brow, 6 realistic Huke expressions, prosody-driven Live2D micro-motion, restrained 4-stage stepwise lip-sync), 44 unique Japanese voices with LRU Web Audio cache, Eco/DND modes, split Voice/SFX volume, Daily Lab Mem stats & streak, Git-aware hooks, Autonomous Calls, and /amadeus skill.",
+  "version": "7.0.0",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/amadeus Chào Kurisu, mở bảng tương tác Amadeus và bắt đầu làm việc nào!",

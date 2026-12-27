@@ -1,11 +1,12 @@
 {
-  "version": "6.2.0",
-  "description": "Cấu hình ánh xạ 6 biểu cảm chân thực chuẩn Huke Steins;Gate 0 (lông mày, mắt, má hồng màu nước nhẹ, bộ miệng 4 nấc tiết chế ngậm/hé 14x4/mở vừa 17x6/mở rõ 17x10 — không mở quá to) cho toàn bộ 38 tệp âm thanh Amadeus Makise Kurisu trên hệ tọa độ SVG thống nhất 300x498.",
+  "version": "7.0.0",
+  "description": "Cấu hình ánh xạ 6 biểu cảm chân thực Retina 2x (600x996 WebP trên hệ tọa độ SVG thống nhất 300x498, 0px rò rỉ lông mày kép, bộ miệng 4 nấc tiết chế <= 17px) cho toàn bộ 44 tệp âm thanh tiếng Nhật độc nhất của Amadeus Makise Kurisu.",
   "coordinateSystem": {
     "front": {
       "width": 300,
       "height": 498,
-      "eyeBox": { "x": 82, "y": 126, "width": 136, "height": 52 },
+      "textureScale": 2,
+      "eyeBox": { "x": 80, "y": 112, "width": 140, "height": 66 },
       "cheekBox": { "x": 88, "y": 168, "width": 124, "height": 40 },
       "mouthBox": { "x": 126, "y": 204, "width": 48, "height": 32 },
       "mouthStagesPx": {
@@ -32,7 +33,7 @@
       "mouthSet": { "closed": "neutral", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "media_1798298987614_2f1ff24a.png + media_1798292287887_517c215f.png"
+      "source": "517c215f.png (600x996 HD base) + kurisu_real_mid_mouth (HD open eyes)"
     },
     "happy": {
       "id": "happy",
@@ -44,7 +45,7 @@
       "mouthSet": { "closed": "smile", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "media_1798292203674_66e14014.jpg + kurisu_s3_happy_open"
+      "source": "media_1798292203674_66e14014.jpg + kurisu_s3_happy_open (600x996 HD)"
     },
     "angry": {
       "id": "angry",
@@ -55,7 +56,7 @@
       "mouthSet": { "closed": "angry", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "kurisu_real_angry_1798312789093.jpg (image-generator)"
+      "source": "kurisu_real_angry_1798312789093.jpg (600x996 HD, 0px double-brow)"
     },
     "sad": {
       "id": "sad",
@@ -66,7 +67,7 @@
       "mouthSet": { "closed": "sad", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "kurisu_real_sad_1798312789068.jpg (image-generator)"
+      "source": "kurisu_real_sad_1798312789068.jpg (600x996 HD, 0px double-brow)"
     },
     "surprised": {
       "id": "surprised",
@@ -77,7 +78,7 @@
       "mouthSet": { "closed": "neutral", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": false,
       "pose": "front",
-      "source": "kurisu_real_surprised_1798312852863.jpg (image-generator)"
+      "source": "kurisu_real_surprised_1798312852863.jpg (600x996 HD, 0px double-brow)"
     },
     "shy": {
       "id": "shy",
@@ -88,7 +89,7 @@
       "mouthSet": { "closed": "shy", "small": "talk1", "medium": "talk2", "wide": "talk3" },
       "blush": true,
       "pose": "front",
-      "source": "kurisu_real_shy_1798312835388.jpg (image-generator, subtle watercolor Huke cheek blush)"
+      "source": "kurisu_real_shy_1798312835388.jpg (600x996 HD, watercolor blush)"
     }
   },
   "voices": {
@@ -100,6 +101,7 @@
     "save_reminder":      { "file": "assets/voices/save_reminder.m4a",      "expression": "surprised", "label": "Nhắc lưu file" },
     "found_bug":          { "file": "assets/voices/found_bug.m4a",          "expression": "happy",     "label": "Phát hiện lỗi" },
     "error":              { "file": "assets/voices/error.m4a",              "expression": "angry",     "label": "Cảnh báo lỗi" },
+    "error_resolved":     { "file": "assets/voices/error_resolved.m4a",     "expression": "normal",    "label": "Đã xử lý sạch lỗi" },
     "focus":              { "file": "assets/voices/focus.m4a",              "expression": "normal",    "label": "Phân tích logic" },
     "work_deadline":      { "file": "assets/voices/work_deadline.m4a",      "expression": "angry",     "label": "Cảnh báo Deadline" },
     "slacking":           { "file": "assets/voices/slacking.m4a",           "expression": "angry",     "label": "Nhắc tập trung" },
@@ -120,15 +122,20 @@
     "call_decline_busy":  { "file": "assets/voices/call_decline_busy.m4a",  "expression": "normal",    "label": "Gọi: Từ chối 2" },
     "call_decline_cruel": { "file": "assets/voices/call_decline_cruel.m4a", "expression": "angry",     "label": "Gọi: Từ chối 3" },
 
+    "system_boot":        { "file": "assets/voices/system_boot.m4a",        "expression": "normal",    "label": "Khởi động Amadeus" },
     "hello":              { "file": "assets/voices/hello.m4a",              "expression": "happy",     "label": "Chào Amadeus" },
     "waiting":            { "file": "assets/voices/waiting.m4a",            "expression": "happy",     "label": "Đã đợi cậu" },
     "done":               { "file": "assets/voices/done.m4a",               "expression": "normal",    "label": "Báo hoàn tất" },
     "headpat":            { "file": "assets/voices/headpat.m4a",            "expression": "shy",       "label": "Xoa đầu" },
+    "dont_stare":         { "file": "assets/voices/dont_stare.m4a",         "expression": "shy",       "label": "Đừng nhìn chằm chằm" },
     "assistant":          { "file": "assets/voices/assistant.m4a",          "expression": "shy",       "label": "Gọi Trợ lý" },
     "christina_only":     { "file": "assets/voices/christina_only.m4a",     "expression": "angry",     "label": "Christina!" },
+    "genius_girl":        { "file": "assets/voices/genius_girl.m4a",        "expression": "happy",     "label": "Cô gái thiên tài" },
     "dkpepper":           { "file": "assets/voices/dkpepper.m4a",           "expression": "happy",     "label": "Hỏi Dk Pepper" },
     "nullpo":             { "file": "assets/voices/nullpo.m4a",             "expression": "surprised", "label": "Nullpo!" },
+    "time_leap":          { "file": "assets/voices/time_leap.m4a",          "expression": "surprised", "label": "Biến động Worldline" },
     "cup_noodle":         { "file": "assets/voices/cup_noodle.m4a",         "expression": "happy",     "label": "My Fork & Mì ly" },
+    "thank_you":          { "file": "assets/voices/thank_you.m4a",          "expression": "shy",       "label": "Cảm ơn ngượng ngùng" },
     "stay_beside":        { "file": "assets/voices/stay_beside.m4a",        "expression": "sad",       "label": "Ở bên cạnh" },
     "reward":             { "file": "assets/voices/reward.m4a",             "expression": "shy",       "label": "Phần thưởng" },
     "el_psy_kongroo":     { "file": "assets/voices/el_psy_kongroo.m4a",     "expression": "normal",    "label": "El Psy Kongroo" }
