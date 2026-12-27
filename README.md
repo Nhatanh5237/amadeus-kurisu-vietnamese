@@ -12,7 +12,7 @@
 [![Voices](https://img.shields.io/badge/JP_Voices-38_Unique_Clips-ffd280?style=flat-square)](assets/voice-expressions.json)
 [![License](https://img.shields.io/badge/license-MIT-93a4b8?style=flat-square)](LICENSE)
 
-[Tính năng](#-tính-năng-chính) · [Giao diện](#-giao-diện-thực-tế) · [Cài đặt](#-cài-đặt-nhanh) · [Phím tắt](#-phím-tắt) · [Cấu trúc](#-cấu-trúc-dự-án)
+[Tính năng](#tính-năng-chính) · [Giao diện](#giao-diện-thực-tế) · [Yêu cầu hệ thống](#yêu-cầu-hệ-thống) · [Cài đặt](#cài-đặt-nhanh) · [Phím tắt](#phím-tắt) · [Cấu trúc](#cấu-trúc-dự-án)
 
 </div>
 
@@ -74,9 +74,28 @@
 
 ---
 
-## Cài đặt nhanh
+## Yêu cầu hệ thống
 
-**Yêu cầu:** Google Antigravity Desktop · Python `3.9+` (không cần `Node.js` hay `pip install`).
+| Hạng mục | Tối thiểu | Khuyến nghị |
+| :--- | :--- | :--- |
+| **Ứng dụng nền** | Google Antigravity Desktop | Phiên bản mới nhất |
+| **Runtime** | Python `3.9+` *(zero-dependency, không cần Node.js hay `pip`)* | Python `3.10+` |
+| **Hệ điều hành** | macOS `12+`, Linux, hoặc Windows `10/11` | macOS *(hỗ trợ thêm phát âm thanh Hook qua `afplay`)* |
+| **RAM hệ thống** | `4 GB` *(plugin cần thêm ~`150 MB` RAM trống)* | `8 GB+` để chạy mượt Antigravity + bảng Amadeus |
+| **Ổ cứng trống** | `10 MB` *(gói cài đặt thực tế chỉ `5,26 MB`)* | `20 MB` |
+
+### Mức tiêu thụ tài nguyên đo thực tế (`v6.2.0` · Retina `@2x`)
+
+| Thành phần vận hành | Mức RAM đo thực tế | Ghi chú |
+| :--- | :---: | :--- |
+| **MCP Server** (`amadeus-mcp-server.py`) | `~15 MB` nghỉ · `~46 MB` hoạt động | Ổn định qua 100 chu kỳ poll (`+0,09 MB`), không rò rỉ bộ nhớ |
+| **Giao diện MCP App** (WebView) | `+~92 MB` *(JS Heap `5,4 – 6,8 MB`)* | Gồm 18 lớp SVG HD, nền ma trận `160ms` & giải mã Web Audio |
+| **Lifecycle Hooks** (`amadeus-hook.py`) | `0 MB` nền *(bật ~`16 MB` trong ~`0,2s`)* | Chỉ chạy thoáng qua theo sự kiện agent rồi tự giải phóng |
+| **Tổng mức tiêu thụ thêm** | **`~15 MB`** *(ẩn)* · **`~140 MB`** *(đang mở)* | Nhẹ hơn một tab trình duyệt thông thường; **dung lượng đĩa `5,26 MB`** |
+
+---
+
+## Cài đặt nhanh
 
 ```bash
 git clone https://github.com/quochoangngo911-dev/amadeus-kurisu-antigravity.git
