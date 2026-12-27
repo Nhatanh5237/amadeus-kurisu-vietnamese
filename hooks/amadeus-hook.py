@@ -334,6 +334,9 @@ def main() -> None:
 
         with state_lock(data_dir):
             state = load_state(state_path)
+            if bool(state.get("systemPurged")):
+                print("{}")
+                return
             tm = state["taskMetrics"]
             ds = state["dailyStats"]
             recent = [v for v in state.get("recentVoices", []) if isinstance(v, str)]

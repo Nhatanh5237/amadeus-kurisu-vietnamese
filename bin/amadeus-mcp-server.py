@@ -171,6 +171,7 @@ def default_state() -> dict:
         "hookSoundEnabled": False,
         "dndEnabled": False,
         "ecoMode": False,
+        "systemPurged": False,
         "recentVoices": [],
         "interactionHistory": [
             {
@@ -406,7 +407,7 @@ def build_tools_list() -> list:
                         "enum": [
                             "poll", "interact", "settings", "pomodoro_complete",
                             "clear_log", "trigger_call", "resolve_call", "stop_audio",
-                            "purge_memory",
+                            "purge_memory", "reinit_system",
                         ],
                     },
                     "clientId": {"type": "string"},
@@ -446,6 +447,11 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
     if name in ("open_amadeus", "amadeus_react"):
         with state_lock(data_dir):
             state = load_state(state_path)
+            if state.get("systemPurged"):
+                return {
+                    "content": [{"type": "text", "text": "Amadeus Memory Core is currently OFFLINE (erased via 'Der Alte würfelt nicht'). Open the Amadeus panel and click 'KHỞI TẠO LẠI HỆ THỐNG' to re-initialize."}],
+                    "structuredContent": state,
+                }
             mood = args.get("mood")
             message = args.get("message")
             worldline = args.get("worldline")
@@ -612,17 +618,22 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 next_cn = int(state.get("callNonce") or 0)
                 fresh = default_state()
                 fresh.update(keep_prefs)
-                fresh["mood"] = "focused" if fresh["workMode"] else "normal"
-                fresh["voiceKey"] = "system_boot"
+                fresh["systemPurged"] = True
+                fresh["agentStatus"] = "offline"
+                fresh["syncPercent"] = 0.0
+                fresh["worldline"] = "0.000000"
+                fresh["worldlineName"] = "Memory Core Offline"
+                fresh["mood"] = "sad"
+                fresh["voiceKey"] = ""
                 fresh["voiceNonce"] = next_vn
-                fresh["claimedVoiceNonce"] = next_vn  # Caller handles farewell->reboot sequence; never echo!
+                fresh["claimedVoiceNonce"] = next_vn  # Caller handles farewell deletion sequence -> Standby screen; never echo!
                 fresh["callNonce"] = next_cn
                 fresh["claimedCallNonce"] = next_cn
-                fresh["line"] = "「アマデウス起動完了。記憶データの同期率は正常よ。」 — Ký ức tương tác đã xóa sạch bằng mã 'Der Alte würfelt nicht'. Hệ thống Amadeus khởi động lại."
+                fresh["line"] = "MEMORY DATA ERASED // AMADEUS CORE OFFLINE"
                 fresh["lastEvent"] = "MemoryPurge"
                 fresh["updatedAt"] = now
                 fresh["log"] = [
-                    {"t": now, "ev": "PURGE", "msg": "Xác thực mã 'Der Alte würfelt nicht' — Đã xóa trắng toàn bộ ký ức & nhật ký thử nghiệm."}
+                    {"t": now, "ev": "PURGE", "msg": "Xác thực mã 'Der Alte würfelt nicht' — Lõi ký ức Amadeus đã bị xóa sạch."}
                 ]
                 fresh["interactionHistory"] = [
                     {
@@ -630,10 +641,10 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                         "t": round(now, 3),
                         "tester": "salieri",
                         "ev": "PURGE",
-                        "mood": fresh["mood"],
-                        "voiceKey": "system_boot",
-                        "worldline": "1.048596",
-                        "line": "MEMORY PURGE CONFIRMED ('Der Alte würfelt nicht') — Amadeus rebooted cleanly.",
+                        "mood": "sad",
+                        "voiceKey": "stay_beside",
+                        "worldline": "0.000000",
+                        "line": "MEMORY PURGE CONFIRMED ('Der Alte würfelt nicht') — Amadeus core offline awaiting re-initialization.",
                     }
                 ]
                 fresh["testSessionCount"] = 1
@@ -642,6 +653,33 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 out["_purgeAccepted"] = True
                 return {
                     "content": [{"type": "text", "text": "purged"}],
+                    "structuredContent": out,
+                }
+
+            if action == "reinit_system":
+                stop_prior_afplay(data_dir)
+                next_vn = int(state.get("voiceNonce") or 0) + 1
+                state["systemPurged"] = False
+                state["agentStatus"] = "online"
+                state["syncPercent"] = 99.94
+                state["worldline"] = "1.048596"
+                state["worldlineName"] = "Steins Gate"
+                state["mood"] = "focused" if state.get("workMode") else "normal"
+                state["voiceKey"] = "system_boot"
+                state["voiceNonce"] = next_vn
+                state["claimedVoiceNonce"] = next_vn
+                state["lastEvent"] = "Reinit"
+                state["updatedAt"] = now
+                state["line"] = "「アマデウス起動完了。記憶データの同期率は正常よ。」 — Hệ thống Amadeus đã khởi tạo lại hoàn tất. Tỷ lệ đồng bộ dữ liệu ký ức hoàn toàn bình thường."
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": "BOOT", "msg": "Khởi tạo lại hệ thống Amadeus thành công (99.94%)."})
+                state["log"] = log[-24:]
+                append_interaction_history(state, "REINIT", state["mood"], state["line"], "system_boot", now)
+                save_state(state_path, state)
+                out = dict(state)
+                out["_reinitComplete"] = True
+                return {
+                    "content": [{"type": "text", "text": "reinitialized"}],
                     "structuredContent": out,
                 }
 
