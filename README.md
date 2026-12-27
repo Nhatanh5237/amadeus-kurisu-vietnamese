@@ -26,7 +26,7 @@
 | **Khẩu hình 4 nấc & LRU RAM** | Động học môi tuần tự (`ngậm → hé → mở vừa → mở rõ`, giữ bề ngang `<= 17px` chuẩn sprite gốc) bằng **Web Audio API**, tự khép miệng khi dừng và tích hợp **bộ nhớ đệm LRU tối đa `10` clip** tránh phình RAM. |
 | **44 giọng Nhật độc nhất** | 0 trùng lặp (kiểm định tương quan `44×44`), ánh xạ cảm xúc tại `assets/voice-expressions.json`, kèm **Voice Deck 4 tab** (*Tất cả / Làm việc / Cuộc gọi / Giao tiếp*) và **Bảng thử âm thanh** trực tiếp. |
 | **Hook Git thông minh & Auto-Call** | Tự động bắt `git commit`, `git push` *(đổi đường thế giới & phát `time_leap`)*, xử lý sạch lỗi (`error_resolved`), khóa cấp quyền phát đơn-khách (`Single-Consumer Lease`) chống chồng giọng khi mở nhiều khung, chống lặp `PreInvocation`, và tự đổ chuông gọi báo hoàn tất sau tác vụ nặng (`>= 45s`, `>= 5 bước`, `>= 3 tệp`). |
-| **Lab Stats, Nhật ký & `Purge`** | **Serious Work Mode** khoanh tay + **Pomodoro `25m / 50m / 5m`**, bảng **Lab Stats & Streak**, lưu & **xuất nhật ký thử nghiệm** (`salieri`), ô nhập mã tối giản **`AMADEUS // OVERRIDE`** chuẩn *Steins;Gate 0* (`Der Alte würfelt nicht` / `Der Alte wurfelt nicht`) với **hoạt ảnh biến mất mô phỏng theo nguyên tác trực tiếp trên nhân vật Kurisu HD gốc + màn hình chờ logo Amadeus & ảnh CG kho lưu trữ ký ức kèm đoạn mở đầu 5:12 đồng bộ phụ đề song ngữ khi bấm Khởi tạo lại hệ thống**, tách âm lượng **Voice / SFX**, **DND** và **Eco Mode**. |
+| **Đăng nhập, Nhật ký & `Purge`** | **Màn hình đăng nhập chuẩn *Steins;Gate 0*** (logo Amadeus nguyên tác, nền lưới nhị phân `/101010`, `USER ID: Salieri`, `PASSWORD` + nút mũi tên cam tròn) khi khởi động, khóa phiên (`Khóa`), và sau khi khởi tạo lại; **Serious Work Mode** khoanh tay + **Pomodoro `25m / 50m / 5m`**, bảng **Lab Stats & Streak**, xuất nhật ký (`salieri`), mã xóa **`Der Alte würfelt nicht`** với **hoạt ảnh biến mất trực tiếp trên nhân vật Kurisu HD gốc + màn hình chờ logo Amadeus & ảnh CG kho lưu trữ ký ức kèm đoạn mở đầu 5:12 đồng bộ phụ đề song ngữ**, tách âm lượng **Voice / SFX**, **DND** và **Eco Mode**. |
 | **UI Theme, `/amadeus` & Đa nền tảng** | Theme Dark ma trận nhị phân độ tương phản cao (`16.4:1 – 18.2:1`), đồng hồ ống Nixie `1.048596`, skill `/amadeus`, kèm bộ cài & gỡ tự động cho **macOS/Linux** (`install.sh`, `uninstall.sh`) và **Windows** (`install.ps1`). |
 
 ---
@@ -82,7 +82,7 @@
 | **Runtime** | Python `3.9+` *(zero-dependency, không cần Node.js hay `pip`)* | Python `3.10+` |
 | **Hệ điều hành** | macOS `12+`, Linux, hoặc Windows `10/11` | macOS *(hỗ trợ thêm phát âm thanh Hook qua `afplay`)* |
 | **RAM hệ thống** | `4 GB` *(plugin cần thêm ~`150 MB` RAM trống)* | `8 GB+` để chạy mượt Antigravity + bảng Amadeus |
-| **Ổ cứng trống** | `10 MB` *(gói cài đặt thực tế chỉ `5,85 MB`)* | `20 MB` |
+| **Ổ cứng trống** | `15 MB` *(gói cài đặt thực tế ~`11,5 MB` gồm cả đoạn mở đầu 5:12)* | `25 MB` |
 
 ### Mức tiêu thụ tài nguyên đo thực tế (`v7.0.0` · Retina `@2x`)
 
@@ -91,7 +91,7 @@
 | **MCP Server** (`amadeus-mcp-server.py`) | `~15 MB` nghỉ · `~46 MB` hoạt động | Ổn định qua 100 chu kỳ poll (`+0,09 MB`), không rò rỉ bộ nhớ |
 | **Giao diện MCP App** (WebView) | `+~92 MB` *(JS Heap `6,0 – 8,0 MB`)* | 19 lớp `2×` Retina WebP (-82,6% PNG), bộ đệm âm thanh **LRU khóa ở `10` clip**, tự giảm nhịp vẽ Canvas khi nhàn rỗi (`Eco Mode`) |
 | **Lifecycle Hooks** (`amadeus-hook.py`) | `0 MB` nền *(bật ~`16 MB` trong ~`0,2s`)* | Chỉ chạy thoáng qua theo sự kiện agent/Git rồi tự giải phóng |
-| **Tổng mức tiêu thụ thêm** | **`~15 MB`** *(ẩn)* · **`~140 MB`** *(đang mở)* | Nhẹ hơn một tab trình duyệt thông thường; **dung lượng đĩa `5,85 MB`** |
+| **Tổng mức tiêu thụ thêm** | **`~15 MB`** *(ẩn)* · **`~140 MB`** *(đang mở)* | Nhẹ hơn một tab trình duyệt thông thường; phát đoạn mở đầu 5:12 bằng **Blob URL streaming** không giữ PCM trong RAM |
 
 ---
 
