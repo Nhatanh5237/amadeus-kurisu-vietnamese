@@ -13,7 +13,7 @@
 [![Architecture](https://img.shields.io/badge/Scientific_Spec-Audio%20·%20Pixels%20·%20FSM-93a4b8?style=flat-square)](docs/SCIENTIFIC_ARCHITECTURE.md)
 [![License](https://img.shields.io/badge/license-MIT-93a4b8?style=flat-square)](LICENSE)
 
-[Tính năng](#tính-năng-chính) · [Giao diện](#giao-diện-thực-tế) · [Kiến trúc khoa học](docs/SCIENTIFIC_ARCHITECTURE.md) · [Đóng góp](CONTRIBUTING.md) · [Yêu cầu hệ thống](#yêu-cầu-hệ-thống) · [Cài đặt](#cài-đặt-nhanh) · [Phím tắt](#phím-tắt) · [Cấu trúc](#cấu-trúc-dự-án)
+[Tính năng](#tính-năng-chính) · [Giao diện](#giao-diện-thực-tế) · [Kiến trúc khoa học](docs/SCIENTIFIC_ARCHITECTURE.md) · [Đóng góp](CONTRIBUTING.md) · [Ứng xử & Nguyên tác](CODE_OF_CONDUCT.md) · [Yêu cầu hệ thống](#yêu-cầu-hệ-thống) · [Cài đặt](#cài-đặt-nhanh) · [Phím tắt](#phím-tắt) · [Cấu trúc](#cấu-trúc-dự-án)
 
 </div>
 
@@ -205,6 +205,7 @@ amadeus-kurisu-antigravity/
 ├── docs/
 │   ├── SCIENTIFIC_ARCHITECTURE.md  # Đặc tả khoa học độc lập (Audio DSP · Retina 2× · Canonical FSM)
 │   └── screenshots/*.png           # Banner, ảnh minh họa giao diện Retina @2x & biểu đồ RMS/EMA
+├── CODE_OF_CONDUCT.md            # Quy tắc ứng xử & Hiến chương tôn trọng nguyên tác (tab Code of conduct)
 ├── CONTRIBUTING.md                 # Quy chuẩn kỹ thuật, bất biến hình học/DSP & quy trình PR (tab Contributing)
 ├── install.sh                      # Script cài đặt tự động cho macOS / Linux
 ├── install.ps1                     # Script cài đặt tự động cho Windows (PowerShell)
@@ -215,4 +216,4 @@ amadeus-kurisu-antigravity/
 
 ## Bản quyền
 
-Mã nguồn phát hành theo giấy phép [MIT](LICENSE). Đây là dự án fan-made phi thương mại; nhân vật *Makise Kurisu*, biểu tượng *Amadeus* và nguyên tác *Steins;Gate / Steins;Gate 0* thuộc bản quyền của **MAGES. Inc., Chiyomaru Studio và Nitroplus**.
+Mã nguồn phát hành theo giấy phép [MIT](LICENSE). Đây là dự án fan-made phi thương mại tuân thủ [Hiến chương Tôn trọng Nguyên tác](CODE_OF_CONDUCT.md); nhân vật *Makise Kurisu*, biểu tượng *Amadeus* và nguyên tác *Steins;Gate / Steins;Gate 0* thuộc bản quyền của **MAGES. Inc., Chiyomaru Studio và Nitroplus**.
