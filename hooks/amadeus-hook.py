@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lifecycle hook syncing Antigravity agent events, smart Q&A/work voices & autonomous long-task calls (v6.0.0)."""
+"""Lifecycle hook syncing Antigravity agent events, smart Q&A/work voices & autonomous long-task calls (v6.2.0)."""
 
 from __future__ import annotations
 

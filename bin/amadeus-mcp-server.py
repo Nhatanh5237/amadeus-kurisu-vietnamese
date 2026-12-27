@@ -229,7 +229,7 @@ def build_tools_list() -> list:
                     "mood": {
                         "type": "string",
                         "enum": sorted(VALID_MOODS),
-                        "description": "Kurisu's expression: attentive, smile, wink, smug, pensive, surprised, speaking, focused, proud, stern, tsundere, or blush.",
+                        "description": "Kurisu's expression: normal, happy, angry, sad, surprised, shy, beam, wink, focused, proud, stern, attentive, smile, smug, pensive, tsundere, blush, or speaking.",
                     },
                     "message": {
                         "type": "string",
