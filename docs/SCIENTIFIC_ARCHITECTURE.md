@@ -5,7 +5,10 @@
 **Tài liệu Đặc tả Kỹ thuật Chuyên sâu — Amadeus Kurisu (*Steins;Gate 0*) v7.0.0**
 
 [![Quay lại README](https://img.shields.io/badge/←_Quay_lại-README.md-4cc2ff?style=flat-square)](../README.md)
-[![Runtime Spec](https://img.shields.io/badge/MCP_App-SEP--1865%20%2F%207.1%20MiB-f08c2e?style=flat-square)](../assets/amadeus-app.html)
+[![Contributing](https://img.shields.io/badge/Kỹ_thuật-CONTRIBUTING.md-4ade94?style=flat-square)](../CONTRIBUTING.md)
+[![Code of Conduct](https://img.shields.io/badge/Nguyên_tác-CODE__OF__CONDUCT.md-93a4b8?style=flat-square)](../CODE_OF_CONDUCT.md)
+[![Content License](https://img.shields.io/badge/Docs_License-CC_BY--NC_4.0-ffd280?style=flat-square)](../LICENSE-CONTENT)
+[![Runtime Spec](https://img.shields.io/badge/MCP_App-SEP--1865_%2F_7.1_MiB-f08c2e?style=flat-square)](../assets/amadeus-app.html)
 [![Audio DSP](https://img.shields.io/badge/Web_Audio-44_Clips_%2B_5%3A12_Prologue-ffd280?style=flat-square)](#chương-i--kiến-trúc-âm-thanh--xử-lý-tín-hiệu-số-dsp)
 [![Retina Rig](https://img.shields.io/badge/SVG_Space-300×498_at_2x_WebP-4ade94?style=flat-square)](#chương-ii--hình-học-điểm-ảnh--hệ-tọa-độ-retina-2)
 
@@ -328,4 +331,38 @@ Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML t
 - **Tiêu chí nghiệm thu điểm ảnh `0px` (`Retina @2x Rig Audit`):**
   - **`0px` lỗi lông mày kép & đứt nét:** `12` lớp mắt `280×132 px` (`9` chuẩn Huke + `3` chia tay nội suy Cosine trên `y ∈ [56, 62]`) và `8` lớp miệng `96×64 px` (`<= 17px` trong SVG) dùng chung `viewBox="0 0 300 498"`.
   - **`0` bóng ma hoán đổi khung:** `.face-patch` khóa `transition: none;` cùng trạng thái `active` đơn lớp.
-  - **Đóng gói mã nguồn xác minh:** Tương thích `bin/amadeus-mcp-server.py`, `hooks/amadeus-hook.py`, `assets/voice-expressions.json`, và `plugin.json`.
+  - **Đóng gói mã nguồn xác minh:** Chạy `python3 scripts/verify.py` để kiểm tra đồng thời `bin/amadeus-mcp-server.py`, `hooks/amadeus-hook.py`, `assets/voice-expressions.json`, kích thước `assets/amadeus-app.html` (`<= 10 MiB`) và `plugin.json`.
+
+---
+
+### 4.4 Biểu đồ So sánh Tiết kiệm Bộ nhớ (`Memory Architecture Benchmark`)
+
+So sánh mức chiếm dụng RAM giải mã âm thanh ước tính giữa cách nạp toàn bộ PCM truyền thống và kiến trúc tối ưu **LRU + Lazy Blob Streaming** hiện hành:
+
+```mermaid
+xychart-beta
+  title "Audio Decode RAM Strategy (MB)"
+  x-axis ["44 Clips (All PCM)", "44 Clips (LRU 10)", "05:12 Prologue (PCM)", "05:12 Prologue (Blob URL)"]
+  y-axis "Estimated RAM (MB)" 0 --> 130
+  bar [60, 12, 120, 2.64]
+```
+
+---
+
+### 4.5 Bảng Truy vết Hàm (`Symbol-to-File Traceability Matrix`)
+
+Bảng ánh xạ trực tiếp các hàm và hằng số lõi đã đề cập trong 4 chương trên tới vị trí chính xác trong kho mã nguồn (`v7.0.0`):
+
+| Ký hiệu / Hàm lõi | Tệp nguồn | Vị trí dòng | Chức năng thực thi |
+| :--- | :--- | :---: | :--- |
+| `VOICE_EXPRESSION_CONFIG` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L1913` | Bảng tọa độ SVG `300×498`, `6` biểu cảm & `44` khóa giọng nội tuyến |
+| `computeClipNormGain()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L2319` | Tính ReplayGain `-18.5 dBFS` (`0.119` RMS) & cap đỉnh `<= 0.94` |
+| `decodeVoiceBuffer()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L2343` | Giải mã theo nhu cầu + đẩy hàng đợi LRU (`MAX_DECODED_AUDIO_CACHE = 10`) |
+| `quantizeMouthLevel()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L2474` | Lượng tử hóa Schmitt-Trigger 4 mức với ngưỡng trễ chống rung |
+| `playVoiceClip()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L2528` | Phát audio `6ms` fade-in ramp, `12ms` soft mute giọng cũ & vòng lặp EMA |
+| `scheduleBlink()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L3174` | Chớp mắt ngẫu nhiên `3–6s` (`16%` nháy kép), giữ lông mày buồn nếu đang `sad` |
+| `normalizePurgeCode()` (JS) | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L4275` | Chuẩn hóa NFKD chấp nhận cả `Der Alte würfelt nicht` & `wurfelt` |
+| `startReinitPrologue()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L4833` | Nạp luồng `05:12` qua `URL.createObjectURL` & trình 4 giai đoạn |
+| `executeMemoryPurge()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L5045` | Kích hoạt chuỗi chia tay `6` nhịp (`8.0s`) + tắt CRT về `Standby` |
+| `normalize_purge_code()` / `stop_prior_afplay()` | [bin/amadeus-mcp-server.py](../bin/amadeus-mcp-server.py) | `L121`, `L268` | Xác thực Purge phía server & gửi `SIGTERM` dọn tiến trình `afplay` cũ |
+| `pick_non_repeating()` / `main()` | [hooks/amadeus-hook.py](../hooks/amadeus-hook.py) | `L253`, `L313` | Lọc chống lặp `4` giọng, `turnActive` (`600s`) & kích hoạt `Auto-Call` |

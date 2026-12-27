@@ -6,7 +6,8 @@
 
 **High-Contrast UI Theme & Lifelike SEP-1865 MCP Companion App for Google Antigravity**
 
-[![Version](https://img.shields.io/badge/version-v7.0.0-f08c2e?style=flat-square)](https://github.com/quochoangngo911-dev/amadeus-kurisu-antigravity/releases/tag/v7.0.0)
+[![Version](https://img.shields.io/badge/version-v7.0.0-f08c2e?style=flat-square)](CHANGELOG.md)
+[![English](https://img.shields.io/badge/Language-English_Overview-4cc2ff?style=flat-square)](README.en.md)
 [![Platform](https://img.shields.io/badge/Google_Antigravity-Plugin_%26_MCP_App-4cc2ff?style=flat-square)](mcp_config.json)
 [![Runtime](https://img.shields.io/badge/Python_3.9%2B-Zero_Dependencies-4ade94?style=flat-square)](bin/amadeus-mcp-server.py)
 [![Voices](https://img.shields.io/badge/JP_Voices-44_Unique_%2B_5%3A12_Prologue-ffd280?style=flat-square)](assets/voice-expressions.json)
@@ -14,7 +15,7 @@
 [![Code License](https://img.shields.io/badge/Code-PolyForm_Noncommercial_1.0.0-ff5c6c?style=flat-square)](LICENSE)
 [![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-f08c2e?style=flat-square)](LICENSE-CONTENT)
 
-[Tính năng](#tính-năng-chính) · [Giao diện](#giao-diện-thực-tế) · [Kiến trúc khoa học](docs/SCIENTIFIC_ARCHITECTURE.md) · [Đóng góp](CONTRIBUTING.md) · [Ứng xử & Nguyên tác](CODE_OF_CONDUCT.md) · [Yêu cầu hệ thống](#yêu-cầu-hệ-thống) · [Cài đặt](#cài-đặt-nhanh) · [Phím tắt](#phím-tắt) · [Cấu trúc](#cấu-trúc-dự-án)
+[Tính năng](#tính-năng-chính) · [Giao diện](#giao-diện-thực-tế) · [Kiến trúc khoa học](docs/SCIENTIFIC_ARCHITECTURE.md) · [Xử lý sự cố](#xử-lý-sự-cố-thường-gặp) · [Đóng góp](CONTRIBUTING.md) · [Ứng xử & Nguyên tác](CODE_OF_CONDUCT.md) · [English](README.en.md) · [Changelog](CHANGELOG.md) · [Cài đặt](#cài-đặt-nhanh) · [Cấu trúc](#cấu-trúc-dự-án)
 
 </div>
 
@@ -184,6 +185,17 @@ chmod +x uninstall.sh && ./uninstall.sh
 
 ---
 
+## Xử lý sự cố thường gặp
+
+| Tình huống | Nguyên nhân | Cách khắc phục nhanh |
+| :--- | :--- | :--- |
+| **Đã chạy `install.sh` / `install.ps1` nhưng chưa thấy bảng Amadeus** | Antigravity chưa nạp lại cấu hình MCP Server mới cài | Vào **MCP Servers → Refresh** (hoặc khởi động lại Antigravity 1 lần), sau đó bấm **`+`** ở Side Pane bên phải chọn **Amadeus Kurisu**. |
+| **Bảng chỉ hiện logo Amadeus & chữ `KHỞI TẠO LẠI HỆ THỐNG`** | Đã kích hoạt mã xóa ký ức `Der Alte würfelt nicht` (`systemPurged: true`) | Đây là trạng thái đúng theo nguyên tác *Steins;Gate 0*: bấm **`KHỞI TẠO LẠI HỆ THỐNG`** để chạy (hoặc bỏ qua) trình nạp 4 giai đoạn `05:12` và quay lại màn hình đăng nhập. |
+| **Muốn tắt âm thanh tự động từ macOS Hook (`afplay`)** | Hook đang ở chế độ `Hook: ON` phát ngoài terminal/VS Code | Bấm nút **`Hook`** trên thanh trạng thái hoặc bật **`DND`** (`[D]`) để giữ giao diện hoàn toàn yên tĩnh khi họp/học tập. |
+| **Gỡ cài đặt sạch trên Windows** | Script `uninstall.sh` chỉ chạy trên macOS / Linux | Xóa trực tiếp thư mục `%USERPROFILE%\.gemini\config\plugins\steins-gate` và đổi lại Theme mặc định trong **Settings → Appearance**. |
+
+---
+
 ## Cấu trúc dự án
 
 ```text
@@ -206,6 +218,15 @@ amadeus-kurisu-antigravity/
 ├── docs/
 │   ├── SCIENTIFIC_ARCHITECTURE.md  # Đặc tả khoa học độc lập (Audio DSP · Retina 2× · Canonical FSM)
 │   └── screenshots/*.png           # Banner, ảnh minh họa giao diện Retina @2x & biểu đồ RMS/EMA
+├── .github/
+│   ├── ISSUE_TEMPLATE/             # Mẫu Bug Report & Feature Request chuẩn hóa
+│   └── PULL_REQUEST_TEMPLATE.md    # Checklist kiểm định trước khi gửi PR
+├── scripts/
+│   └── verify.py                   # Script tự động kiểm định cú pháp, 44 giọng, <10 MiB & liên kết Markdown
+├── README.md                       # Tài liệu chính (Tiếng Việt)
+├── README.en.md                    # Bản tóm tắt hướng dẫn nhanh (English)
+├── CHANGELOG.md                    # Nhật ký các mốc phát hành
+├── NOTICE.md                       # Phân tách phạm vi bản quyền & ghi công bên thứ ba
 ├── LICENSE                         # Giấy phép mã nguồn PolyForm Noncommercial License 1.0.0
 ├── LICENSE-CONTENT                 # Giấy phép tài liệu & đồ họa CC BY-NC 4.0
 ├── CODE_OF_CONDUCT.md            # Quy tắc ứng xử & Hiến chương tôn trọng nguyên tác (tab Code of conduct)
@@ -219,7 +240,7 @@ amadeus-kurisu-antigravity/
 
 ## Bản quyền
 
-Dự án áp dụng **bộ đôi giấy phép phi thương mại hoàn toàn** (thay thế giấy phép MIT trước đây) và tuân thủ nghiêm ngặt [Hiến chương Tôn trọng Nguyên tác](CODE_OF_CONDUCT.md):
+Dự án cá nhân do **[@quochoangngo911-dev](https://github.com/quochoangngo911-dev)** thiết kế, xây dựng và duy trì độc lập theo **bộ đôi giấy phép phi thương mại hoàn toàn** (xem chi tiết tại [NOTICE.md](NOTICE.md)) và tuân thủ nghiêm ngặt [Hiến chương Tôn trọng Nguyên tác](CODE_OF_CONDUCT.md):
 
 - **Mã nguồn & Phần mềm** (`*.py`, `*.html`, `*.js`, `*.css`, `*.json`, `*.sh`, `*.ps1`): phát hành theo **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`) — chỉ cho phép sử dụng, chỉnh sửa và chia sẻ vì mục đích **phi thương mại** (nghiên cứu, học tập, sở thích cá nhân, tổ chức phi lợi nhuận).
 - **Tài liệu, Sơ đồ, Ảnh minh họa & Đồ họa tự tạo** (`*.md`, `docs/`, bố cục tự thiết kế): phát hành theo **[Creative Commons Attribution-NonCommercial 4.0 International (`CC BY-NC 4.0`)](LICENSE-CONTENT)**.

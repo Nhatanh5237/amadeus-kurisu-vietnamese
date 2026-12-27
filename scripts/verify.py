@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Repository verification script for Amadeus Kurisu — Steins;Gate 0 (v7.0.0).
+
+Checks zero-dependency Python syntax, JSON configs, SEP-1865 <= 10 MiB HTML cap,
+44-voice asset parity against amadeus-app.html, installer target parity,
+Markdown relative links/heading anchors, Mermaid safety, and license hygiene.
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import py_compile
+import re
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+MAX_HTML_BYTES = 10 * 1024 * 1024  # 10 MiB SEP-1865 limit
+
+
+def slugify_github(heading: str) -> str:
+    cleaned = []
+    for ch in heading.strip().lower():
+        if ch.isalnum() or ch in "- ":
+            cleaned.append(ch)
+    return "".join(cleaned).replace(" ", "-")
+
+
+def check_python_and_json() -> tuple[dict, str]:
+    for py_rel in [
+        "bin/amadeus-mcp-server.py",
+        "hooks/amadeus-hook.py",
+        "scripts/verify.py",
+    ]:
+        py_compile.compile(str(REPO / py_rel), doraise=True)
+
+    loaded = {}
+    for jp in [
+        "plugin.json",
+        "mcp_config.json",
+        "hooks.json",
+        "assets/voice-expressions.json",
+        "themes/future-gadget-lab.json",
+    ]:
+        loaded[jp] = json.loads((REPO / jp).read_text(encoding="utf-8"))
+
+    plugin_ver = loaded["plugin.json"]["version"]
+    ve_ver = loaded["assets/voice-expressions.json"]["version"]
+    assert plugin_ver == ve_ver, f"Version mismatch: plugin={plugin_ver} vs voice-expressions={ve_ver}"
+    print(f"[OK] Python syntax & JSON configs (version={plugin_ver})")
+    return loaded["assets/voice-expressions.json"], plugin_ver
+
+
+def check_app_and_assets(ve_cfg: dict) -> None:
+    app_path = REPO / "assets" / "amadeus-app.html"
+    size_bytes = app_path.stat().st_size
+    assert size_bytes <= MAX_HTML_BYTES, f"amadeus-app.html exceeds 10 MiB: {size_bytes}"
+    html_text = app_path.read_text(encoding="utf-8")
+
+    # Verify VOICE_EXPRESSION_CONFIG in HTML matches assets/voice-expressions.json voices
+    m = re.search(r"const VOICE_EXPRESSION_CONFIG = (\{.*?\});", html_text)
+    assert m, "Missing VOICE_EXPRESSION_CONFIG inside assets/amadeus-app.html"
+    inline_cfg = json.loads(m.group(1))
+    disk_voices = set(ve_cfg["voices"].keys())
+    inline_voices = set(inline_cfg["voices"].keys())
+    assert disk_voices == inline_voices, (
+        f"Voice config mismatch: disk-only={disk_voices - inline_voices}, "
+        f"html-only={inline_voices - disk_voices}"
+    )
+    assert len(disk_voices) == 44, f"Expected 44 unique voices, found {len(disk_voices)}"
+
+    for key, meta in ve_cfg["voices"].items():
+        fp = REPO / meta["file"]
+        assert fp.is_file(), f"Missing audio asset for voice '{key}': {fp}"
+
+    for required in [
+        "assets/amadeus-prologue.m4a",
+        "assets/amadeus-logo-official.webp",
+        "assets/reinit-archive.webp",
+    ]:
+        assert (REPO / required).is_file(), f"Missing required asset: {required}"
+
+    # Verify installer copy lists stay in sync
+    sh_text = (REPO / "install.sh").read_text(encoding="utf-8")
+    ps1_text = (REPO / "install.ps1").read_text(encoding="utf-8")
+    expected_items = ["plugin.json", "mcp_config.json", "hooks.json", "assets", "bin", "hooks", "skills", "themes"]
+    for item in expected_items:
+        assert item in sh_text and item in ps1_text, f"Installer missing '{item}'"
+
+    print(f"[OK] App & Assets: amadeus-app.html = {size_bytes / (1024 * 1024):.2f} MiB (< 10 MiB), 44/44 voices matched")
+
+
+def check_docs_and_licenses() -> None:
+    md_files = [
+        "README.md",
+        "README.en.md",
+        "CONTRIBUTING.md",
+        "CODE_OF_CONDUCT.md",
+        "NOTICE.md",
+        "CHANGELOG.md",
+        "docs/SCIENTIFIC_ARCHITECTURE.md",
+    ]
+
+    headings: dict[str, set[str]] = {}
+    for rel in md_files:
+        p = REPO / rel
+        assert p.is_file(), f"Missing markdown document: {rel}"
+        lines = p.read_text(encoding="utf-8").splitlines()
+        hs: set[str] = set()
+        for ln in lines:
+            m = re.match(r"^#{1,6}\s+(.*)$", ln)
+            if m:
+                hs.add(slugify_github(m.group(1)))
+        headings[rel] = hs
+
+    for rel in md_files:
+        p = REPO / rel
+        lines = p.read_text(encoding="utf-8").splitlines()
+        in_mermaid = False
+        for idx, ln in enumerate(lines, 1):
+            for target in re.findall(r"\]\(([^)]+)\)", ln):
+                if target.startswith(("http://", "https://")):
+                    continue
+                file_part, _, frag = target.partition("#")
+                if file_part:
+                    resolved = (p.parent / file_part).resolve()
+                    assert resolved.exists(), f"{rel}:{idx} missing link target {target} -> {resolved}"
+                    target_rel = resolved.relative_to(REPO).as_posix()
+                else:
+                    target_rel = rel
+                if frag and target_rel in headings:
+                    assert frag in headings[target_rel], f"{rel}:{idx} missing anchor #{frag} in {target_rel}"
+            for src in re.findall(r'<img[^>]+src="([^"]+)"', ln):
+                if not src.startswith(("http://", "https://")):
+                    resolved = (p.parent / src).resolve()
+                    assert resolved.exists(), f"{rel}:{idx} missing img src {src} -> {resolved}"
+
+            stripped = ln.strip()
+            if stripped == "```mermaid":
+                assert not in_mermaid, f"{rel}:{idx} nested mermaid block"
+                in_mermaid = True
+            elif stripped == "```" and in_mermaid:
+                in_mermaid = False
+            elif in_mermaid:
+                assert not re.search(r"<[a-zA-Z/][^>]*>", ln), f"{rel}:{idx} raw HTML inside mermaid: {ln}"
+
+        assert not in_mermaid, f"{rel} has unclosed mermaid fence"
+
+    lic = (REPO / "LICENSE").read_text(encoding="utf-8")
+    lic_content = (REPO / "LICENSE-CONTENT").read_text(encoding="utf-8")
+    coc = (REPO / "CODE_OF_CONDUCT.md").read_text(encoding="utf-8")
+    assert lic.startswith("# PolyForm Noncommercial License 1.0.0"), "LICENSE must start cleanly with PolyForm header"
+    assert "Required Notice: Copyright (c) 2026 @quochoangngo911-dev" in lic
+    assert "CC-BY-NC-4.0" in lic_content and "@quochoangngo911-dev" in lic_content
+    assert "quochoangngo911-dev" in coc and "chúng tôi" not in coc.lower()
+
+    print(f"[OK] Docs & Licenses: {len(md_files)} Markdown files, all links/anchors/Mermaid & license headers valid")
+
+
+def main() -> int:
+    ve_cfg, _ = check_python_and_json()
+    check_app_and_assets(ve_cfg)
+    check_docs_and_licenses()
+    print("[PASS] All Amadeus repository verification checks succeeded.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

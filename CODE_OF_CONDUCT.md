@@ -114,7 +114,7 @@ Mọi quyết định kiểm duyệt mã nguồn, xử lý báo cáo vi phạm c
 
 ### 5.3 Tiếp nhận Yêu cầu từ Chủ sở hữu Bản quyền (*IP Rights-Holder Takedown*)
 
-Tác giả tôn trọng tuyệt đối quyền sở hữu trí tuệ của **MAGES. Inc., Chiyomaru Studio, Nitroplus** và họa sĩ **Huke**. Trong trường hợp chủ sở hữu bản quyền hợp pháp có yêu cầu bổ sung ghi công, giới hạn hiển thị hoặc gỡ bỏ bất kỳ tài nguyên đồ họa/âm thanh liên quan nào, tác giả cam kết tiếp nhận thiện chí và thực thi xử lý ngay sau khi xác minh.
+Tác giả tôn trọng tuyệt đối quyền sở hữu trí tuệ của **MAGES. Inc., Chiyomaru Studio, Nitroplus** và họa sĩ **Huke** (chi tiết phạm vi tại [NOTICE.md](NOTICE.md)). Trong trường hợp chủ sở hữu bản quyền hợp pháp có yêu cầu bổ sung ghi công, giới hạn hiển thị hoặc gỡ bỏ bất kỳ tài nguyên đồ họa/âm thanh liên quan nào — hoặc đối với các báo cáo nhạy cảm không tiện công khai — xin gửi yêu cầu qua **GitHub Security Advisories (`Report a vulnerability`)**, kênh Issue chính thức hoặc liên hệ trực tiếp tới tài khoản GitHub `@quochoangngo911-dev`; tác giả cam kết tiếp nhận thiện chí và thực thi xử lý ngay sau khi xác minh.
 
 ---
 
@@ -122,6 +122,15 @@ Tác giả tôn trọng tuyệt đối quyền sở hữu trí tuệ của **MAG
 
 - Văn bản này được xây dựng riêng cho dự án **Amadeus Kurisu — Steins;Gate 0** trên cơ sở tham chiếu cấu trúc chuẩn mực ứng xử **[Contributor Covenant v2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)**, kết hợp chặt chẽ với điều khoản của **[PolyForm Noncommercial License 1.0.0](LICENSE)** và **[CC BY-NC 4.0](LICENSE-CONTENT)**.
 - Có hiệu lực ngay từ thời điểm được ban hành và áp dụng song hành với các phiên bản phát hành chính thức của kho lưu trữ.
+
+---
+
+## English Summary — Noncommercial & Canonical Work Charter
+
+- **Independent Solo Project:** Designed and maintained exclusively by **@quochoangngo911-dev** (`100%` non-commercial; no organizational affiliation or endorsement by rightsholders).
+- **Strict Non-Commercial Licensing:** Original source code is licensed under **[PolyForm Noncommercial 1.0.0](LICENSE)**; original documentation, diagrams, and rendered screenshots are licensed under **[CC BY-NC 4.0](LICENSE-CONTENT)** (see [NOTICE.md](NOTICE.md)). Commercial resale, paywalls, SaaS wrapping, and monetization are strictly prohibited.
+- **Canonical Respect (*Steins;Gate & Steins;Gate 0*):** All character rights for **Makise Kurisu**, **Amadeus** motifs, **Huke**'s original visual style, and **Asami Imai**'s Japanese voice acting remain the property of **MAGES. Inc., Chiyomaru Studio, and Nitroplus**. Forks and contributions must never introduce NSFW alterations, double-brow facial distortions (`0px` invariant), abusive voice synthesis, or lore degradation.
+- **Rights-Holder Takedown:** Any verified request from legitimate copyright holders submitted via this GitHub repository (Issues or Private Advisories) will be honored promptly and in good faith.
 
 ---
 

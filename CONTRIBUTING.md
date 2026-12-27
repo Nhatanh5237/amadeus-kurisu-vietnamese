@@ -11,6 +11,7 @@
 [![Code of Conduct](https://img.shields.io/badge/Ứng_xử-CODE__OF__CONDUCT.md-93a4b8?style=flat-square)](CODE_OF_CONDUCT.md)
 [![Code License](https://img.shields.io/badge/Code-PolyForm_NC_1.0.0-ff5c6c?style=flat-square)](LICENSE)
 [![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-93a4b8?style=flat-square)](LICENSE-CONTENT)
+[![Notices](https://img.shields.io/badge/Legal-NOTICE.md-ffd280?style=flat-square)](NOTICE.md)
 
 [1. Bản đồ Mã nguồn](#1-bản-đồ-mã-nguồn--nguyên-tắc-kiến-trúc) · [2. Quy chuẩn Điểm ảnh 2×](#2-quy-chuẩn-điểm-ảnh-hệ-tọa-độ-retina-2--zero-drift) · [3. Quy chuẩn Âm thanh & DSP](#3-quy-chuẩn-âm-thanh-single-consumer-lease--dsp) · [4. FSM, Hooks & Theme](#4-máy-trạng-thái-steinsgate-0-lifecycle-hooks--theme) · [5. Kiểm định & Quy trình PR](#5-quy-trình-phát-triển-kiểm-định--tiêu-chuẩn-pull-request)
 
@@ -18,7 +19,7 @@
 
 ---
 
-Tài liệu này quy định chi tiết **ràng buộc kỹ thuật, bất biến hình học, giao thức âm thanh – trạng thái** và **quy trình kiểm định bắt buộc** khi phát triển hoặc đóng góp mã nguồn cho **Amadeus Kurisu (`steins-gate`)**. Toàn bộ phân tích toán học và sơ đồ chi tiết hơn được lưu trữ tại tài liệu đồng hành **[docs/SCIENTIFIC_ARCHITECTURE.md](docs/SCIENTIFIC_ARCHITECTURE.md)**, đồng thời mọi đóng góp phải tuân thủ nghiêm ngặt quy tắc ứng xử & bảo vệ nguyên tác tại **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**.
+Tài liệu này quy định chi tiết **ràng buộc kỹ thuật, bất biến hình học, giao thức âm thanh – trạng thái** và **quy trình kiểm định bắt buộc** khi gửi Pull Request cho **Amadeus Kurisu (`steins-gate`)**. Dự án được xây dựng và xét duyệt PR trực tiếp bởi một tác giả duy nhất (**[@quochoangngo911-dev](https://github.com/quochoangngo911-dev)**) — đối với thay đổi lớn, vui lòng **mở Issue thảo luận trước khi code** (xem [NOTICE.md](NOTICE.md) và [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)). Toàn bộ phân tích toán học nằm tại **[docs/SCIENTIFIC_ARCHITECTURE.md](docs/SCIENTIFIC_ARCHITECTURE.md)**.
 
 ---
 
@@ -151,21 +152,20 @@ chmod +x install.sh && ./install.sh
 
 ### 5.2 Bộ Kiểm tra Bắt buộc Trước khi Gửi PR (`Pre-Flight Checks`)
 
-Hãy xác minh đủ **4 bước** sau trên nhánh của bạn:
+Hãy chạy bộ kiểm định tự động và kiểm tra đủ **4 bước** sau trên nhánh của bạn (sử dụng mẫu [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)):
 
-1. **Kiểm tra cú pháp Python & Toàn vẹn JSON:**
+1. **Chạy kiểm định tự động toàn kho (`scripts/verify.py`):**
    ```bash
-   python3 -m py_compile bin/amadeus-mcp-server.py hooks/amadeus-hook.py
-   python3 -c 'import json, glob; [json.load(open(p, encoding="utf-8")) for p in ["plugin.json", "mcp_config.json", "hooks.json", "assets/voice-expressions.json", "themes/future-gadget-lab.json"]]'
+   python3 scripts/verify.py
    ```
-2. **Kiểm tra dung lượng đóng gói & cấu hình đồng nhất (`44` giọng):**
-   - Đảm bảo `assets/amadeus-app.html` nhỏ hơn **`10 MiB`** (`ls -lh assets/amadeus-app.html`).
-   - Đảm bảo mọi key trong `voices` của [assets/voice-expressions.json](assets/voice-expressions.json) đều tồn tại tệp `.m4a` tương ứng và khớp với `VOICE_EXPRESSION_CONFIG`.
+   *(Lệnh trên tự động kiểm `py_compile` cho server/hook, `json.load` toàn bộ 5 cấu hình, trần `< 10 MiB` cho `assets/amadeus-app.html`, khớp đủ `44/44` khóa giọng thoại giữa `voice-expressions.json` & HTML, đồng bộ `install.sh` ↔ `install.ps1`, kiểm tra link/anchor Markdown và tính hợp lệ giấy phép.)*
+2. **Kiểm tra thủ công sau khi cài runtime:**
+   - Chạy `./install.sh` (hoặc `.\install.ps1`), làm mới MCP Servers và kiểm tra kích thước `assets/amadeus-app.html`.
 3. **Kiểm định trực quan Retina `@2x` trên các kích thước khung:**
    - Kiểm tra hiển thị không lỗi nét mắt/mày, không vệt mờ ở `360px` (Side Pane hẹp), `490px`, `640px`, và toàn màn hình Sidebar (`1440px`).
    - Kiểm tra đầy đủ chuỗi: `Login Screen → Serious Work Mode ↔ Normal Mode → Purge Override ("Der Alte würfelt nicht") → DeletionFX (6 nhịp) → Standby → 4-Stage Memory Loader → Login`.
-4. **Cập nhật tài liệu kỹ thuật đồng bộ:**
-   - Nếu PR thay đổi bất kỳ thông số DSP, tọa độ SVG, lớp WebP, biến trạng thái hoặc hành vi FSM nào, hãy cập nhật tương ứng trong [docs/SCIENTIFIC_ARCHITECTURE.md](docs/SCIENTIFIC_ARCHITECTURE.md) và kiểm định không vỡ liên kết / sơ đồ `mermaid`.
+4. **Cập nhật tài liệu kỹ thuật & lịch sử phát hành đồng bộ:**
+   - Nếu PR thay đổi bất kỳ thông số DSP, tọa độ SVG, lớp WebP, biến trạng thái hoặc hành vi FSM nào, hãy cập nhật tương ứng trong [docs/SCIENTIFIC_ARCHITECTURE.md](docs/SCIENTIFIC_ARCHITECTURE.md) và [CHANGELOG.md](CHANGELOG.md), sau đó chạy lại `python3 scripts/verify.py`.
 
 ### 5.3 Mẫu Mô tả Pull Request Đề xuất
 
