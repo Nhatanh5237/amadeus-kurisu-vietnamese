@@ -1071,21 +1071,26 @@
   }
 
   // -------------------------------------------------------------------------
-  // 2. Zero-Overlap Audio Engine + Web Audio DSP SFX + Volume Control
+  // 2. Zero-Overlap Audio Engine + Web Audio DSP SFX + Auto-Leveling + Volume
   // -------------------------------------------------------------------------
   let audioCtx = null;
   let currentSource = null;
   let currentGain = null;
+  let currentClipNormGain = 1.0;
   let currentFallbackAudio = null;
   let fallbackLipTimer = null;
+  let voiceDelayTimer = null;
   let rafVoiceId = null;
   let ringTimer = null;
   let playGen = 0;
+  let sfxGen = 0;
+  let speakSeq = 0;
   let lastClickAt = 0;
   let activePlayingKey = '';
   const activeSfxNodes = new Set();
+  const activeSfxGains = new Map(); // GainNode -> baseGainVal
   const MAX_DECODED_AUDIO_CACHE = 10;
-  const decodedCache = new Map();
+  const decodedCache = new Map(); // key -> { buffer, normGain }
   const decodeInflight = {};
   const waveBars = Array.from(document.querySelectorAll('#voiceWave span'));
 
@@ -1097,15 +1102,31 @@
   }
 
   async function ensureAudioCtxReady() {
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    // Recover automatically if OS audio route/sleep closed the AudioContext
+    if (audioCtx && audioCtx.state === 'closed') {
+      audioCtx = null;
+      decodedCache.clear();
+      for (const k of Object.keys(decodeInflight)) delete decodeInflight[k];
     }
-    if (audioCtx && audioCtx.state === 'suspended') {
+    if (!audioCtx) {
+      audioCtx = new AC();
+    }
+    if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
       try { await audioCtx.resume(); } catch (_e) {}
     }
     return audioCtx;
   }
+
+  // Unlock Web Audio immediately on first user pointer/keyboard gesture so hook/poll voices & calls never stall
+  function unlockAudioOnGesture() {
+    if (!audioCtx || audioCtx.state === 'suspended' || audioCtx.state === 'interrupted' || audioCtx.state === 'closed') {
+      ensureAudioCtxReady();
+    }
+  }
+  window.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true, capture: true });
+  window.addEventListener('keydown', unlockAudioOnGesture, { passive: true, capture: true });
 
   function b64ToArrayBuffer(b64) {
     const bin = atob(b64);
@@ -1114,29 +1135,74 @@
     return bytes.buffer;
   }
 
+  function clearVoiceDelayTimer() {
+    if (voiceDelayTimer) {
+      clearTimeout(voiceDelayTimer);
+      voiceDelayTimer = null;
+    }
+  }
+
   function stopSfx() {
+    sfxGen += 1;
     if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+    const now = (audioCtx && audioCtx.state === 'running') ? audioCtx.currentTime : 0;
+    for (const [g] of activeSfxGains) {
+      try {
+        if (now > 0) {
+          g.gain.cancelScheduledValues(now);
+          g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+          g.gain.linearRampToValueAtTime(0.0001, now + 0.01);
+        } else {
+          g.gain.value = 0;
+        }
+      } catch (_e) {}
+    }
+    activeSfxGains.clear();
     for (const node of activeSfxNodes) {
-      try { node.stop(); } catch (_e) {}
-      try { node.disconnect(); } catch (_e) {}
+      try { node.onended = null; } catch (_e) {}
+      try { node.stop(now > 0 ? now + 0.012 : 0); } catch (_e) {
+        try { node.stop(); } catch (_e2) {}
+      }
+      setTimeout(() => { try { node.disconnect(); } catch (_e) {} }, 25);
     }
     activeSfxNodes.clear();
   }
 
   function stopActiveVoiceNodes() {
+    clearVoiceDelayTimer();
     if (rafVoiceId) { cancelAnimationFrame(rafVoiceId); rafVoiceId = null; }
     if (fallbackLipTimer) { clearInterval(fallbackLipTimer); fallbackLipTimer = null; }
-    if (currentGain) {
-      try { currentGain.gain.value = 0; currentGain.disconnect(); } catch (_e) {}
-      currentGain = null;
+    if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
+
+    // Clickless 12ms linear fade-out on detached source/gain so switching clips NEVER pops or overlaps
+    const oldGain = currentGain;
+    const oldSrc = currentSource;
+    currentGain = null;
+    currentSource = null;
+    if (oldSrc) { try { oldSrc.onended = null; } catch (_e) {} }
+    if (oldGain && audioCtx && audioCtx.state === 'running') {
+      const now = audioCtx.currentTime;
+      try {
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
+        oldGain.gain.linearRampToValueAtTime(0.0001, now + 0.012);
+      } catch (_e) {}
+      if (oldSrc) {
+        try { oldSrc.stop(now + 0.015); } catch (_e) { try { oldSrc.stop(); } catch (_e2) {} }
+      }
+      setTimeout(() => {
+        try { if (oldSrc) oldSrc.disconnect(); } catch (_e) {}
+        try { oldGain.disconnect(); } catch (_e) {}
+      }, 30);
+    } else {
+      if (oldGain) { try { oldGain.gain.value = 0; oldGain.disconnect(); } catch (_e) {} }
+      if (oldSrc) { try { oldSrc.stop(); oldSrc.disconnect(); } catch (_e) {} }
     }
-    if (currentSource) {
-      try { currentSource.onended = null; currentSource.stop(); currentSource.disconnect(); } catch (_e) {}
-      currentSource = null;
-    }
+
     if (currentFallbackAudio) {
       try {
         currentFallbackAudio.onended = null;
+        currentFallbackAudio.onerror = null;
         currentFallbackAudio.pause();
         currentFallbackAudio.currentTime = 0;
         currentFallbackAudio.src = '';
@@ -1151,15 +1217,41 @@
     if (typeof closeRigMouthToRest === 'function') closeRigMouthToRest();
   }
 
-  function stopVoice(keepSfx = false) {
+  function stopVoice(keepSfx = false, finishText = false) {
     playGen += 1;
-    if (!keepSfx) stopSfx();
+    clearAfterSpeechSmile();
+    if (!keepSfx) {
+      if (scrambleTimer) { clearInterval(scrambleTimer); scrambleTimer = null; }
+      stopSfx();
+    }
+    if (finishText && typeTimer) {
+      clearInterval(typeTimer);
+      typeTimer = null;
+      isTyping = false;
+      if (state.line) vnText.textContent = state.line;
+    }
     stopActiveVoiceNodes();
   }
 
-  function trackSfxNode(node) {
+  function stopVoiceAndNotifyServer() {
+    stopVoice(false, true);
+    renderMoodBase(state.mood);
+    if (state.hookSoundEnabled) {
+      callServer('amadeus_sync', { action: 'stop_audio' });
+    }
+  }
+
+  function trackSfxNode(node, gainNode = null, baseGainVal = 0.04) {
     activeSfxNodes.add(node);
-    node.onended = () => activeSfxNodes.delete(node);
+    if (gainNode) activeSfxGains.set(gainNode, baseGainVal);
+    node.onended = () => {
+      activeSfxNodes.delete(node);
+      if (gainNode) {
+        activeSfxGains.delete(gainNode);
+        try { gainNode.disconnect(); } catch (_e) {}
+      }
+      try { node.disconnect(); } catch (_e) {}
+    };
   }
 
   function effectiveVol() {
@@ -1169,15 +1261,16 @@
     return Math.max(0, Math.min(1, Number(state.sfxVolume ?? 0.80)));
   }
 
-  async function playTone(freq, dur = 0.08, type = 'sine', gainVal = 0.04, delay = 0) {
+  async function playTone(freq, dur = 0.08, type = 'sine', gainVal = 0.04, delay = 0, expectedSfxGen = null) {
+    const mySfxGen = (expectedSfxGen === null) ? sfxGen : expectedSfxGen;
     const vol = effectiveSfxVol();
     if (!state.soundEnabled || state.dndEnabled || vol <= 0.005) return;
     const ctx = await ensureAudioCtxReady();
-    if (!ctx || ctx.state !== 'running') return;
+    if (mySfxGen !== sfxGen || !state.soundEnabled || state.dndEnabled || !ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    const scaledGain = Math.max(0.0002, gainVal * vol);
+    const scaledGain = Math.max(0.0002, gainVal * effectiveSfxVol());
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     g.gain.setValueAtTime(0.0001, now);
@@ -1185,19 +1278,20 @@
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(g);
     g.connect(ctx.destination);
-    trackSfxNode(osc);
+    trackSfxNode(osc, g, gainVal);
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
 
   async function playDkPepperSfx() {
+    const mySfxGen = sfxGen;
     const vol = effectiveSfxVol();
     if (!state.soundEnabled || state.dndEnabled || vol <= 0.005) return;
     const ctx = await ensureAudioCtxReady();
-    if (!ctx || ctx.state !== 'running') return;
+    if (mySfxGen !== sfxGen || !state.soundEnabled || state.dndEnabled || !ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    playTone(1850, 0.03, 'triangle', 0.06, 0);
-    playTone(2620, 0.025, 'sine', 0.04, 0.025);
+    playTone(1850, 0.03, 'triangle', 0.06, 0, mySfxGen);
+    playTone(2620, 0.025, 'sine', 0.04, 0.025, mySfxGen);
     const dur = 0.42;
     const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
     const data = buf.getChannelData(0);
@@ -1211,33 +1305,59 @@
     filter.Q.value = 1.4;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, now + 0.04);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.09 * vol), now + 0.08);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.09 * effectiveSfxVol()), now + 0.08);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.04 + dur);
     noise.connect(filter); filter.connect(g); g.connect(ctx.destination);
-    trackSfxNode(noise);
+    trackSfxNode(noise, g, 0.09);
     noise.start(now + 0.04);
     noise.stop(now + 0.05 + dur);
   }
 
   async function playTimeLeapSfx() {
+    const mySfxGen = sfxGen;
     const vol = effectiveSfxVol();
     if (!state.soundEnabled || state.dndEnabled || vol <= 0.005) return;
     const ctx = await ensureAudioCtxReady();
-    if (!ctx || ctx.state !== 'running') return;
+    if (mySfxGen !== sfxGen || !state.soundEnabled || state.dndEnabled || !ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
+    const curVol = effectiveSfxVol();
     const sub = ctx.createOscillator(), sg = ctx.createGain();
     sub.type = 'sine'; sub.frequency.setValueAtTime(110, now); sub.frequency.exponentialRampToValueAtTime(42, now + 0.45);
-    sg.gain.setValueAtTime(0.001, now); sg.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.08 * vol), now + 0.04); sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
-    sub.connect(sg); sg.connect(ctx.destination); trackSfxNode(sub); sub.start(now); sub.stop(now + 0.5);
+    sg.gain.setValueAtTime(0.001, now); sg.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.08 * curVol), now + 0.04); sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    sub.connect(sg); sg.connect(ctx.destination); trackSfxNode(sub, sg, 0.08); sub.start(now); sub.stop(now + 0.5);
     const sw = ctx.createOscillator(), swg = ctx.createGain();
     sw.type = 'triangle'; sw.frequency.setValueAtTime(340, now + 0.03); sw.frequency.exponentialRampToValueAtTime(1760, now + 0.42);
-    swg.gain.setValueAtTime(0.0001, now + 0.03); swg.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.045 * vol), now + 0.14); swg.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
-    sw.connect(swg); swg.connect(ctx.destination); trackSfxNode(sw); sw.start(now + 0.03); sw.stop(now + 0.5);
+    swg.gain.setValueAtTime(0.0001, now + 0.03); swg.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.045 * curVol), now + 0.14); swg.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    sw.connect(swg); swg.connect(ctx.destination); trackSfxNode(sw, swg, 0.045); sw.start(now + 0.03); sw.stop(now + 0.5);
   }
 
-  function playNixieRelaySfx() { playTone(580, 0.03, 'square', 0.018, 0); playTone(840, 0.04, 'triangle', 0.022, 0.055); playTone(1220, 0.055, 'sine', 0.028, 0.12); }
-  function playLabChimeSfx() { playTone(587.33, 0.18, 'sine', 0.045, 0); playTone(880, 0.22, 'sine', 0.045, 0.14); playTone(1174.6, 0.30, 'sine', 0.04, 0.28); }
-  function playCallChime() { playTone(659.25, 0.16, 'sine', 0.04, 0); playTone(880, 0.18, 'sine', 0.04, 0.16); playTone(1046.5, 0.22, 'sine', 0.035, 0.34); playTone(1318.5, 0.26, 'sine', 0.03, 0.52); }
+  function playNixieRelaySfx() { const g = sfxGen; playTone(580, 0.03, 'square', 0.018, 0, g); playTone(840, 0.04, 'triangle', 0.022, 0.055, g); playTone(1220, 0.055, 'sine', 0.028, 0.12, g); }
+  function playLabChimeSfx() { const g = sfxGen; playTone(587.33, 0.18, 'sine', 0.045, 0, g); playTone(880, 0.22, 'sine', 0.045, 0.14, g); playTone(1174.6, 0.30, 'sine', 0.04, 0.28, g); }
+  function playCallChime() { const g = sfxGen; playTone(659.25, 0.16, 'sine', 0.04, 0, g); playTone(880, 0.18, 'sine', 0.04, 0.16, g); playTone(1046.5, 0.22, 'sine', 0.035, 0.34, g); playTone(1318.5, 0.26, 'sine', 0.03, 0.52, g); }
+
+  function computeClipNormGain(audioBuf) {
+    try {
+      const ch = audioBuf.getChannelData(0);
+      if (!ch || !ch.length) return 1.0;
+      const step = Math.max(1, Math.floor(ch.length / 8000));
+      let sumSq = 0, peak = 0, count = 0;
+      for (let i = 0; i < ch.length; i += step) {
+        const v = ch[i];
+        const a = Math.abs(v);
+        if (a > peak) peak = a;
+        sumSq += v * v;
+        count += 1;
+      }
+      const rms = Math.sqrt(sumSq / Math.max(1, count));
+      if (rms < 0.005 || peak < 0.01) return 1.0;
+      // Gentle ReplayGain auto-leveling toward -18.5 dBFS (0.119 RMS) with strict headroom cap (<= 0.94 peak)
+      let gain = Math.max(0.78, Math.min(1.42, 0.119 / rms));
+      if (gain * peak > 0.94) gain = 0.94 / peak;
+      return Number(Math.max(0.65, Math.min(1.42, gain)).toFixed(3));
+    } catch (_e) {
+      return 1.0;
+    }
+  }
 
   async function decodeVoiceBuffer(ctx, key) {
     if (decodedCache.has(key)) {
@@ -1249,13 +1369,14 @@
     if (!decodeInflight[key]) {
       const ab = b64ToArrayBuffer(VOICE_B64[key]);
       decodeInflight[key] = ctx.decodeAudioData(ab).then((buf) => {
-        decodedCache.set(key, buf);
+        const entry = { buffer: buf, normGain: computeClipNormGain(buf) };
+        decodedCache.set(key, entry);
         while (decodedCache.size > MAX_DECODED_AUDIO_CACHE) {
           const oldestKey = decodedCache.keys().next().value;
           decodedCache.delete(oldestKey);
         }
         delete decodeInflight[key];
-        return buf;
+        return entry;
       }).catch((err) => { delete decodeInflight[key]; throw err; });
     }
     return decodeInflight[key];
@@ -1420,19 +1541,22 @@
   }
 
   async function playVoiceClip(key, delayMs = 0, keepSfx = false) {
-    if (!state.soundEnabled || state.dndEnabled || !key || !VOICE_B64[key]) return false;
+    if (!state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005 || !key || !VOICE_B64[key]) return false;
     state.voiceKey = key;
     clearAfterSpeechSmile();
-    stopVoice(keepSfx);
+    stopVoice(keepSfx, false);
     const myGen = playGen;
 
     if (delayMs > 0) {
-      await new Promise((r) => setTimeout(r, delayMs));
-      if (myGen !== playGen || !state.soundEnabled) return false;
+      await new Promise((r) => {
+        clearVoiceDelayTimer();
+        voiceDelayTimer = setTimeout(() => { voiceDelayTimer = null; r(); }, delayMs);
+      });
+      if (myGen !== playGen || !state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
     }
 
     const ctx = await ensureAudioCtxReady();
-    if (myGen !== playGen || !state.soundEnabled) return false;
+    if (myGen !== playGen || !state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
 
     const spec = rigSpecForMood(state.mood);
     const speakEyes = speakingEyesForMood(state.mood, spec);
@@ -1446,20 +1570,29 @@
 
     if (ctx && ctx.state === 'running') {
       try {
-        const audioBuf = await decodeVoiceBuffer(ctx, key);
-        if (myGen !== playGen || !state.soundEnabled) return false;
+        const decoded = await decodeVoiceBuffer(ctx, key);
+        if (myGen !== playGen || !state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
         stopActiveVoiceNodes();
+
+        const audioBuf = decoded.buffer;
+        const normGain = decoded.normGain || 1.0;
+        currentClipNormGain = normGain;
 
         const src = ctx.createBufferSource();
         src.buffer = audioBuf;
         src.loop = false;
         const gain = ctx.createGain();
-        gain.gain.value = vol;
+        const targetGain = Math.max(0.0001, effectiveVol() * normGain);
+        const startAt = ctx.currentTime;
+        // 6ms clickless soft fade-in
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.linearRampToValueAtTime(targetGain, startAt + 0.006);
+
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 512;
         analyser.smoothingTimeConstant = 0.72;
 
-        // Parallel tap: analyser reads full pre-gain normalized speech so lowering Vol slider NEVER breaks lip-sync!
+        // Parallel tap: analyser reads full pre-gain normalized speech (scaled by normGain) so Vol slider NEVER breaks lip-sync!
         src.connect(analyser);
         src.connect(gain);
         gain.connect(ctx.destination);
@@ -1490,7 +1623,7 @@
               sumSq += v * v;
             }
           }
-          const rms = Math.sqrt(sumSq / analyser.fftSize);
+          const rms = Math.sqrt(sumSq / analyser.fftSize) * normGain;
           // Asymmetric Attack/Release EMA: crisp syllable attack (0.54), organic smooth closing (0.27)
           const alpha = (rms > emaRms) ? 0.54 : 0.27;
           emaRms = alpha * rms + (1 - alpha) * emaRms;
@@ -1531,11 +1664,11 @@
     }
 
     try {
-      if (myGen !== playGen || !state.soundEnabled) return false;
+      if (myGen !== playGen || !state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
       stopActiveVoiceNodes();
       const aud = new Audio('data:audio/mp4;base64,' + VOICE_B64[key]);
       aud.loop = false;
-      aud.volume = vol;
+      aud.volume = effectiveVol();
       currentFallbackAudio = aud;
       isVoicePlaying = true;
       setSoundboardPlayingKey(key);
@@ -1555,8 +1688,17 @@
         stopActiveVoiceNodes();
         finishSpeechNaturally();
       };
+      aud.onerror = () => {
+        if (myGen !== playGen) return;
+        stopActiveVoiceNodes();
+        finishSpeechNaturally();
+      };
       await aud.play();
-      if (myGen !== playGen) { try { aud.pause(); aud.src = ''; } catch (_e) {} return false; }
+      if (myGen !== playGen || !state.soundEnabled || state.dndEnabled) {
+        try { aud.pause(); aud.src = ''; } catch (_e) {}
+        if (currentFallbackAudio === aud) stopActiveVoiceNodes();
+        return false;
+      }
       return true;
     } catch (_e) {
       if (myGen === playGen) stopActiveVoiceNodes();
@@ -1800,14 +1942,35 @@
     updateTestExprMeta();
   }
 
-  // Verification / Inspection API for deterministic automated rendering checks
+  // Verification / Inspection API for deterministic automated rendering & audio checks
   window.__amadeusRig = {
     set: (pose, eyes, mouth, blush = false) => applyFullRig(pose, eyes, mouth, blush),
     setMood: (mood) => { state.mood = mood; renderMoodBase(mood); },
     setWorkMode: (on) => { state.workMode = Boolean(on); applyWorkModeUI(); },
     showCall: (reason, isAuto = true) => openIncomingCallUI(reason, isAuto, false),
     setMouthLevel: (lv) => applyMouthLevel(lv, closedRestMouthForMood(state.mood), rigSpecForMood(state.mood).mouthSet || null),
-    stopAndClose: () => stopVoice(false),
+    stopAndClose: () => stopVoice(false, true),
+    playVoice: (key) => playVoiceClip(key, 0, false),
+    playDkPepper: () => { stopVoice(false); playDkPepperSfx(); return playVoiceClip('dkpepper', 340, true); },
+    setDnd: (on) => { state.dndEnabled = Boolean(on); if (state.dndEnabled) stopVoice(false, false); updateSettingsControlsUI(); },
+    setSound: (on) => { state.soundEnabled = Boolean(on); if (!state.soundEnabled) stopVoice(false, false); updateSettingsControlsUI(); },
+    closeAudioCtx: async () => { if (audioCtx && audioCtx.state !== 'closed') { await audioCtx.close(); } },
+    getAudioState: () => ({
+      playGen,
+      sfxGen,
+      isVoicePlaying,
+      hasActiveSource: Boolean(currentSource || currentFallbackAudio),
+      activeSfxCount: activeSfxNodes.size,
+      activeSfxGainCount: activeSfxGains.size,
+      ctxState: audioCtx ? audioCtx.state : 'none',
+      cachedAudio: decodedCache.size,
+      normGain: currentClipNormGain,
+      hasRingTimer: Boolean(ringTimer),
+      hasSimLipTimer: Boolean(simLipTimer),
+      hasScrambleTimer: Boolean(scrambleTimer),
+      hasDelayTimer: Boolean(voiceDelayTimer),
+      mouthLevel: rigState.mouthLevel,
+    }),
     getState: () => ({ ...rigState, mood: state.mood, workMode: state.workMode, dndEnabled: state.dndEnabled, ecoMode: state.ecoMode, voiceCount: Object.keys(VOICE_B64).length, cachedAudio: decodedCache.size }),
   };
 
@@ -1855,12 +2018,34 @@
     if (!isVoicePlaying) renderMoodBase(state.mood);
   }
 
+  function startSimulatedLipSync(spec, mySpeakSeq) {
+    if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
+    if (!isTyping || mySpeakSeq !== speakSeq || isVoicePlaying) return;
+    const pattern = [1, 2, 1, 2, 3, 2, 1, 0, 1, 2, 1, 0];
+    let stepIdx = 0;
+    voiceWave.classList.add('speaking');
+    const restClosed = closedRestMouthForMood(state.mood);
+    simLipTimer = setInterval(() => {
+      if (!isTyping || mySpeakSeq !== speakSeq || isVoicePlaying) {
+        clearInterval(simLipTimer);
+        simLipTimer = null;
+        return;
+      }
+      const lv = pattern[stepIdx % pattern.length];
+      stepIdx += 1;
+      applyMouthLevel(lv, restClosed, spec.mouthSet || null);
+      waveBars.forEach((b) => { b.style.transform = `scaleY(${(0.2 + Math.random() * 0.65).toFixed(2)})`; });
+    }, 95);
+  }
+
   function speakLine(text, mood, voiceKey = '', allowPlayVoice = true, voiceDelayMs = 0, keepSfx = false) {
+    speakSeq += 1;
+    const mySpeakSeq = speakSeq;
     state.mood = mood || state.mood;
     state.line = text;
     if (voiceKey) state.voiceKey = voiceKey;
-    if (typeTimer) clearInterval(typeTimer);
-    if (simLipTimer) clearInterval(simLipTimer);
+    if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+    if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
     clearAfterSpeechSmile();
 
     isTyping = true;
@@ -1870,32 +2055,30 @@
     updateExprPickerHighlight();
     vnText.textContent = '';
 
-    let playingReal = false;
-    if (allowPlayVoice && voiceKey && state.soundEnabled && !state.dndEnabled) {
-      playingReal = true;
-      playVoiceClip(voiceKey, voiceDelayMs, keepSfx);
-    }
-
-    if (!playingReal) {
-      const pattern = [1, 2, 1, 2, 3, 2, 1, 0, 1, 2, 1, 0];
-      let stepIdx = 0;
-      voiceWave.classList.add('speaking');
-      const restClosed = closedRestMouthForMood(state.mood);
-      simLipTimer = setInterval(() => {
-        const lv = pattern[stepIdx % pattern.length];
-        stepIdx += 1;
-        applyMouthLevel(lv, restClosed, spec.mouthSet || null);
-        waveBars.forEach((b) => { b.style.transform = `scaleY(${(0.2 + Math.random() * 0.65).toFixed(2)})`; });
-      }, 95);
+    const shouldTryRealVoice = Boolean(
+      allowPlayVoice && voiceKey && VOICE_B64[voiceKey]
+      && state.soundEnabled && !state.dndEnabled && effectiveVol() > 0.005
+    );
+    if (shouldTryRealVoice) {
+      playVoiceClip(voiceKey, voiceDelayMs, keepSfx).then((started) => {
+        // If autoplay blocked audio before first gesture, animate visual lip-sync cleanly instead of freezing mouth!
+        if (!started && isTyping && mySpeakSeq === speakSeq && !isVoicePlaying) {
+          startSimulatedLipSync(spec, mySpeakSeq);
+        }
+      });
+    } else {
+      startSimulatedLipSync(spec, mySpeakSeq);
     }
 
     let i = 0;
     typeTimer = setInterval(() => {
+      if (mySpeakSeq !== speakSeq) { clearInterval(typeTimer); typeTimer = null; return; }
       i += 1;
       vnText.textContent = text.slice(0, i);
       if (i >= text.length) {
         clearInterval(typeTimer);
-        if (simLipTimer) clearInterval(simLipTimer);
+        typeTimer = null;
+        if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
         isTyping = false;
         if (!isVoicePlaying) {
           voiceWave.classList.remove('speaking');
@@ -2059,12 +2242,17 @@
       badgeEl.classList.add('hidden');
     }
     callOverlay.classList.remove('hidden');
-    if (playChime && !state.dndEnabled) {
+    // Guard chime strictly against mute, DND, 0% SFX volume, and avoid double-ringing if macOS Hook already chimed
+    const shouldChime = Boolean(
+      playChime && state.soundEnabled && !state.dndEnabled
+      && effectiveSfxVol() > 0.005 && !(isAutonomous && state.hookSoundEnabled)
+    );
+    if (shouldChime) {
       let rings = 1;
       playCallChime();
       ringTimer = setInterval(() => {
         rings += 1;
-        if (rings > 6 || callOverlay.classList.contains('hidden')) {
+        if (rings > 6 || callOverlay.classList.contains('hidden') || !state.soundEnabled || state.dndEnabled || effectiveSfxVol() <= 0.005) {
           clearInterval(ringTimer);
           ringTimer = null;
           return;
@@ -2132,9 +2320,17 @@
       return;
     }
 
-    const isVoiceHookOrAgent = hasFreshVoiceEvent && (fromToolResult || sc.lastEvent === 'AgentReact' || sc.lastEvent === 'PostToolUse' || sc.lastEvent === 'Stop' || sc.lastEvent === 'SessionStart' || sc.lastEvent === 'PreInvocation');
-    if (isVoiceHookOrAgent && isVisible && state.soundEnabled && !state.hookSoundEnabled) {
-      speakLine(state.line, state.mood, state.voiceKey, true);
+    const hasValidVoice = Boolean(state.voiceKey && VOICE_B64[state.voiceKey]);
+    const isAgentToolVoice = hasFreshVoiceEvent && hasValidVoice && (fromToolResult || sc.lastEvent === 'AgentReact' || sc.lastEvent === 'Open');
+    const isHookVoice = hasFreshVoiceEvent && hasValidVoice && (sc.lastEvent === 'PostToolUse' || sc.lastEvent === 'Stop' || sc.lastEvent === 'SessionStart' || sc.lastEvent === 'PreInvocation');
+
+    if (isAgentToolVoice && isVisible) {
+      // Agent tool calls (amadeus_react / open_amadeus) do not spawn afplay, so WebView always plays them unless muted/DND
+      speakLine(state.line, state.mood, state.voiceKey, Boolean(state.soundEnabled && !state.dndEnabled));
+    } else if (isHookVoice && isVisible) {
+      // Hook events: if Hook: ON, macOS afplay owns audio -> WebView runs silent visual lip-sync (zero double voice!)
+      const playInWebView = Boolean(state.soundEnabled && !state.dndEnabled && !state.hookSoundEnabled);
+      speakLine(state.line, state.mood, playInWebView ? state.voiceKey : '', playInWebView);
     } else if (state.line !== prevLine && !isVoicePlaying) {
       speakLine(state.line, state.mood, '', false);
     } else if (!isVoicePlaying) {
@@ -2212,13 +2408,13 @@
     else if (fxBadge) spawnCenterFx(fxBadge);
 
     if (opts.preSfx === 'dkpepper') {
-      stopVoice(false); playDkPepperSfx(); speakLine(line, mood, voiceKey, true, 340, true);
+      stopVoice(false, false); playDkPepperSfx(); speakLine(line, mood, voiceKey, true, 340, true);
     } else if (opts.preSfx === 'timeleap') {
-      stopVoice(false); playTimeLeapSfx(); triggerLeapFlash(); speakLine(line, mood, voiceKey, true, 380, true);
+      stopVoice(false, false); playTimeLeapSfx(); triggerLeapFlash(); speakLine(line, mood, voiceKey, true, 380, true);
     } else if (opts.preSfx === 'chime') {
-      stopVoice(false); playLabChimeSfx(); speakLine(line, mood, voiceKey, true, 420, true);
+      stopVoice(false, false); playLabChimeSfx(); speakLine(line, mood, voiceKey, true, 420, true);
     } else {
-      speakLine(line, mood, voiceKey, true, 0, false);
+      speakLine(line, mood, voiceKey, true, 0, Boolean(opts.keepSfx));
     }
 
     state.syncPercent = Math.min(99.99, +(Number(state.syncPercent || 99.94) + syncDelta).toFixed(2));
@@ -2226,12 +2422,14 @@
     state.log = [...(state.log || []), { t: nowMs / 1000, ev: evLabel, msg: line.slice(0, 64) }].slice(-24);
     renderLog(state.log);
 
-    const saved = await callServer('amadeus_sync', {
-      action: 'interact', mood, line, voiceKey, worldline: opts.worldline, eventLabel: evLabel,
-    });
-    if (saved && saved.updatedAt) {
-      state.updatedAt = saved.updatedAt;
-      if (saved.voiceNonce !== undefined) lastPlayedVoiceNonce = Math.max(lastPlayedVoiceNonce, Number(saved.voiceNonce));
+    if (!opts.skipServerSync) {
+      const saved = await callServer('amadeus_sync', {
+        action: 'interact', mood, line, voiceKey, worldline: opts.worldline, eventLabel: evLabel,
+      });
+      if (saved && saved.updatedAt) {
+        state.updatedAt = saved.updatedAt;
+        if (saved.voiceNonce !== undefined) lastPlayedVoiceNonce = Math.max(lastPlayedVoiceNonce, Number(saved.voiceNonce));
+      }
     }
   }
 
@@ -2337,10 +2535,7 @@
     });
   }
   if (btnTestStop) {
-    btnTestStop.addEventListener('click', () => {
-      stopVoice(false);
-      renderMoodBase(state.mood);
-    });
+    btnTestStop.addEventListener('click', stopVoiceAndNotifyServer);
   }
 
   function renderSoundboard() {
@@ -2514,6 +2709,7 @@
         document.getElementById('wlName').textContent = targetName;
         triggerVoicedReaction(voiceKey, 'LEAP', null, badge, {
           bypassDebounce: true,
+          keepSfx: true,
           worldline: targetWl,
           lineOverride,
         });
@@ -2641,15 +2837,16 @@
   }
   document.getElementById('btnReplay').addEventListener('click', replayCurrentVoice);
 
-  document.getElementById('btnStopAudio').addEventListener('click', () => {
-    stopVoice(false);
-    renderMoodBase(state.mood);
-  });
+  document.getElementById('btnStopAudio').addEventListener('click', stopVoiceAndNotifyServer);
 
   volSlider.addEventListener('input', () => {
     const v = Math.max(0, Math.min(1, Number(volSlider.value) / 100));
     state.volume = Number(v.toFixed(2));
-    if (currentGain) currentGain.gain.value = state.volume;
+    if (currentGain && audioCtx && audioCtx.state === 'running') {
+      currentGain.gain.setTargetAtTime(Math.max(0.0001, state.volume * currentClipNormGain), audioCtx.currentTime, 0.015);
+    } else if (currentGain) {
+      currentGain.gain.value = state.volume * currentClipNormGain;
+    }
     if (currentFallbackAudio) currentFallbackAudio.volume = state.volume;
     if (volSaveTimer) clearTimeout(volSaveTimer);
     volSaveTimer = setTimeout(async () => {
@@ -2660,7 +2857,7 @@
 
   async function toggleMute() {
     state.soundEnabled = !state.soundEnabled;
-    if (!state.soundEnabled) stopVoice(false);
+    if (!state.soundEnabled) stopVoice(false, true);
     updateSettingsControlsUI();
     const saved = await callServer('amadeus_sync', { action: 'settings', soundEnabled: state.soundEnabled });
     if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
@@ -2694,7 +2891,7 @@
 
   async function toggleDndMode() {
     state.dndEnabled = !state.dndEnabled;
-    if (state.dndEnabled) stopVoice(false);
+    if (state.dndEnabled) stopVoice(false, true);
     updateSettingsControlsUI();
     spawnCenterFx(state.dndEnabled ? 'DND SILENT' : 'AUDIO READY');
     const saved = await callServer('amadeus_sync', { action: 'settings', dndEnabled: state.dndEnabled });
@@ -2719,6 +2916,12 @@
     sfxSlider.addEventListener('input', () => {
       const v = Math.max(0, Math.min(1, Number(sfxSlider.value) / 100));
       state.sfxVolume = Number(v.toFixed(2));
+      if (audioCtx && audioCtx.state === 'running') {
+        const now = audioCtx.currentTime;
+        for (const [g, baseVal] of activeSfxGains) {
+          try { g.gain.setTargetAtTime(Math.max(0.0001, baseVal * state.sfxVolume), now, 0.015); } catch (_e) {}
+        }
+      }
       if (sfxSaveTimer) clearTimeout(sfxSaveTimer);
       sfxSaveTimer = setTimeout(async () => {
         const saved = await callServer('amadeus_sync', { action: 'settings', sfxVolume: state.sfxVolume });
@@ -2735,27 +2938,35 @@
   });
   document.getElementById('btnAcceptCall').addEventListener('click', async () => {
     lastUserActivityAt = Date.now();
-    stopVoice(false);
+    stopVoice(false, false);
     callOverlay.classList.add('hidden');
     const vk = CALL_ACCEPT_POOL[callAcceptIdx % CALL_ACCEPT_POOL.length];
     callAcceptIdx += 1;
     const entry = VOICE_LINES[vk];
-    triggerVoicedReaction(vk, 'CALL', null, 'CONNECTED', { bypassDebounce: true });
-    await callServer('amadeus_sync', {
+    triggerVoicedReaction(vk, 'CALL', null, 'CONNECTED', { bypassDebounce: true, skipServerSync: true });
+    const saved = await callServer('amadeus_sync', {
       action: 'resolve_call', accepted: true, mood: entry[0], line: entry[1], voiceKey: vk,
     });
+    if (saved && saved.updatedAt) {
+      state.updatedAt = saved.updatedAt;
+      if (saved.voiceNonce !== undefined) lastPlayedVoiceNonce = Math.max(lastPlayedVoiceNonce, Number(saved.voiceNonce));
+    }
   });
   document.getElementById('btnDeclineCall').addEventListener('click', async () => {
     lastUserActivityAt = Date.now();
-    stopVoice(false);
+    stopVoice(false, false);
     callOverlay.classList.add('hidden');
     const vk = CALL_DECLINE_POOL[callDeclineIdx % CALL_DECLINE_POOL.length];
     callDeclineIdx += 1;
     const entry = VOICE_LINES[vk];
-    triggerVoicedReaction(vk, 'WARN', null, 'DECLINED', { bypassDebounce: true });
-    await callServer('amadeus_sync', {
+    triggerVoicedReaction(vk, 'WARN', null, 'DECLINED', { bypassDebounce: true, skipServerSync: true });
+    const saved = await callServer('amadeus_sync', {
       action: 'resolve_call', accepted: false, mood: entry[0], line: entry[1], voiceKey: vk,
     });
+    if (saved && saved.updatedAt) {
+      state.updatedAt = saved.updatedAt;
+      if (saved.voiceNonce !== undefined) lastPlayedVoiceNonce = Math.max(lastPlayedVoiceNonce, Number(saved.voiceNonce));
+    }
   });
 
   // Non-intrusive Proactive Wellness, Save & Time-of-Day Care Scheduler (keeps Amadeus genuinely alive during work!)
@@ -2847,14 +3058,13 @@
       if (!exprPanel.classList.contains('hidden') || !sbPanel.classList.contains('hidden') || !logPanel.classList.contains('hidden')) {
         closeDrawers();
       } else {
-        stopVoice(false);
-        renderMoodBase(state.mood);
+        stopVoiceAndNotifyServer();
       }
       return;
     }
     if (e.code === 'Space' && tag !== 'button') {
       e.preventDefault();
-      if (isVoicePlaying) { stopVoice(false); renderMoodBase(state.mood); }
+      if (isVoicePlaying) stopVoiceAndNotifyServer();
       else replayCurrentVoice();
     } else if (e.key === 'w' || e.key === 'W') {
       toggleWorkMode();
@@ -2943,8 +3153,10 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopVoice(false);
+    if (document.hidden) stopVoice(false, true);
   });
+  window.addEventListener('pagehide', () => stopVoice(false, false));
+  window.addEventListener('beforeunload', () => stopVoice(false, false));
 
   renderNixie(state.worldline);
   updateSettingsControlsUI();

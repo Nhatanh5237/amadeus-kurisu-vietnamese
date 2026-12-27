@@ -10,6 +10,7 @@ import json
 import os
 import pathlib
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -189,12 +190,27 @@ def save_state(state_path: pathlib.Path, state: dict) -> None:
             pass
 
 
+def _is_afplay_pid(pid: int) -> bool:
+    if pid <= 1:
+        return False
+    try:
+        r = subprocess.run(
+            ["/bin/ps", "-p", str(pid), "-o", "comm="],
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+        )
+        return "afplay" in (r.stdout or "").strip().lower()
+    except Exception:
+        return False
+
+
 def stop_prior_afplay(data_dir: pathlib.Path) -> None:
     pid_file = data_dir / "amadeus_afplay.pid"
     if pid_file.exists():
         try:
             old_pid = int(pid_file.read_text(encoding="utf-8").strip())
-            if old_pid > 1:
+            if _is_afplay_pid(old_pid):
                 os.kill(old_pid, signal.SIGTERM)
         except Exception:
             pass
@@ -330,7 +346,7 @@ def build_tools_list() -> list:
                         "type": "string",
                         "enum": [
                             "poll", "interact", "settings", "pomodoro_complete",
-                            "clear_log", "trigger_call", "resolve_call",
+                            "clear_log", "trigger_call", "resolve_call", "stop_audio",
                         ],
                     },
                     "mood": {"type": "string"},
@@ -406,6 +422,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 }
                 changed = True
             elif isinstance(voice, str) and voice in VALID_VOICES and voice:
+                stop_prior_afplay(data_dir)
                 state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
@@ -443,7 +460,16 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
 
         with state_lock(data_dir):
             state = load_state(state_path)
+            if action == "stop_audio":
+                stop_prior_afplay(data_dir)
+                return {
+                    "content": [{"type": "text", "text": "ok"}],
+                    "structuredContent": state,
+                }
+
             if action == "interact":
+                # Immediately silence any hook-spawned macOS afplay so it never overlaps WebView audio!
+                stop_prior_afplay(data_dir)
                 mood = args.get("mood")
                 line = args.get("line")
                 worldline = args.get("worldline")
@@ -478,6 +504,8 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["workMode"] = args["workMode"]
                 if isinstance(args.get("soundEnabled"), bool):
                     state["soundEnabled"] = args["soundEnabled"]
+                    if not args["soundEnabled"]:
+                        stop_prior_afplay(data_dir)
                 if isinstance(args.get("autoCallEnabled"), bool):
                     state["autoCallEnabled"] = args["autoCallEnabled"]
                 if isinstance(args.get("dndEnabled"), bool):
@@ -488,6 +516,8 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["ecoMode"] = args["ecoMode"]
                 if isinstance(args.get("volume"), (int, float)):
                     state["volume"] = max(0.0, min(1.0, round(float(args["volume"]), 2)))
+                    if state["volume"] <= 0.005:
+                        stop_prior_afplay(data_dir)
                 if isinstance(args.get("sfxVolume"), (int, float)):
                     state["sfxVolume"] = max(0.0, min(1.0, round(float(args["sfxVolume"]), 2)))
                 if isinstance(args.get("hookSoundEnabled"), bool):
@@ -516,6 +546,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 save_state(state_path, state)
 
             elif action == "resolve_call":
+                stop_prior_afplay(data_dir)
                 if isinstance(state.get("incomingCall"), dict):
                     state["incomingCall"]["active"] = False
                 accepted = bool(args.get("accepted"))

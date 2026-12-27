@@ -183,12 +183,29 @@ def save_state_atomic(path: pathlib.Path, state: dict) -> None:
             pass
 
 
+def _is_afplay_pid(pid: int) -> bool:
+    """Verify PID still belongs to /usr/bin/afplay before signaling (prevents recycled-PID kills)."""
+    if pid <= 1:
+        return False
+    try:
+        r = subprocess.run(
+            ["/bin/ps", "-p", str(pid), "-o", "comm="],
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+        )
+        comm = (r.stdout or "").strip().lower()
+        return "afplay" in comm
+    except Exception:
+        return False
+
+
 def stop_prior_afplay(data_dir: pathlib.Path) -> None:
     pid_file = data_dir / "amadeus_afplay.pid"
     if pid_file.exists():
         try:
             old_pid = int(pid_file.read_text(encoding="utf-8").strip())
-            if old_pid > 1:
+            if _is_afplay_pid(old_pid):
                 os.kill(old_pid, signal.SIGTERM)
         except Exception:
             pass
@@ -201,13 +218,22 @@ def stop_prior_afplay(data_dir: pathlib.Path) -> None:
 def play_single_macos_audio(clip_path: pathlib.Path, data_dir: pathlib.Path, volume: float = 0.85) -> None:
     if sys.platform != "darwin" or not clip_path.exists():
         return
-    afplay_vol = max(0.10, min(1.0, round(float(volume) * 0.78, 2)))
+    try:
+        vol_f = float(volume)
+    except Exception:
+        vol_f = 0.85
+    # Respect 0% volume as true mute instead of forcing a 10% floor!
+    if vol_f <= 0.005:
+        stop_prior_afplay(data_dir)
+        return
+    afplay_vol = max(0.01, min(1.0, round(vol_f * 0.78, 2)))
     stop_prior_afplay(data_dir)
     try:
         proc = subprocess.Popen(
             ["/usr/bin/afplay", "-v", str(afplay_vol), str(clip_path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            start_new_session=True,
         )
         (data_dir / "amadeus_afplay.pid").write_text(str(proc.pid), encoding="utf-8")
     except Exception:
@@ -291,6 +317,7 @@ def main() -> None:
             last_voice_at = float(state.get("lastVoiceAt") or 0.0)
             work_mode = bool(state.get("workMode", True))
             auto_call_enabled = bool(state.get("autoCallEnabled", True))
+            sound_enabled = bool(state.get("soundEnabled", True))
             dnd_enabled = bool(state.get("dndEnabled", False))
             volume = float(state.get("volume", 0.85))
             sfx_volume = float(state.get("sfxVolume", 0.80))
@@ -546,9 +573,9 @@ def main() -> None:
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
                 state["recentVoices"] = (recent + [voice_to_trigger])[-4:]
-                if state.get("hookSoundEnabled") and not dnd_enabled:
+                if state.get("hookSoundEnabled") and sound_enabled and not dnd_enabled:
                     play_single_macos_voice(plugin_root, data_dir, voice_to_trigger, volume)
-            elif play_macos_ring and state.get("hookSoundEnabled") and not dnd_enabled:
+            elif play_macos_ring and state.get("hookSoundEnabled") and sound_enabled and not dnd_enabled:
                 ring_sound = pathlib.Path("/System/Library/Sounds/Glass.aiff")
                 play_single_macos_audio(ring_sound, data_dir, sfx_volume)
 
