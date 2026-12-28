@@ -24,6 +24,9 @@ import urllib.request
 
 _STDOUT_LOCK = threading.Lock()
 _INPROC_LOCK = threading.Lock()
+_TTS_SEQ_LOCK = threading.Lock()
+_TTS_SEQ = 0
+_BG_TTS_THREADS: list[threading.Thread] = []
 
 try:
     import fcntl
@@ -120,6 +123,32 @@ def state_lock(data_dir: pathlib.Path):
                             pass
             return
         yield
+
+
+def lookup_cached_tts(
+    data_dir: pathlib.Path,
+    jp_text: str,
+    speaker: str = "kurisu",
+    language: str = "Japanese",
+) -> tuple[str, str] | None:
+    """Instant (<1ms) disk-cache lookup in PLUGIN_DATA/tts_cache."""
+    text = str(jp_text or "").strip()[:200]
+    if not text:
+        return None
+    spk = str(speaker or "kurisu").strip().lower()
+    if spk not in VALID_TTS_SPEAKERS:
+        spk = "kurisu"
+    cache_dir = data_dir / "tts_cache"
+    audio_id = hashlib.sha256(f"{spk}|{language}|{text}".encode("utf-8")).hexdigest()[:24]
+    for ext, mime in ((".wav", "audio/wav"), (".mp3", "audio/mpeg"), (".ogg", "audio/ogg")):
+        p = cache_dir / f"{audio_id}{ext}"
+        if p.is_file() and 0 < p.stat().st_size <= TTS_MAX_RAW_BYTES:
+            try:
+                os.utime(p, None)
+            except OSError:
+                pass
+            return audio_id, mime
+    return None
 
 
 def synthesize_dynamic_tts(
@@ -654,6 +683,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
     now = time.time()
 
     if name in ("open_amadeus", "amadeus_react"):
+        global _TTS_SEQ, _BG_TTS_THREADS
         jp_text = str(args.get("jpText") or "").strip()[:200]
         en_text = str(args.get("enText") or "").strip()[:200]
         explicit_tts = str(args.get("ttsText") or "").strip()[:200]
@@ -661,9 +691,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
         req_speaker = str(args.get("speaker") or "").strip().lower()
         trigger_call = bool(args.get("incomingCall"))
 
-        # Check TTS preference & run network synthesis OUTSIDE state_lock so hooks/polls never block!
         pre_state = load_state(state_path)
-        tts_result = None
         pref_lang = str(pre_state.get("ttsLanguage") or "Japanese")
         eff_lang = req_lang if req_lang in VALID_TTS_LANGUAGES else pref_lang
         if explicit_tts:
@@ -682,10 +710,20 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
         eff_speaker = req_speaker if req_speaker in VALID_TTS_SPEAKERS else (
             "phone" if trigger_call else str(pre_state.get("ttsSpeaker") or "kurisu")
         )
-        if spoken_text and not pre_state.get("systemPurged") and bool(pre_state.get("ttsEnabled", True)) and not trigger_call:
-            tts_result = synthesize_dynamic_tts(data_dir, spoken_text, eff_speaker, language=eff_lang)
-        now = time.time()
+        want_tts = bool(
+            spoken_text
+            and not pre_state.get("systemPurged")
+            and bool(pre_state.get("ttsEnabled", True))
+            and not trigger_call
+        )
+        cached_tts = lookup_cached_tts(data_dir, spoken_text, eff_speaker, eff_lang) if want_tts else None
+        async_tts_pending = bool(want_tts and cached_tts is None)
 
+        with _TTS_SEQ_LOCK:
+            _TTS_SEQ += 1
+            my_tts_seq = _TTS_SEQ
+
+        now = time.time()
         with state_lock(data_dir):
             state = load_state(state_path)
             if state.get("systemPurged"):
@@ -731,8 +769,8 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     "createdAt": now,
                 }
                 changed = True
-            elif tts_result is not None:
-                tts_id, tts_mime = tts_result
+            elif cached_tts is not None:
+                tts_id, tts_mime = cached_tts
                 stop_prior_afplay(data_dir)
                 state["ttsAudioId"] = tts_id
                 state["ttsMime"] = tts_mime
@@ -741,6 +779,14 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
+                state["lastAgentVoiceAt"] = now
+                tm = state.get("taskMetrics")
+                if isinstance(tm, dict):
+                    tm["agentSpokeInTurn"] = True
+                changed = True
+            elif async_tts_pending:
+                # Immediately show mood + subtitle and return to LLM in <10ms; background thread will trigger voiceNonce!
+                stop_prior_afplay(data_dir)
                 state["lastAgentVoiceAt"] = now
                 tm = state.get("taskMetrics")
                 if isinstance(tm, dict):
@@ -766,18 +812,66 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 state["updatedAt"] = now
                 state["lastEvent"] = "AutoCall" if trigger_call else ("AgentReact" if name == "amadeus_react" else "Open")
                 log = state.get("log") if isinstance(state.get("log"), list) else []
-                ev_tag = "CALL" if trigger_call else ("TTS" if tts_result else "AMADEUS")
+                ev_tag = "CALL" if trigger_call else ("TTS" if (cached_tts or async_tts_pending) else "AMADEUS")
                 log_msg = (call_reason or state["line"])[:72]
                 log.append({"t": now, "ev": ev_tag, "msg": log_msg})
                 state["log"] = log[-24:]
-                append_interaction_history(state, ev_tag, state["mood"], call_reason or state["line"], f"tts:{eff_speaker}" if tts_result else (voice or ""), now)
+                append_interaction_history(state, ev_tag, state["mood"], call_reason or state["line"], f"tts:{eff_speaker}" if (cached_tts or async_tts_pending) else (voice or ""), now)
                 save_state(state_path, state)
             elif not state_path.exists():
                 save_state(state_path, state)
 
+        if async_tts_pending:
+            fallback_vk = voice if (isinstance(voice, str) and voice in VALID_VOICES and voice) else ""
+
+            def _bg_tts_worker():
+                res = synthesize_dynamic_tts(data_dir, spoken_text, eff_speaker, language=eff_lang)
+                with _TTS_SEQ_LOCK:
+                    if my_tts_seq != _TTS_SEQ:
+                        return
+                done_now = time.time()
+                with state_lock(data_dir):
+                    st = load_state(state_path)
+                    if st.get("systemPurged"):
+                        return
+                    if res is not None:
+                        aid, mime = res
+                        st["ttsAudioId"] = aid
+                        st["ttsMime"] = mime
+                        st["ttsText"] = spoken_text
+                        if fallback_vk:
+                            st["voiceKey"] = fallback_vk
+                        st["voiceNonce"] = int(st.get("voiceNonce") or 0) + 1
+                        st["lastVoiceAt"] = done_now
+                        st["lastAgentVoiceAt"] = done_now
+                        st["lastEvent"] = "AgentReact"
+                        st["updatedAt"] = done_now
+                        save_state(state_path, st)
+                    elif fallback_vk:
+                        st["ttsAudioId"] = ""
+                        st["ttsMime"] = ""
+                        st["ttsText"] = ""
+                        st["voiceKey"] = fallback_vk
+                        st["voiceNonce"] = int(st.get("voiceNonce") or 0) + 1
+                        st["lastVoiceAt"] = done_now
+                        st["lastAgentVoiceAt"] = done_now
+                        st["lastEvent"] = "AgentReact"
+                        st["updatedAt"] = done_now
+                        save_state(state_path, st)
+
+            _BG_TTS_THREADS = [t for t in _BG_TTS_THREADS if t.is_alive()]
+            bg = threading.Thread(target=_bg_tts_worker, daemon=True)
+            bg.start()
+            _BG_TTS_THREADS.append(bg)
+
         call_note = " [INCOMING CALL TRIGGERED]" if trigger_call else ""
         lang_tag = "EN" if eff_lang == "English" else ("JP" if eff_lang == "Japanese" else eff_lang)
-        tts_note = f" [TTS:{eff_speaker}/{lang_tag}]" if tts_result else (" [TTS_FALLBACK]" if spoken_text else "")
+        if cached_tts is not None:
+            tts_note = f" [TTS_CACHE:{eff_speaker}/{lang_tag}]"
+        elif async_tts_pending:
+            tts_note = f" [TTS_ASYNC:{eff_speaker}/{lang_tag}]"
+        else:
+            tts_note = ""
         summary = f"Amadeus Kurisu [{state['mood']}] (WL {state['worldline']}){call_note}{tts_note}: {state['line']}"
         return {
             "content": [{"type": "text", "text": summary}],
@@ -1205,6 +1299,8 @@ def main() -> None:
 
     for th in active_threads:
         th.join(timeout=30.0)
+    for bg in _BG_TTS_THREADS:
+        bg.join(timeout=30.0)
 
 
 if __name__ == "__main__":
