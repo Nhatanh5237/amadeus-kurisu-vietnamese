@@ -45,8 +45,24 @@ def normalize_speaker(speaker: str | None) -> str:
     return s if s in VALID_SPEAKERS else "kurisu"
 
 
+def detect_audio_mime(raw_bytes: bytes, fallback_mime: str = "audio/wav") -> str:
+    if raw_bytes.startswith(b"RIFF"):
+        return "audio/wav"
+    if raw_bytes.startswith(b"OggS"):
+        return "audio/ogg"
+    if raw_bytes.startswith(b"ID3") or raw_bytes[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio/mpeg"
+    if len(raw_bytes) >= 12 and raw_bytes[4:8] == b"ftyp":
+        return "audio/mp4"
+    clean = (fallback_mime or "").split(";")[0].strip().lower()
+    if clean.startswith("audio/"):
+        return clean
+    return "audio/wav"
+
+
 def shrink_wav_if_needed(raw_bytes: bytes, mime: str) -> tuple[bytes, str]:
     """Ensure WAV payload fits comfortably inside MCP App base64 transport (< 650 KB raw)."""
+    mime = detect_audio_mime(raw_bytes, mime)
     if mime != "audio/wav" or len(raw_bytes) <= MAX_AUDIO_BYTES:
         return raw_bytes, mime
     try:

@@ -2355,7 +2355,10 @@
     }
     const res = await callServer('amadeus_sync', { action: 'get_tts_audio', ttsAudioId: audioId, clientId: CLIENT_ID });
     if (!res || !res.ttsB64) return null;
-    const entry = { b64: String(res.ttsB64), mime: String(res.ttsMime || 'audio/wav') };
+    const entry = {
+      b64: String(res.ttsB64),
+      mime: (res.ttsMime && String(res.ttsMime).startsWith('audio/')) ? String(res.ttsMime) : 'audio/wav',
+    };
     dynamicTtsCache.set(audioId, entry);
     while (dynamicTtsCache.size > MAX_DYNAMIC_TTS_CACHE) {
       dynamicTtsCache.delete(dynamicTtsCache.keys().next().value);
@@ -2564,12 +2567,14 @@
     let activeMime = 'audio/mp4';
 
     if (wantDynamic) {
+      isVoiceLoading = true;
       const fetched = await fetchDynamicTtsAudio(dynamicTts.audioId);
+      isVoiceLoading = false;
       if (myGen !== playGen || !state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
       if (fetched && fetched.b64) {
         activeCacheKey = 'tts:' + dynamicTts.audioId;
         activeB64 = fetched.b64;
-        activeMime = fetched.mime || dynamicTts.mime || 'audio/wav';
+        activeMime = (fetched.mime && fetched.mime.startsWith('audio/')) ? fetched.mime : 'audio/wav';
       } else if (!activeB64) {
         return false;
       }
@@ -2798,6 +2803,7 @@
   let volSaveTimer = null;
   let isTyping = false;
   let isVoicePlaying = false;
+  let isVoiceLoading = false;
   let wlIdx = 0;
   let headpatStreak = 0;
   let lastHeadpatAt = 0;
@@ -3446,21 +3452,22 @@
 
     const hasDynamicTts = Boolean(state.ttsAudioId);
     const hasValidVoice = Boolean(hasDynamicTts || (state.voiceKey && VOICE_B64[state.voiceKey]));
-    const isAgentToolVoice = hasFreshVoiceEvent && hasValidVoice && (fromToolResult || sc.lastEvent === 'AgentReact' || sc.lastEvent === 'Open');
-    const isHookVoice = hasFreshVoiceEvent && hasValidVoice && (sc.lastEvent === 'PostToolUse' || sc.lastEvent === 'Stop' || sc.lastEvent === 'SessionStart' || sc.lastEvent === 'PreInvocation');
+    const isAgentToolVoice = hasFreshVoiceEvent && hasValidVoice && (fromToolResult || hasDynamicTts || sc.lastEvent === 'AgentReact' || sc.lastEvent === 'Open');
+    const isHookVoice = hasFreshVoiceEvent && hasValidVoice && !isAgentToolVoice && (sc.lastEvent === 'PostToolUse' || sc.lastEvent === 'Stop' || sc.lastEvent === 'SessionStart' || sc.lastEvent === 'PreInvocation');
 
     if (isAgentToolVoice && isVisible) {
       // Agent tool calls (amadeus_react / open_amadeus): play only if this pane owns the single-consumer voice lease
       const canPlay = Boolean(serverGrantedVoice && state.soundEnabled && !state.dndEnabled);
-      const dynObj = (canPlay && hasDynamicTts) ? { audioId: state.ttsAudioId, mime: state.ttsMime || 'audio/wav' } : null;
+      const dynMime = (state.ttsMime && String(state.ttsMime).startsWith('audio/')) ? state.ttsMime : 'audio/wav';
+      const dynObj = (canPlay && hasDynamicTts) ? { audioId: state.ttsAudioId, mime: dynMime } : null;
       speakLine(state.line, state.mood, canPlay ? state.voiceKey : '', canPlay, 0, false, dynObj);
     } else if (isHookVoice && isVisible) {
       // Hook events: single-consumer lease guarantees at most ONE open pane speaks; Hook: ON uses afplay + visual lip-sync
       const playInWebView = Boolean(serverGrantedVoice && state.soundEnabled && !state.dndEnabled && !state.hookSoundEnabled);
       speakLine(state.line, state.mood, playInWebView ? state.voiceKey : '', playInWebView);
-    } else if (state.line !== prevLine && !isVoicePlaying) {
+    } else if (state.line !== prevLine && !isVoicePlaying && !isVoiceLoading) {
       speakLine(state.line, state.mood, '', false);
-    } else if (!isVoicePlaying) {
+    } else if (!isVoicePlaying && !isVoiceLoading) {
       renderMoodBase(state.mood);
     }
   }

@@ -657,7 +657,14 @@ def main() -> None:
                 play_single_macos_audio(ring_sound, data_dir, sfx_volume)
 
             state["dailyStats"] = ds
-            state["lastEvent"] = "AutoCall" if play_macos_ring else (event or state.get("lastEvent", ""))
+            preserve_agent_event = (
+                not play_macos_ring
+                and not voice_to_trigger
+                and state.get("lastEvent") in ("AgentReact", "Open")
+                and (now - float(state.get("lastAgentVoiceAt") or 0.0) < 35.0)
+            )
+            if not preserve_agent_event:
+                state["lastEvent"] = "AutoCall" if play_macos_ring else (event or state.get("lastEvent", ""))
             state["updatedAt"] = now
             if entry:
                 log = state.get("log") if isinstance(state.get("log"), list) else []

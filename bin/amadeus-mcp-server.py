@@ -162,6 +162,14 @@ def synthesize_dynamic_tts(
                 return None
             raw = resp.read()
             mime = (resp.headers.get("Content-Type") or "audio/wav").split(";")[0].strip().lower()
+            if raw.startswith(b"RIFF"):
+                mime = "audio/wav"
+            elif raw.startswith(b"OggS"):
+                mime = "audio/ogg"
+            elif raw.startswith(b"ID3") or raw[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+                mime = "audio/mpeg"
+            elif not mime.startswith("audio/"):
+                mime = "audio/wav"
     except Exception:
         return None
 
