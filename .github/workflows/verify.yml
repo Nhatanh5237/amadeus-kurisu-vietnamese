@@ -8,12 +8,24 @@ on:
 
 jobs:
   verify:
-    name: Build Parity & Verification (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    name: Build Parity & Verification (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: [ "3.9", "3.12" ]
+        include:
+          - label: "Ubuntu 24.04 · Python 3.9"
+            os: ubuntu-24.04
+            python-version: "3.9"
+          - label: "Ubuntu Latest · Python 3.12"
+            os: ubuntu-latest
+            python-version: "3.12"
+          - label: "Ubuntu Latest · Python 3.13"
+            os: ubuntu-latest
+            python-version: "3.13"
+          - label: "Windows Latest · Python 3.12"
+            os: windows-latest
+            python-version: "3.12"
 
     steps:
       - name: Checkout repository
@@ -25,7 +37,83 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Verify modular build parity (src/ -> assets/amadeus-app.html)
-        run: python3 scripts/build.py --check
+        run: python scripts/build.py --check
 
       - name: Run repository integrity & documentation verification
-        run: python3 scripts/verify.py
+        run: python scripts/verify.py
+
+      - name: Smoke-test MCP Server stdio JSON-RPC & lazy get_prologue
+        shell: bash
+        run: |
+          python - <<'PY'
+          import base64, json, pathlib, subprocess, sys, tempfile
+
+          repo = pathlib.Path.cwd()
+          expected = (repo / "assets" / "amadeus-prologue.m4a").read_bytes()
+          reqs = [
+              {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+              {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+              {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "amadeus_sync", "arguments": {"action": "get_prologue", "clientId": "ci_probe"}}},
+          ]
+          with tempfile.TemporaryDirectory(prefix="amadeus_ci_") as tmp:
+              proc = subprocess.run(
+                  [sys.executable, str(repo / "bin" / "amadeus-mcp-server.py"), "--plugin_root", str(repo), "--data_dir", tmp],
+                  input="\n".join(json.dumps(r) for r in reqs) + "\n",
+                  capture_output=True,
+                  text=True,
+                  encoding="utf-8",
+                  check=True,
+                  timeout=15,
+              )
+          replies = [json.loads(ln) for ln in proc.stdout.splitlines() if ln.strip()]
+          assert len(replies) == 3, f"Expected 3 JSON-RPC replies, got {len(replies)}"
+          decoded = base64.b64decode(replies[2]["result"]["structuredContent"]["_prologueB64"])
+          assert decoded == expected and b"ftypM4A" in decoded[:32]
+          print(f"[OK] CI MCP smoke test passed on {sys.platform} ({sys.version.split()[0]}): get_prologue={len(decoded)} B")
+          PY
+
+      - name: Test install.sh & uninstall.sh round-trip (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          TMP_HOME="$(mktemp -d)"
+          HOME="${TMP_HOME}" bash ./install.sh
+          test -f "${TMP_HOME}/.gemini/config/plugins/steins-gate/assets/amadeus-app.html"
+          mkdir -p "${TMP_HOME}/.gemini/config/plugins/steins-gate/.data"
+          echo '{}' > "${TMP_HOME}/.gemini/config/plugins/steins-gate/.data/amadeus_state.json"
+          HOME="${TMP_HOME}" bash ./uninstall.sh --keep-data
+          test -f "${TMP_HOME}/.gemini/config/plugins/steins-gate/.data/amadeus_state.json"
+          test ! -f "${TMP_HOME}/.gemini/config/plugins/steins-gate/plugin.json"
+          HOME="${TMP_HOME}" bash ./uninstall.sh
+          test ! -d "${TMP_HOME}/.gemini/config/plugins/steins-gate"
+          rm -rf "${TMP_HOME}"
+          echo "[OK] Linux install.sh / uninstall.sh round-trip passed"
+
+      - name: Test install.ps1 & uninstall.ps1 round-trip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tmpHome = Join-Path ([System.IO.Path]::GetTempPath()) ("amadeus_ci_" + [Guid]::NewGuid().ToString("N"))
+          New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
+          $origProfile = $env:USERPROFILE
+          try {
+            $env:USERPROFILE = $tmpHome
+            & .\install.ps1
+            $dest = Join-Path $tmpHome ".gemini\config\plugins\steins-gate"
+            if (-not (Test-Path (Join-Path $dest "assets\amadeus-app.html"))) { throw "Missing installed amadeus-app.html" }
+            $mcp = Get-Content -Raw -Encoding UTF8 (Join-Path $dest "mcp_config.json") | ConvertFrom-Json
+            if ($mcp.mcpServers.amadeus.command -like "*usr/bin*") { throw "Hardcoded /usr/bin path remained in mcp_config.json" }
+            if (-not (Test-Path $mcp.mcpServers.amadeus.command)) { throw "Resolved Python path does not exist: $($mcp.mcpServers.amadeus.command)" }
+            $dataDir = Join-Path $dest ".data"
+            New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+            Set-Content -Path (Join-Path $dataDir "amadeus_state.json") -Value "{}" -Encoding UTF8
+            & .\uninstall.ps1 -KeepData
+            if (-not (Test-Path (Join-Path $dataDir "amadeus_state.json"))) { throw "-KeepData failed to retain .data" }
+            if (Test-Path (Join-Path $dest "plugin.json")) { throw "-KeepData failed to remove plugin.json" }
+            & .\uninstall.ps1
+            if (Test-Path $dest) { throw "uninstall.ps1 failed to remove plugin directory" }
+            Write-Host "[OK] Windows install.ps1 / uninstall.ps1 round-trip passed" -ForegroundColor Green
+          } finally {
+            $env:USERPROFILE = $origProfile
+            if (Test-Path $tmpHome) { Remove-Item -Recurse -Force $tmpHome }
+          }

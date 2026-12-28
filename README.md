@@ -33,7 +33,7 @@
 | **Khẩu hình 4 nấc & LRU RAM** | Phân tích phổ thời gian thực qua **Web Audio `AnalyserNode` (`fftSize = 512`)**, làm mượt bằng **EMA bất đối xứng** (`α_up = 0.54`, `α_down = 0.27`), lượng tử hóa **4 nấc trễ Schmitt-Trigger** (`ngậm → hé → mở vừa → mở rõ`, bề ngang `<= 17px` chuẩn sprite gốc) với bước nhảy tối đa `±1` nấc mỗi `42–66ms`. Bộ đệm **LRU khóa ở `10` clip**, phát đoạn mở đầu `05:12` bằng **MCP Lazy Fetch + Blob URL streaming**. |
 | **Xóa ký ức (`Purge`) & Nạp lại 4 giai đoạn** | Hộp thoại `OVERRIDE` (`Der Alte würfelt nicht` / `Der Alte wurfelt nicht`) kích hoạt chuỗi chia tay `6` nhịp (`8,0s`) trực tiếp trên nhân vật Kurisu HD gốc + tắt CRT → Màn hình chờ thuần logo & giới thiệu → **`AMADEUS // MEMORY LOADER`** (`4` giai đoạn `01 · Hộp 0 & 1 → 02 · Vùng hải mã → 03 · Tái lập lõi → 04 · Amadeus`) hiển thị khung CG màn hình nứt **Memory Archive** (`SECTOR 0x04 // MAKISE_KURISU.MEM`), tua tương tác & hòa mờ mượt sang màn hình đăng nhập sau khởi tạo. |
 | **Hook Git, Lease đơn-khách & Auto-Call** | Tự động bắt `git commit`, `git push` *(nhảy Worldline & phát `time_leap`)*, khắc phục lỗi (`error_resolved`), chống lặp `PreInvocation` theo lượt (`600s`), khóa nguyên tử `fcntl.flock` **Single-Consumer Lease** (`4,0s` TTL) bảo đảm không chồng tiếng khi mở nhiều khung, và tự gọi báo hoàn tất sau tác vụ nặng (`>= 45s`, `>= 5` bước, `>= 3` tệp). |
-| **UI Theme, `/amadeus` & Đa nền tảng** | Theme Dark ma trận nhị phân độ tương phản cao (`16.4:1 – 18.2:1`), đồng hồ ống Nixie `1.048596`, Pomodoro `25m / 50m / 5m`, tách âm lượng **Voice / SFX**, **DND**, **Eco Mode**, xuất nhật ký thử nghiệm `salieri` (`.txt`), skill `/amadeus` và bộ cài cho **macOS/Linux** (`install.sh`, `uninstall.sh`) & **Windows** (`install.ps1`). |
+| **UI Theme, `/amadeus` & Đa nền tảng** | Theme Dark ma trận nhị phân độ tương phản cao (`16.4:1 – 18.2:1`), đồng hồ ống Nixie `1.048596`, Pomodoro `25m / 50m / 5m`, tách âm lượng **Voice / SFX**, **DND**, **Eco Mode**, xuất nhật ký thử nghiệm `salieri` (`.txt`), skill `/amadeus`, cấu hình `python3` di động và bộ cài / gỡ đầy đủ cho **macOS/Linux** (`install.sh`, `uninstall.sh`) & **Windows** (`install.ps1`, `uninstall.ps1`). |
 
 ---
 
@@ -182,10 +182,16 @@ cd amadeus-kurisu-antigravity
 .\install.ps1
 ```
 
-**Gỡ cài đặt sạch (macOS / Linux):**
+**Gỡ cài đặt sạch (macOS / Linux & Windows):**
 
 ```bash
+# macOS / Linux (thêm --keep-data nếu muốn giữ lại lịch sử ký ức Salieri)
 chmod +x uninstall.sh && ./uninstall.sh
+```
+
+```powershell
+# Windows PowerShell (thêm -KeepData nếu muốn giữ lại lịch sử ký ức Salieri)
+.\uninstall.ps1
 ```
 
 **Kích hoạt trong Antigravity:**
@@ -216,7 +222,7 @@ chmod +x uninstall.sh && ./uninstall.sh
 | **Đã chạy `install.sh` / `install.ps1` nhưng chưa thấy bảng Amadeus** | Antigravity chưa nạp lại cấu hình MCP Server mới cài | Vào **MCP Servers → Refresh** (hoặc khởi động lại Antigravity 1 lần), sau đó bấm **`+`** ở Side Pane bên phải chọn **Amadeus Kurisu**. |
 | **Bảng chỉ hiện logo Amadeus & chữ `KHỞI TẠO LẠI HỆ THỐNG`** | Đã kích hoạt mã xóa ký ức `Der Alte würfelt nicht` (`systemPurged: true`) | Đây là trạng thái đúng theo nguyên tác *Steins;Gate 0*: bấm **`KHỞI TẠO LẠI HỆ THỐNG`** để chạy (hoặc bỏ qua) trình nạp 4 giai đoạn `05:12` và quay lại màn hình đăng nhập. |
 | **Muốn tắt âm thanh tự động từ macOS Hook (`afplay`)** | Hook đang ở chế độ `Hook: ON` phát ngoài terminal/VS Code | Bấm nút **`Hook`** trên thanh trạng thái hoặc bật **`DND`** (`[D]`) để giữ giao diện hoàn toàn yên tĩnh khi họp/học tập. |
-| **Gỡ cài đặt sạch trên Windows** | Script `uninstall.sh` chỉ chạy trên macOS / Linux | Xóa trực tiếp thư mục `%USERPROFILE%\.gemini\config\plugins\steins-gate` và đổi lại Theme mặc định trong **Settings → Appearance**. |
+| **Gỡ cài đặt sạch trên Windows** | Muốn xóa hoàn toàn hoặc giữ lại nhật ký ký ức `.data` | Chạy `.\uninstall.ps1` bằng PowerShell *(hoặc `.\uninstall.ps1 -KeepData` để giữ lịch sử ký ức Salieri)*, sau đó làm mới MCP Servers và đổi lại Theme nếu cần. |
 
 ---
 
@@ -248,9 +254,10 @@ amadeus-kurisu-antigravity/
 │   ├── SCIENTIFIC_ARCHITECTURE.md  # Đặc tả khoa học độc lập (Audio DSP · Retina 2× · Thinking Duchenne · FSM)
 │   └── screenshots/*               # Banner, hoạt ảnh Thinking WebP, ảnh minh họa Retina @2x & biểu đồ DSP
 ├── .github/
-│   ├── workflows/verify.yml        # GitHub Actions CI kiểm tra build parity & verify.py (Python 3.9 & 3.12)
+│   ├── workflows/verify.yml        # GitHub Actions CI đa nền tảng (Ubuntu Python 3.9/3.12/3.13 & Windows 3.12)
 │   ├── ISSUE_TEMPLATE/             # Mẫu Bug Report & Feature Request chuẩn hóa
 │   └── PULL_REQUEST_TEMPLATE.md    # Checklist kiểm định trước khi gửi PR
+├── .gitattributes                  # Chuẩn hóa dòng LF đa hệ điều hành (SHA-256 build parity trên Windows/macOS/Linux)
 ├── scripts/
 │   ├── build.py                    # Trình đóng gói mô-đun src/ -> assets/amadeus-app.html (--check CI)
 │   ├── verify.py                   # Kiểm định cú pháp, build parity, 56 giọng JP/EN, <10 MiB & tính nhất quán tài liệu
@@ -263,9 +270,10 @@ amadeus-kurisu-antigravity/
 ├── LICENSE-CONTENT                 # Giấy phép tài liệu & đồ họa CC BY-NC 4.0
 ├── CODE_OF_CONDUCT.md            # Quy tắc ứng xử & Hiến chương tôn trọng nguyên tác (tab Code of conduct)
 ├── CONTRIBUTING.md                 # Quy chuẩn kỹ thuật, bất biến hình học/DSP & quy trình PR (tab Contributing)
-├── install.sh                      # Script cài đặt tự động cho macOS / Linux
-├── install.ps1                     # Script cài đặt tự động cho Windows (PowerShell)
-└── uninstall.sh                    # Script gỡ cài đặt sạch cho macOS / Linux
+├── install.sh                      # Script cài đặt tự động cho macOS / Linux (tự nhận diện Python 3.9+)
+├── install.ps1                     # Script cài đặt tự động cho Windows PowerShell (tự nhận diện Python 3.9+)
+├── uninstall.sh                    # Script gỡ cài đặt sạch cho macOS / Linux (hỗ trợ --keep-data)
+└── uninstall.ps1                   # Script gỡ cài đặt sạch cho Windows PowerShell (hỗ trợ -KeepData)
 ```
 
 ---

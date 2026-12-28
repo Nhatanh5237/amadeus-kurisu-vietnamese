@@ -48,7 +48,7 @@ flowchart LR
 | Thành phần | Vai trò cốt lõi | Ràng buộc khi chỉnh sửa |
 | :--- | :--- | :--- |
 | [plugin.json](plugin.json) | Khai báo tên `steins-gate`, `displayName`, `version: "7.2.0"`, `suggestedPrompts` | Giữ đồng bộ số phiên bản với `README.md`, `install.sh` và `assets/voice-expressions.json` |
-| [mcp_config.json](mcp_config.json) | Khởi chạy `/usr/bin/python3 ${PLUGIN_ROOT}/bin/amadeus-mcp-server.py` | Giữ truyền tham số `--plugin_root` & `--data_dir`; không hardcode đường dẫn máy cá nhân |
+| [mcp_config.json](mcp_config.json) | Khởi chạy `python3 ${PLUGIN_ROOT}/bin/amadeus-mcp-server.py` *(không hardcode `/usr/bin/python3`; bộ cài tự định vị Python `3.9+`)* | Giữ truyền tham số `--plugin_root` & `--data_dir`; không hardcode đường dẫn máy cá nhân hoặc đường dẫn Unix cứng |
 | [hooks.json](hooks.json) | Gắn `hooks/amadeus-hook.py` vào `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop` (`timeout: 5s`) | Mọi hook phải hoàn tất nhanh `< 5s` (thực tế `~0.2s`), tránh block phiên làm việc của Agent |
 | [bin/amadeus-mcp-server.py](bin/amadeus-mcp-server.py) | Cầu nối MCP (`open_amadeus`, `amadeus_react`, `amadeus_sync`), khóa `fcntl.flock`, `Single-Consumer Lease`, `get_prologue`, `purge_memory`, `reinit_system` | Mọi thao tác ghi `amadeus_state.json` phải đi qua khóa nguyên tử & `stop_prior_afplay()` trước khi giao tiếng cho WebView |
 | [hooks/amadeus-hook.py](hooks/amadeus-hook.py) | Theo dõi Git (`commit`/`push`), Build, phục hồi lỗi, 3-Error Rescue, Workflow Nixie, chống lặp `turnActive` (`600s`) và Auto-Call | Tôn trọng `systemPurged: true` (im lặng tuyệt đối khi lõi đã bị xóa) và ngưỡng `lastAgentVoiceAt < 30s` |
@@ -56,7 +56,7 @@ flowchart LR
 | [assets/voice-expressions.json](assets/voice-expressions.json) | Đặc tả `coordinateSystem`, `expressions` (`6` biểu cảm) và `voices` (`56` tệp `.m4a`) | Khớp 1-1 với khóa thoại trong `VOICE_EXPRESSION_CONFIG` & `VOICE_LINES_EN` (`src/js/01_config.js`) |
 | [themes/future-gadget-lab.json](themes/future-gadget-lab.json) | Bảng màu Dark tương phản cao + nền `home-bg.svg`, `chat-bg.svg`, `pet-chat-column.svg` | Không hạ độ tương phản văn bản chính (`#f3f6fa` trên `#070b10` / `#121821`) |
 | [skills/amadeus/SKILL.md](skills/amadeus/SKILL.md) | Quy tắc nhập vai `/amadeus` (*Okabe `salieri`*, xóa dữ liệu, nạp lại ký ức) | Giữ nguyên quy tắc không bịa đặt kết quả kỹ thuật khi đối thoại nhập vai |
-| [install.sh](install.sh) / [install.ps1](install.ps1) / [uninstall.sh](uninstall.sh) | Sao chép đồng bộ 8 thư mục/tệp sang `~/.gemini/config/plugins/steins-gate` | Nếu thêm thư mục tài nguyên gốc mới, bắt buộc cập nhật danh sách copy ở cả `install.sh` và `install.ps1` |
+| [install.sh](install.sh) / [install.ps1](install.ps1) / [uninstall.sh](uninstall.sh) / [uninstall.ps1](uninstall.ps1) | Cài đặt & gỡ cài đặt đồng bộ 8 thư mục/tệp sang `~/.gemini/config/plugins/steins-gate` (hỗ trợ `--keep-data` / `-KeepData`) | Nếu thêm thư mục tài nguyên gốc mới, bắt buộc cập nhật danh sách ở cả bộ script macOS/Linux và Windows PowerShell |
 
 ---
 

@@ -4,15 +4,36 @@ $ErrorActionPreference = "Stop"
 $RepoDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $TargetDir = Join-Path $env:USERPROFILE ".gemini\config\plugins\steins-gate"
 
-$PythonCmd = $null
-foreach ($candidate in @("python", "python3", "py")) {
-    if (Get-Command $candidate -ErrorAction SilentlyContinue) {
-        $PythonCmd = $candidate
-        break
+function Resolve-Python39 {
+    $candidates = @(
+        @{ Cmd = "python";  Args = @() },
+        @{ Cmd = "python3"; Args = @() },
+        @{ Cmd = "py";      Args = @("-3") }
+    )
+    foreach ($cand in $candidates) {
+        if (-not (Get-Command $cand.Cmd -ErrorAction SilentlyContinue)) {
+            continue
+        }
+        try {
+            $probeArgs = @($cand.Args) + @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1);")
+            & $cand.Cmd @probeArgs 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                $exeArgs = @($cand.Args) + @("-c", "import sys; print(sys.executable)")
+                $exePath = (& $cand.Cmd @exeArgs 2>$null | Select-Object -First 1).Trim()
+                if ($exePath -and (Test-Path $exePath)) {
+                    return $exePath
+                }
+            }
+        } catch {
+            continue
+        }
     }
+    return $null
 }
-if (-not $PythonCmd) {
-    Write-Error "Python 3.9+ is required to run the Amadeus MCP server and hooks. Install Python and ensure it is on PATH."
+
+$PythonExe = Resolve-Python39
+if (-not $PythonExe) {
+    Write-Error "Python 3.9+ is required to run the Amadeus MCP server and hooks. Install Python from python.org and ensure it is on PATH."
     exit 1
 }
 
@@ -28,17 +49,45 @@ foreach ($item in $Items) {
     }
 }
 
-# Automatically rewrite /usr/bin/python3 to detected Windows Python command in installed config files
-foreach ($cfgName in @("mcp_config.json", "hooks.json")) {
-    $cfgPath = Join-Path $TargetDir $cfgName
-    if (Test-Path $cfgPath) {
-        $content = Get-Content -Raw -Encoding UTF8 $cfgPath
-        $updated = $content.Replace("/usr/bin/python3", $PythonCmd)
-        Set-Content -Path $cfgPath -Value $updated -Encoding UTF8 -NoNewline
-    }
+# Configure installed mcp_config.json & hooks.json cleanly with the verified Windows Python executable
+$McpPath = Join-Path $TargetDir "mcp_config.json"
+if (Test-Path $McpPath) {
+    $mcpCfg = Get-Content -Raw -Encoding UTF8 $McpPath | ConvertFrom-Json
+    $mcpCfg.mcpServers.amadeus.command = $PythonExe
+    $mcpJson = $mcpCfg | ConvertTo-Json -Depth 10
+    [System.IO.File]::WriteAllText($McpPath, $mcpJson + "`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 
-Write-Host "Installed Amadeus Kurisu plugin v7.2.0 to: $TargetDir (Python: $PythonCmd)" -ForegroundColor Green
+$HooksPath = Join-Path $TargetDir "hooks.json"
+if (Test-Path $HooksPath) {
+    $hookCmd = "`"$PythonExe`" ./hooks/amadeus-hook.py"
+    $hooksCfg = Get-Content -Raw -Encoding UTF8 $HooksPath | ConvertFrom-Json
+
+    function Update-HookCommands($node) {
+        if ($null -eq $node) { return }
+        if ($node -is [System.Collections.IEnumerable] -and -not ($node -is [string])) {
+            foreach ($el in $node) { Update-HookCommands $el }
+            return
+        }
+        if ($node.PSObject -and $node.PSObject.Properties) {
+            if ($node.PSObject.Properties["type"] -and $node.type -eq "command" -and $node.PSObject.Properties["command"]) {
+                if ([string]$node.command -like "*amadeus-hook.py*") {
+                    $node.command = $hookCmd
+                }
+            }
+            foreach ($prop in $node.PSObject.Properties) {
+                Update-HookCommands $prop.Value
+            }
+        }
+    }
+
+    Update-HookCommands $hooksCfg
+    $hooksJson = $hooksCfg | ConvertTo-Json -Depth 12
+    [System.IO.File]::WriteAllText($HooksPath, $hooksJson + "`n", (New-Object System.Text.UTF8Encoding($false)))
+}
+
+Write-Host "Installed Amadeus Kurisu plugin v7.2.0 to: $TargetDir" -ForegroundColor Green
+Write-Host "Resolved Python 3.9+ executable: $PythonExe" -ForegroundColor Cyan
 Write-Host "Next steps in Antigravity:"
 Write-Host "  1. Open Settings > Appearance > Preset and apply theme 'Amadeus Kurisu'."
 Write-Host "  2. Open the Side Pane (+) or Left Sidebar -> 'Amadeus Kurisu' (refresh MCP Servers once)."

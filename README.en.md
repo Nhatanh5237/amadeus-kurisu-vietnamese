@@ -72,7 +72,7 @@ cd amadeus-kurisu-antigravity
 
 - **Amadeus pane not visible after running `install.sh` / `install.ps1`:** Refresh MCP Servers in Antigravity (or restart once) so `~/.gemini/config/plugins/steins-gate` reloads cleanly.
 - **Panel shows only the Amadeus logo (`System Purged`):** Expected after triggering `Der Alte würfelt nicht`! Click **KHỞI TẠO LẠI HỆ THỐNG** to run (or skip) the `4`-stage Memory Loader back into the Login Screen.
-- **Uninstall cleanly:** Run `./uninstall.sh` on macOS/Linux, or delete `%USERPROFILE%\.gemini\config\plugins\steins-gate` on Windows.
+- **Uninstall cleanly:** Run `./uninstall.sh` (`--keep-data` to retain Salieri memory state) on macOS/Linux, or `.\uninstall.ps1` (`-KeepData` optional) on Windows PowerShell.
 
 ---
 

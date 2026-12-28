@@ -968,6 +968,11 @@ def handle_tool_call(
 
 
 def main() -> None:
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--plugin_root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     parser.add_argument("--data_dir", default=str(pathlib.Path(__file__).resolve().parent.parent / ".data"))

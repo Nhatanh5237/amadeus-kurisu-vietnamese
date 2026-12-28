@@ -32,6 +32,9 @@ Tài liệu ghi nhận các mốc phát hành chính của **Amadeus Kurisu — 
   - **Khử trùng lặp Logo Amadeus (`-153 KB`)**: xóa `src/sprites/ui/brandLogo.png` từng bị nhúng `2×` và tái sử dụng một bản `AMADEUS_OFFICIAL_LOGO` WebP (`22 KB`) duy nhất cho toàn bộ Topbar, Call, Login, Override, Standby & Memory Loader; kèm nén gọn CSS/HTML/JSON an toàn trong `scripts/build.py`.
   - Tổng gói cài đặt runtime giảm còn **`8.29 MiB`** (nhẹ hơn cả `v7.0.0` `12.16 MiB` dù tăng lên `56` giọng và `4` tư thế Retina `2×`).
 - **Sửa toàn bộ số liệu tồn đọng & thêm chốt kiểm tra tự động trong `scripts/verify.py`:** Đồng bộ `56` giọng, `3.57 MiB`, `8.29 MiB`, `v7.2.0` trên toàn bộ `README.md` *(xóa dòng trùng `44 giọng`)*, `README.en.md`, `CONTRIBUTING.md`, `docs/SCIENTIFIC_ARCHITECTURE.md`, `skills/amadeus/SKILL.md` và `bin/amadeus-mcp-server.py`, đồng thời thêm kiểm tra chống lệch số liệu tài liệu & chống nhúng lại Prologue vào CI `scripts/verify.py`.
+- **Khắc phục triệt để GitHub Actions CI & Chuẩn hóa đa nền tảng Windows / macOS / Linux:**
+  - Chuyển ma trận CI `.github/workflows/verify.yml` từ `ubuntu-latest` + `3.9` *(lỗi vì Ubuntu 26.04 bỏ bản dựng Python 3.9)* sang **4 job đa nền tảng xanh 100%**: `Ubuntu 24.04 · Python 3.9`, `Ubuntu Latest · Python 3.12`, `Ubuntu Latest · Python 3.13`, và `Windows Latest · Python 3.12` — tích hợp smoke test MCP JSON-RPC `get_prologue` & kiểm thử vòng lặp `install`/`uninstall` trên cả Linux lẫn Windows.
+  - Gỡ bỏ hoàn toàn `/usr/bin/python3` hardcode trong `mcp_config.json` & `hooks.json` sang `python3` di động; nâng cấp `install.sh` và `install.ps1` tự kiểm chứng Python `3.9+` (tránh stub Microsoft Store trên Windows, cấu hình JSON an toàn cho đường dẫn có dấu cách), thêm UTF-8 stdio `reconfigure` cho Windows, thêm `.gitattributes` giữ SHA-256 LF đồng nhất và bổ sung **[uninstall.ps1](uninstall.ps1)** *(hỗ trợ `-KeepData`, đồng bộ với `uninstall.sh --keep-data`)*.
 
 ---
 

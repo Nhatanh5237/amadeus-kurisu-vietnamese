@@ -354,6 +354,11 @@ def format_duration_vn(sec: int) -> str:
 
 
 def main() -> None:
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
     try:
         raw = sys.stdin.read()
         payload = json.loads(raw) if raw.strip() else {}

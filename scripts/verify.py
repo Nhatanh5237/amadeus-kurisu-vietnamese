@@ -56,7 +56,15 @@ def check_python_and_json() -> tuple[dict, str]:
     plugin_ver = loaded["plugin.json"]["version"]
     ve_ver = loaded["assets/voice-expressions.json"]["version"]
     assert plugin_ver == ve_ver, f"Version mismatch: plugin={plugin_ver} vs voice-expressions={ve_ver}"
-    print(f"[OK] Python syntax & JSON configs (version={plugin_ver})")
+
+    # Verify cross-platform Python launcher hygiene (never hardcode /usr/bin/python3)
+    mcp_cmd = loaded["mcp_config.json"]["mcpServers"]["amadeus"]["command"]
+    assert mcp_cmd == "python3", f"mcp_config.json must use portable 'python3', found: {mcp_cmd!r}"
+    hooks_raw = (REPO / "hooks.json").read_text(encoding="utf-8")
+    assert "/usr/bin/python3" not in hooks_raw, "hooks.json must not hardcode /usr/bin/python3"
+    assert "python3 ./hooks/amadeus-hook.py" in hooks_raw, "hooks.json missing portable python3 hook command"
+
+    print(f"[OK] Python syntax, JSON configs & portable launcher (version={plugin_ver})")
     return loaded["assets/voice-expressions.json"], plugin_ver
 
 
@@ -104,12 +112,20 @@ def check_app_and_assets(ve_cfg: dict) -> None:
     ]:
         assert (REPO / required).is_file(), f"Missing required asset: {required}"
 
-    # Verify installer copy lists stay in sync
+    # Verify cross-platform installer & uninstaller scripts stay in sync (macOS/Linux + Windows)
     sh_text = (REPO / "install.sh").read_text(encoding="utf-8")
     ps1_text = (REPO / "install.ps1").read_text(encoding="utf-8")
+    un_sh_path = REPO / "uninstall.sh"
+    un_ps1_path = REPO / "uninstall.ps1"
+    assert un_sh_path.is_file() and un_ps1_path.is_file(), "Missing uninstall.sh or uninstall.ps1"
+    un_sh_text = un_sh_path.read_text(encoding="utf-8")
+    un_ps1_text = un_ps1_path.read_text(encoding="utf-8")
     expected_items = ["plugin.json", "mcp_config.json", "hooks.json", "assets", "bin", "hooks", "skills", "themes"]
     for item in expected_items:
         assert item in sh_text and item in ps1_text, f"Installer missing '{item}'"
+    assert ".gemini/config/plugins/steins-gate" in un_sh_text, "uninstall.sh missing target plugin directory"
+    assert r".gemini\config\plugins\steins-gate" in un_ps1_text, "uninstall.ps1 missing target plugin directory"
+    assert ".gitattributes" and (REPO / ".gitattributes").is_file(), "Missing .gitattributes for cross-OS LF parity"
 
     print(f"[OK] App & Assets: amadeus-app.html = {size_bytes / (1024 * 1024):.2f} MiB (< 10 MiB), 56/56 voices matched")
 
@@ -204,6 +220,8 @@ def check_docs_and_licenses(plugin_ver: str) -> None:
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     ve_cfg, plugin_ver = check_python_and_json()
     check_app_and_assets(ve_cfg)
     check_docs_and_licenses(plugin_ver)

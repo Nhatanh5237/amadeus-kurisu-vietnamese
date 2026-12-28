@@ -106,6 +106,8 @@ def render_bundle() -> str:
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Build or verify Amadeus single-file MCP App bundle.")
     parser.add_argument("--check", action="store_true", help="Verify assets/amadeus-app.html matches src/ without overwriting.")
     args = parser.parse_args()
