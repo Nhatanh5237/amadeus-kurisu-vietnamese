@@ -43,7 +43,7 @@ SERVER_INFO = {"name": "amadeus", "version": "7.2.0"}
 VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "phone")
 VALID_TTS_LANGUAGES = ("Japanese", "English", "Vietnamese", "Auto")
 DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
-TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "60"))
+TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "90"))
 TTS_AUTOSTART = os.environ.get("AMADEUS_TTS_AUTOSTART", "1").strip().lower() not in ("0", "false", "no")
 TTS_MAX_RAW_BYTES = 700 * 1024
 TTS_CACHE_LIMIT = 32
@@ -301,25 +301,9 @@ def ensure_tts_service_running(plugin_root: pathlib.Path | None, data_dir: pathl
             vi_ref = tts_base / "vi_ref" / "kurisu_ref.wav"
             if vi_ref.is_file():
                 child_env.setdefault("TTS_VI_REF_AUDIO", str(vi_ref))
-            rvc_base = tts_base / "rvc"
-            if rvc_base.is_dir():
-                rvc_cv = rvc_base / "assets" / "contentvec"
-                rvc_rmvpe = rvc_base / "assets" / "rmvpe.pt"
-                if rvc_cv.is_dir():
-                    child_env.setdefault("TTS_RVC_CONTENTVEC", str(rvc_cv))
-                if rvc_rmvpe.is_file():
-                    child_env.setdefault("TTS_RVC_RMVPE", str(rvc_rmvpe))
-                for pth_rel, idx_rel in (
-                    (("kurisu_v280", "Makise_Kurisu_e280_s36680.pth"), ("kurisu_v280", "added_IVF1349_Flat_nprobe_1_Makise_Kurisu_v2.index")),
-                    (("kurisu_alt", "kurisu0.pth"), ("kurisu_alt", "kurisu0.index")),
-                ):
-                    p_file = rvc_base.joinpath(*pth_rel)
-                    i_file = rvc_base.joinpath(*idx_rel)
-                    if p_file.is_file():
-                        child_env.setdefault("TTS_RVC_MODEL", str(p_file))
-                        if i_file.is_file():
-                            child_env.setdefault("TTS_RVC_INDEX", str(i_file))
-                        break
+            vi_model = tts_base / "qwen_vi_17b"
+            if vi_model.is_dir():
+                child_env.setdefault("TTS_VI_MODEL_ID", str(vi_model))
             child_env["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
         popen_kwargs: dict = {
             "stdin": subprocess.DEVNULL,
@@ -801,7 +785,7 @@ def build_tools_list() -> list:
                     },
                     "viText": {
                         "type": "string",
-                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live VieNeu-TTS v3 Turbo + RVC v2 Makise Kurisu synthesis when Vietnamese voice mode is active.",
+                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live 1-stage Qwen3-TTS-12Hz-1.7B-Vi Makise Kurisu voice synthesis when Vietnamese voice mode is active.",
                     },
                     "ttsText": {
                         "type": "string",
@@ -881,7 +865,7 @@ def build_tools_list() -> list:
                     },
                     "viText": {
                         "type": "string",
-                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live VieNeu-TTS v3 Turbo + RVC v2 Makise Kurisu synthesis when Vietnamese voice mode is active.",
+                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live 1-stage Qwen3-TTS-12Hz-1.7B-Vi Makise Kurisu voice synthesis when Vietnamese voice mode is active.",
                     },
                     "ttsText": {
                         "type": "string",

@@ -59,9 +59,9 @@ If the `steins-gate_amadeus` MCP server tools (`amadeus_react` or
    punchy `message` (1 sentence in the user's language), matching **`jpText`**
    (1 natural Japanese sentence, ≤ 70 chars), **`enText`** (1 natural English
    sentence, ≤ 140 chars), and/or **`viText`** (1 natural Vietnamese sentence,
-   ≤ 180 chars — automatically spoken via local VieNeu-TTS v3 Turbo ONNX +
-   RVC v2 Makise Kurisu voice conversion when the user switches the Side Pane
-   toggle to **`Ngôn ngữ: VI`**, or falls back to `message` if omitted), plus a fallback **`voice`** clip (from the 56
+   ≤ 180 chars — automatically spoken via local 1-stage Qwen3-TTS-12Hz-1.7B-Vi
+   Makise Kurisu voice cloning when the user switches the Side Pane toggle to
+   **`Ngôn ngữ: VI`**, or falls back to `message` if omitted), plus a fallback **`voice`** clip (from the 56
    built-in clips below, automatically played if dynamic TTS is offline or Game
    Mode is active) so Kurisu's live 2× Retina WebP Face Rig (Front,
    Arms-Crossed, Hand-on-Chin Thinking, or Coffee Break), voice, restrained
