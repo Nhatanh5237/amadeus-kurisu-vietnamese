@@ -65,36 +65,36 @@ def detect_audio_mime(raw_bytes: bytes, fallback_mime: str = "audio/wav") -> str
 
 
 def shrink_wav_if_needed(raw_bytes: bytes, mime: str) -> tuple[bytes, str]:
-    """Ensure WAV payload fits comfortably inside MCP App base64 transport (< 650 KB raw)."""
+    """Ensure WAV payload fits inside MCP App base64 transport (< 650 KB) using anti-aliased resampling (never naive decimation)."""
     mime = detect_audio_mime(raw_bytes, mime)
     if mime != "audio/wav" or len(raw_bytes) <= MAX_AUDIO_BYTES:
         return raw_bytes, mime
     try:
-        with wave.open(io.BytesIO(raw_bytes), "rb") as r:
-            nch = r.getnchannels()
-            sw = r.getsampwidth()
-            sr = r.getframerate()
-            frames = r.readframes(r.getnframes())
-        if sw != 2:
+        import numpy as np
+        import soundfile as sf
+
+        arr, sr = sf.read(io.BytesIO(raw_bytes), dtype="float32")
+        if arr.ndim > 1:
+            arr = arr.mean(axis=1)
+        dur = len(arr) / float(sr) if sr > 0 else 0.0
+        if dur <= 0.0:
             return raw_bytes, mime
-        total_samples = len(frames) // 2
-        samples = struct.unpack(f"<{total_samples}h", frames)
-        if nch > 1:
-            mono = [samples[i] for i in range(0, total_samples, nch)]
-        else:
-            mono = list(samples)
-        # Decimate by 2x if sample rate >= 20kHz (e.g. 24kHz -> 12kHz) to halve size cleanly
-        if sr >= 20000:
-            mono = mono[::2]
-            sr = sr // 2
+        # Pick highest anti-aliased sample rate that fits safely under MAX_AUDIO_BYTES (prefer 16 kHz+ for crisp voice)
+        max_samples = (MAX_AUDIO_BYTES - 128) // 2
+        target_sr = max(16000, min(sr, int(max_samples / dur) // 500 * 500))
+        if target_sr >= sr:
+            target_sr = max(12000, int(max_samples / dur) // 500 * 500)
+        try:
+            import soxr
+
+            arr_rs = soxr.resample(arr, sr, target_sr, quality="HQ").astype(np.float32)
+        except Exception:
+            import scipy.signal as sig
+
+            arr_rs = sig.resample_poly(arr, target_sr, sr).astype(np.float32)
         out_buf = io.BytesIO()
-        with wave.open(out_buf, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(sr)
-            w.writeframes(struct.pack(f"<{len(mono)}h", *mono))
-        compact = out_buf.getvalue()
-        return compact, "audio/wav"
+        sf.write(out_buf, arr_rs, target_sr, format="WAV", subtype="PCM_16")
+        return out_buf.getvalue(), "audio/wav"
     except Exception:
         return raw_bytes, mime
 
@@ -225,11 +225,13 @@ class LocalQwen3Backend(BaseTTSBackend):
             env_model = r"E:\amadeus-tts\model"
         self.model_id = env_model or "starrydark/Makise_Kurisu_Qwen3_TTS"
 
+        # Keep pure starrydark/Makise_Kurisu_Qwen3_TTS weights by default (0.0) for 100% studio-clean JP/EN.
+        # Opt-in Vietnamese LoRA merge by setting TTS_VI_LORA_SCALE (e.g. 0.65) when testing Vietnamese.
         env_lora = os.environ.get("TTS_VI_LORA_DIR", "").strip()
         if not env_lora and pathlib.Path(r"E:\amadeus-tts\vi_lora\adapter\adapter_model.safetensors").is_file():
             env_lora = r"E:\amadeus-tts\vi_lora\adapter"
         self.vi_lora_dir = env_lora
-        self.vi_lora_scale = float(os.environ.get("TTS_VI_LORA_SCALE", "0.65"))
+        self.vi_lora_scale = float(os.environ.get("TTS_VI_LORA_SCALE", "0.0"))
 
         self._model = None
         self._load_lock = threading.Lock()
@@ -248,7 +250,7 @@ class LocalQwen3Backend(BaseTTSBackend):
 
     @property
     def vi_mode(self) -> str:
-        return f"qwen3_kurisu_vi_lora_{self.vi_lora_scale:.2f}" if self.has_vi_lora else "qwen3_kurisu_only"
+        return f"qwen3_kurisu_vi_lora_{self.vi_lora_scale:.2f}" if (self.has_vi_lora and self.vi_lora_scale > 0.0) else "qwen3_kurisu_pure"
 
     @property
     def vi_loaded(self) -> bool:
