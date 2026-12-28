@@ -1,4 +1,4 @@
-﻿# PowerShell installer for Amadeus Kurisu — Steins;Gate 0 (v7.0.0) on Windows
+﻿# PowerShell installer for Amadeus Kurisu — Steins;Gate 0 (v7.2.0) on Windows
 $ErrorActionPreference = "Stop"
 
 $RepoDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -38,7 +38,7 @@ foreach ($cfgName in @("mcp_config.json", "hooks.json")) {
     }
 }
 
-Write-Host "Installed Amadeus Kurisu plugin v7.0.0 to: $TargetDir (Python: $PythonCmd)" -ForegroundColor Green
+Write-Host "Installed Amadeus Kurisu plugin v7.2.0 to: $TargetDir (Python: $PythonCmd)" -ForegroundColor Green
 Write-Host "Next steps in Antigravity:"
 Write-Host "  1. Open Settings > Appearance > Preset and apply theme 'Amadeus Kurisu'."
 Write-Host "  2. Open the Side Pane (+) or Left Sidebar -> 'Amadeus Kurisu' (refresh MCP Servers once)."

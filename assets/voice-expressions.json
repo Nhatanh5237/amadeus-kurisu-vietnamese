@@ -1,6 +1,6 @@
 {
-  "version": "7.0.0",
-  "description": "Cấu hình ánh xạ 6 biểu cảm chân thực Retina 2x (600x996 WebP trên hệ tọa độ SVG thống nhất 300x498, 0px rò rỉ lông mày kép, bộ miệng 4 nấc tiết chế <= 17px) cho toàn bộ 44 tệp âm thanh tiếng Nhật độc nhất của Amadeus Makise Kurisu.",
+  "version": "7.2.0",
+  "description": "Cấu hình ánh xạ toàn bộ biểu cảm Retina 2x (600x996 WebP trên hệ tọa độ SVG thống nhất 300x498, 4 tư thế: Chính diện, Khoanh tay, Suy nghĩ Duchenne & Nghỉ giải lao Cà phê, 0px rò rỉ lông mày kép, bộ miệng 4 nấc tiết chế <= 17px) cho toàn bộ 56 tệp âm thanh tiếng Nhật độc nhất của Amadeus Makise Kurisu.",
   "coordinateSystem": {
     "front": {
       "width": 300,
@@ -21,6 +21,33 @@
       "height": 1032,
       "eyeBox": { "x": 140, "y": 224, "width": 266, "height": 122 },
       "mouthBox": { "x": 258, "y": 382, "width": 82, "height": 50 }
+    },
+    "thinking": {
+      "width": 300,
+      "height": 498,
+      "textureScale": 2,
+      "eyeBox": { "x": 80, "y": 92, "width": 122, "height": 56 },
+      "mouthBox": { "x": 128, "y": 159, "width": 40, "height": 24 },
+      "mouthStagesPx": {
+        "closed": "13x2",
+        "smile": "16.5x3.5",
+        "small": "15.5x6",
+        "medium": "14.5x6",
+        "wide": "17x10.5"
+      }
+    },
+    "break": {
+      "width": 300,
+      "height": 498,
+      "textureScale": 2,
+      "eyeBox": { "x": 83, "y": 100, "width": 134, "height": 67 },
+      "mouthBox": { "x": 123, "y": 168, "width": 43, "height": 30 },
+      "mouthStagesPx": {
+        "closed": "16x3",
+        "small": "14x4",
+        "medium": "17x8",
+        "wide": "17x10"
+      }
     }
   },
   "expressions": {
@@ -90,19 +117,54 @@
       "blush": true,
       "pose": "front",
       "source": "kurisu_real_shy_1798312835388.jpg (600x996 HD, watercolor blush)"
+    },
+    "thinking": {
+      "id": "thinking",
+      "label": "Suy nghĩ sâu",
+      "brows": "thinking",
+      "eyes": "open",
+      "speakEyes": "forward",
+      "mouthSet": { "closed": "neutral", "small": "talk1", "medium": "talk2", "wide": "talk3" },
+      "blush": false,
+      "pose": "thinking",
+      "source": "ai_thinking_base (600x996 2x Retina WebP on 300x498 SVG, 0px double-brow, Raised-Cosine half-blink)"
+    },
+    "thinking_insight": {
+      "id": "thinking_insight",
+      "label": "Suy luận ra rồi",
+      "brows": "relaxed_smile",
+      "eyes": "smileOpen",
+      "speakEyes": "smileOpen",
+      "afterSpeakEyes": "smileClosed",
+      "mouthSet": { "closed": "smile", "small": "talk1", "medium": "talk2", "wide": "talk3" },
+      "blush": false,
+      "pose": "thinking",
+      "source": "kurisu_thinking_warm_smile + kurisu_thinking_closed_smile (Steins;Gate 0 natural Duchenne smile ref, 600x996 2x Retina WebP on 300x498 SVG, relaxed single-line brows)"
+    },
+    "break_rest": {
+      "id": "break_rest",
+      "label": "Nghỉ giải lao (Cà phê)",
+      "brows": "relaxed_smile",
+      "eyes": "open",
+      "speakEyes": "open",
+      "afterSpeakEyes": "closed",
+      "mouthSet": { "closed": "neutral", "small": "talk1", "medium": "talk2", "wide": "talk3" },
+      "blush": false,
+      "pose": "break",
+      "source": "kurisu_break_base + pixel-locked half-blink, closed eye-smile & 3 restrained mouths (600x996 2x Retina WebP on 300x498 SVG)"
     }
   },
   "voices": {
     "morning_greeting":   { "file": "assets/voices/morning_greeting.m4a",   "expression": "happy",     "label": "Chào buổi sáng" },
-    "work_hypothesis":    { "file": "assets/voices/work_hypothesis.m4a",    "expression": "normal",    "label": "Lập giả thuyết" },
-    "work_calculating":   { "file": "assets/voices/work_calculating.m4a",   "expression": "normal",    "label": "Đang tính toán" },
+    "work_hypothesis":    { "file": "assets/voices/work_hypothesis.m4a",    "expression": "thinking",  "label": "Lập giả thuyết" },
+    "work_calculating":   { "file": "assets/voices/work_calculating.m4a",   "expression": "thinking",  "label": "Đang tính toán" },
     "many_tasks":         { "file": "assets/voices/many_tasks.m4a",         "expression": "normal",    "label": "Nhiều task" },
     "build_success":      { "file": "assets/voices/build_success.m4a",      "expression": "happy",     "label": "Build thành công" },
     "save_reminder":      { "file": "assets/voices/save_reminder.m4a",      "expression": "surprised", "label": "Nhắc lưu file" },
-    "found_bug":          { "file": "assets/voices/found_bug.m4a",          "expression": "happy",     "label": "Phát hiện lỗi" },
+    "found_bug":          { "file": "assets/voices/found_bug.m4a",          "expression": "thinking_insight", "label": "Phát hiện lỗi" },
     "error":              { "file": "assets/voices/error.m4a",              "expression": "angry",     "label": "Cảnh báo lỗi" },
     "error_resolved":     { "file": "assets/voices/error_resolved.m4a",     "expression": "normal",    "label": "Đã xử lý sạch lỗi" },
-    "focus":              { "file": "assets/voices/focus.m4a",              "expression": "normal",    "label": "Phân tích logic" },
+    "focus":              { "file": "assets/voices/focus.m4a",              "expression": "thinking",  "label": "Phân tích logic" },
     "work_deadline":      { "file": "assets/voices/work_deadline.m4a",      "expression": "angry",     "label": "Cảnh báo Deadline" },
     "slacking":           { "file": "assets/voices/slacking.m4a",           "expression": "angry",     "label": "Nhắc tập trung" },
     "new_message":        { "file": "assets/voices/new_message.m4a",        "expression": "surprised", "label": "Tin nhắn mới" },
@@ -138,6 +200,18 @@
     "thank_you":          { "file": "assets/voices/thank_you.m4a",          "expression": "shy",       "label": "Cảm ơn ngượng ngùng" },
     "stay_beside":        { "file": "assets/voices/stay_beside.m4a",        "expression": "sad",       "label": "Ở bên cạnh" },
     "reward":             { "file": "assets/voices/reward.m4a",             "expression": "shy",       "label": "Phần thưởng" },
-    "el_psy_kongroo":     { "file": "assets/voices/el_psy_kongroo.m4a",     "expression": "normal",    "label": "El Psy Kongroo" }
+    "el_psy_kongroo":     { "file": "assets/voices/el_psy_kongroo.m4a",     "expression": "normal",    "label": "El Psy Kongroo" },
+    "git_push_done":      { "file": "assets/voices/git_push_done.m4a",      "expression": "thinking_insight", "label": "Push lên Worldline" },
+    "test_passed_all":    { "file": "assets/voices/test_passed_all.m4a",    "expression": "happy",     "label": "Test xanh 100%" },
+    "deep_debug":         { "file": "assets/voices/deep_debug.m4a",         "expression": "thinking",  "label": "Khoanh vùng debug" },
+    "refactor_clean":     { "file": "assets/voices/refactor_clean.m4a",     "expression": "thinking_insight", "label": "Cấu trúc logic đẹp" },
+    "coffee_break":       { "file": "assets/voices/coffee_break.m4a",       "expression": "break_rest","label": "Pha cà phê nghỉ mắt" },
+    "welcome_back":       { "file": "assets/voices/welcome_back.m4a",       "expression": "happy",     "label": "Mừng cậu quay lại" },
+    "salieri_check":      { "file": "assets/voices/salieri_check.m4a",      "expression": "normal",    "label": "Xác thực Salieri" },
+    "maho_mention":       { "file": "assets/voices/maho_mention.m4a",       "expression": "happy",     "label": "Nhắc tiền bối Maho" },
+    "channeler_slip":     { "file": "assets/voices/channeler_slip.m4a",     "expression": "shy",       "label": "Không phải @channel!" },
+    "streak_milestone":   { "file": "assets/voices/streak_milestone.m4a",   "expression": "shy",       "label": "Mốc chuỗi Streak" },
+    "memory_question":    { "file": "assets/voices/memory_question.m4a",    "expression": "sad",       "label": "Ký ức bản thể AI" },
+    "amadeus_goodnight":  { "file": "assets/voices/amadeus_goodnight.m4a",  "expression": "break_rest","label": "Chúc ngủ ngon 0 & 1" }
   }
 }

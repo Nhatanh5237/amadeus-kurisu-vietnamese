@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Repository verification script for Amadeus Kurisu — Steins;Gate 0 (v7.0.0).
+"""Repository verification script for Amadeus Kurisu — Steins;Gate 0 (v7.2.0).
 
-Checks zero-dependency Python syntax, JSON configs, SEP-1865 <= 10 MiB HTML cap,
-44-voice asset parity against amadeus-app.html, installer target parity,
-Markdown relative links/heading anchors, Mermaid safety, and license hygiene.
+Checks zero-dependency Python syntax, JSON configs, modular src/ -> HTML build
+parity, SEP-1865 <= 10 MiB HTML cap, 56-voice JP/EN parity against amadeus-app.html,
+installer target parity, GitHub Actions CI, Markdown relative links/heading anchors,
+Mermaid safety, and license hygiene.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import json
 import pathlib
 import py_compile
 import re
+import subprocess
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -30,9 +32,16 @@ def check_python_and_json() -> tuple[dict, str]:
     for py_rel in [
         "bin/amadeus-mcp-server.py",
         "hooks/amadeus-hook.py",
+        "scripts/build.py",
         "scripts/verify.py",
+        "scripts/visual_test.py",
     ]:
         py_compile.compile(str(REPO / py_rel), doraise=True)
+
+    # Verify modular build parity (src/ + assets/ -> assets/amadeus-app.html)
+    bld = subprocess.run([sys.executable, str(REPO / "scripts" / "build.py"), "--check"], capture_output=True, text=True)
+    assert bld.returncode == 0, f"Build parity check failed:\n{bld.stdout}\n{bld.stderr}"
+    assert (REPO / ".github" / "workflows" / "verify.yml").is_file(), "Missing CI workflow .github/workflows/verify.yml"
 
     loaded = {}
     for jp in [
@@ -67,7 +76,14 @@ def check_app_and_assets(ve_cfg: dict) -> None:
         f"Voice config mismatch: disk-only={disk_voices - inline_voices}, "
         f"html-only={inline_voices - disk_voices}"
     )
-    assert len(disk_voices) == 44, f"Expected 44 unique voices, found {len(disk_voices)}"
+    assert len(disk_voices) == 56, f"Expected 56 unique voices, found {len(disk_voices)}"
+
+    # Verify English subtitle parity for all 44 voices in modular src/js/01_config.js
+    cfg_js = (REPO / "src" / "js" / "01_config.js").read_text(encoding="utf-8")
+    m_en = re.search(r"const VOICE_LINES_EN = \{([\s\S]*?)\};", cfg_js)
+    assert m_en, "Missing VOICE_LINES_EN inside src/js/01_config.js"
+    en_keys = set(re.findall(r"^\s*([a-z0-9_]+)\s*:", m_en.group(1), re.M))
+    assert en_keys == disk_voices, f"VOICE_LINES_EN mismatch: missing={disk_voices - en_keys}, extra={en_keys - disk_voices}"
 
     for key, meta in ve_cfg["voices"].items():
         fp = REPO / meta["file"]
@@ -87,7 +103,7 @@ def check_app_and_assets(ve_cfg: dict) -> None:
     for item in expected_items:
         assert item in sh_text and item in ps1_text, f"Installer missing '{item}'"
 
-    print(f"[OK] App & Assets: amadeus-app.html = {size_bytes / (1024 * 1024):.2f} MiB (< 10 MiB), 44/44 voices matched")
+    print(f"[OK] App & Assets: amadeus-app.html = {size_bytes / (1024 * 1024):.2f} MiB (< 10 MiB), 56/56 voices matched")
 
 
 def check_docs_and_licenses() -> None:

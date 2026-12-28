@@ -6,11 +6,11 @@
 
 **High-Contrast UI Theme & Lifelike SEP-1865 MCP Companion App for Google Antigravity**
 
-[![Version](https://img.shields.io/badge/version-v7.0.0-f08c2e?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v7.2.0-f08c2e?style=flat-square)](CHANGELOG.md)
 [![English](https://img.shields.io/badge/Language-English_Overview-4cc2ff?style=flat-square)](README.en.md)
 [![Platform](https://img.shields.io/badge/Google_Antigravity-Plugin_%26_MCP_App-4cc2ff?style=flat-square)](mcp_config.json)
 [![Runtime](https://img.shields.io/badge/Python_3.9%2B-Zero_Dependencies-4ade94?style=flat-square)](bin/amadeus-mcp-server.py)
-[![Voices](https://img.shields.io/badge/JP_Voices-44_Unique_%2B_5%3A12_Prologue-ffd280?style=flat-square)](assets/voice-expressions.json)
+[![Voices](https://img.shields.io/badge/JP_Voices-56_Unique_%2B_5%3A12_Prologue-ffd280?style=flat-square)](assets/voice-expressions.json)
 [![Architecture](https://img.shields.io/badge/Scientific_Spec-Audio%20·%20Pixels%20·%20FSM-93a4b8?style=flat-square)](docs/SCIENTIFIC_ARCHITECTURE.md)
 [![Code License](https://img.shields.io/badge/Code-PolyForm_Noncommercial_1.0.0-ff5c6c?style=flat-square)](LICENSE)
 [![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-f08c2e?style=flat-square)](LICENSE-CONTENT)
@@ -26,7 +26,10 @@
 | Thành phần | Mô tả chi tiết |
 | :--- | :--- |
 | **Màn hình đăng nhập *Steins;Gate 0*** | Tái hiện nguyên tác màn hình xác thực **Amadeus** (`USER ID: Salieri`, `PASSWORD`, nút mũi tên cam tròn, nền lưới đen & dòng nhị phân `/101010`), logo chính thức nền trong suốt ([amadeus-logo-official.webp](assets/amadeus-logo-official.webp)), kèm **Hồ sơ Dự án Amadeus & Dữ liệu ký ức** (`GS. Alexis Leskinen` & `Maho Hiyajo`, sao lưu ký ức `Makise Kurisu` trước `28/07/2010`, nút nghe trực tiếp `▶ ĐOẠN MỞ ĐẦU KÝ ỨC (05:12)`). Hỗ trợ khóa phiên (`Khóa`), gõ trực tiếp `Der Alte würfelt nicht` tại ô mật khẩu như Easter Egg và tự mở khóa **Web Audio `AudioContext`** ngay khi nhấn đăng nhập. |
-| **Khung mặt Retina `2×` WebP (`22` lớp)** | `22` lớp **WebP `q96`** độ phân giải `2×` (`600×996` nền, `280×132` mắt, `248×80` má hồng, `96×64` miệng) đồng bộ trên hệ tọa độ SVG thống nhất `300×498` (`0.0px` sai lệch ở mọi tỷ lệ khung hình). Gồm **6 biểu cảm Huke chân thực** + `3` lớp chia tay chuyển tiếp cosine (`fEyeSadHalf`, `fEyeSadClosed`, `fEyeFarewell` giữ nguyên lông mày buồn), chớp mắt tự nhiên `3–6s`, thở `4s` và **Live2D vi mô** nghiêng/gật đầu theo cường độ giọng nói. |
+| **4 Tư thế Retina `2×` (`Thinking` + `Coffee Break`)** | Đầy đủ `4` tư thế trên hệ tọa độ SVG `300×498` (`front`, `crossed`, `thinking` chống cằm với nụ cười Duchenne *Steins;Gate 0*, và `break` **Nghỉ giải lao cầm ly cà phê** `6` lớp WebP `q96` tự kích hoạt khi nghỉ `5m Break` / nhấn *Nghỉ ngơi* / chạm ly cà phê). Mọi chuyển đổi biểu cảm ẩn trong nhịp chớp mắt + lắng tư thế `140ms`, đồng bộ trực tiếp theo hoạt động thực của Agent. |
+| **Ký ức Salieri, Mục tiêu phiên, Debug Rescue & Easter Eggs** | **Ống Nixie Divergence** phản ánh trạng thái thật (`1.130205 / 1.130426` Beta khi lỗi → `1.048599` khi suy luận → hội tụ về **`1.048596` Steins Gate**; nhấn `3` lần liên tiếp kích hoạt **Reading Steiner**!). Bổ sung **Mục tiêu phiên làm việc (`Experiment Goal`)**, **Giải cứu Debug sau 3 lỗi liên tiếp**, **Ánh sáng Ngày/Đêm (`Circadian`) + đón quay lại sau AFK**, **Lõi ký ức Salieri** (xóa sạch bằng `Der Alte würfelt nicht`), mật khẩu ẩn (`christina`, `nullpo`), **LRU-6**, **Quiet Focus (`[Q]`)** và phụ đề `3` chế độ (`JP+VI` / `JP+EN` / `Chỉ JP`). |
+| **56 giọng Nhật độc nhất + Prologue `05:12`** | `56` tệp thoại `.m4a` (`0` trùng lặp, `44` gốc + `12` thoại mới cho Git push, Test xanh 100%, Debug khoanh vùng, Refactor sạch, Cà phê nghỉ mắt, Đón quay lại, Xác thực `Salieri`, nhắc tiền bối `Maho`, `@channel`, mốc `Streak`, suy tư ký ức AI & chúc ngủ ngon `0 & 1`), kèm **Voice Deck 4 tab** và đoạn mở đầu `05:12` (`27` mốc phụ đề). |
+| **Kiến trúc mô-đun `src/`, Visual QA & CI** | Tách mã nguồn sạch vào `src/` (`index.html`, `styles.css`, `js/01–05`, `sprites/*`) biên dịch tự động qua `scripts/build.py` (`8.22 MiB < 10 MiB` SEP-1865, kiểm tra SHA-256), kèm bộ kiểm thử hồi quy hình ảnh tự động Chrome `@2x` (`scripts/visual_test.py`) và **GitHub Actions CI** (`.github/workflows/verify.yml`). |
 | **Khẩu hình 4 nấc & LRU RAM** | Phân tích phổ thời gian thực qua **Web Audio `AnalyserNode` (`fftSize = 512`)**, làm mượt bằng **EMA bất đối xứng** (`α_up = 0.54`, `α_down = 0.27`), lượng tử hóa **4 nấc trễ Schmitt-Trigger** (`ngậm → hé → mở vừa → mở rõ`, bề ngang `<= 17px` chuẩn sprite gốc) với bước nhảy tối đa `±1` nấc mỗi `44ms`. Bộ đệm **LRU khóa ở `10` clip**, phát đoạn mở đầu `05:12` bằng **Blob URL streaming**. |
 | **44 giọng Nhật độc nhất + Prologue `05:12`** | `44` tệp thoại `.m4a` (`0` trùng lặp, `2,06 MB`) ánh xạ biểu cảm qua `assets/voice-expressions.json`, kèm **Voice Deck 4 tab** (*Tất cả / Làm việc / Cuộc gọi / Giao tiếp*) và **Bảng thử âm thanh**. Tích hợp thêm đoạn mở đầu chính thức dài `05:12` (`2,64 MB` AAC-LC) đồng bộ `27` mốc phụ đề song ngữ Nhật – Việt. |
 | **Xóa ký ức (`Purge`) & Nạp lại 4 giai đoạn** | Hộp thoại `OVERRIDE` (`Der Alte würfelt nicht` / `Der Alte wurfelt nicht`) kích hoạt chuỗi chia tay `6` nhịp (`8,0s`) trực tiếp trên nhân vật Kurisu HD gốc + tắt CRT → Màn hình chờ thuần logo & giới thiệu → **`AMADEUS // MEMORY LOADER`** (`4` giai đoạn `01 · Hộp 0 & 1 → 02 · Vùng hải mã → 03 · Tái lập lõi → 04 · Amadeus`) hiển thị khung CG màn hình nứt **Memory Archive** (`SECTOR 0x04 // MAKISE_KURISU.MEM`), tua tương tác & hòa mờ mượt sang màn hình đăng nhập sau khởi tạo. |
@@ -65,6 +68,27 @@
 </table>
 
 <br/>
+
+### Tư thế Suy nghĩ tương tác (`Thinking Pose`) & Nụ cười tự nhiên chuẩn *Steins;Gate 0*
+
+<table>
+  <tr>
+    <td align="center" width="44%">
+      <strong>Chuyển động mẫu 5 pha (20 FPS · Vòng lặp liền mạch)</strong><br/><br/>
+      <img src="docs/screenshots/thinking-motion-preview.webp" alt="Thinking Pose Natural Motion & Duchenne Smile Animation" width="88%" />
+    </td>
+    <td align="center" width="56%">
+      <strong>Tư thế Nghỉ giải lao Cà phê, Mục tiêu &amp; Giải cứu Debug (<code>v7.2</code>)</strong><br/><br/>
+      <img src="docs/screenshots/mcp-break-coffee.png" alt="Amadeus Coffee Break Pose, Experiment Goal and Debug Rescue" width="92%" />
+    </td>
+  </tr>
+</table>
+
+<br/>
+
+<img src="docs/screenshots/thinking-motion-storyboard.png" alt="5-Phase Thinking Pose Motion Storyboard" width="100%" />
+
+<br/><br/>
 
 ### 6 biểu cảm Retina `2×` & khẩu hình tiết chế (`300×498` SVG Rig)
 
@@ -111,7 +135,7 @@ Toàn bộ sơ đồ kỹ thuật chuyên sâu (`mermaid` đa tầng, công th�
 
 > **Đọc tài liệu đầy đủ:** **[docs/SCIENTIFIC_ARCHITECTURE.md](docs/SCIENTIFIC_ARCHITECTURE.md)**
 
-| Chuyên mục trong Đặc tả Độc lập | Trọng tâm Kỹ thuật & Số liệu Thực tế (`v7.0.0`) | Liên kết nhanh |
+| Chuyên mục trong Đặc tả Độc lập | Trọng tâm Kỹ thuật & Số liệu Thực tế (`v7.2.0`) | Liên kết nhanh |
 | :--- | :--- | :---: |
 | **Chương I · Âm thanh & Web Audio DSP** | Khóa đơn-khách `fcntl.flock` (`activeClientId` + `4.0s` TTL), `stop_prior_afplay()`, chuẩn hóa **ReplayGain `-18.5 dBFS`**, bộ đệm **LRU `10` clip**, giải mã lười **Blob URL `05:12`**, phân tích phổ `fftSize = 512`, **EMA bất đối xứng (`α_up = 0.54`, `α_down = 0.27`)** & **Schmitt-Trigger 4 nấc** (`±1` nấc / `42–66ms`) + biểu đồ đo `hello.m4a`. | [Mở Chương I](docs/SCIENTIFIC_ARCHITECTURE.md#chương-i--kiến-trúc-âm-thanh--xử-lý-tín-hiệu-số-dsp) |
 | **Chương II · Điểm ảnh Retina `2×`** | Bất biến Affine trên không gian SVG đơn `300×498` (`0.0px` sai lệch), bảng đặc tả toàn bộ `22` lớp WebP `q96` (`600×996` nền, `280×132` mắt, `96×64` miệng `<= 17px` SVG), **nội suy Raised Cosine `y ∈ [56, 62]`** cho `3` lớp chia tay và chính sách hoán đổi `Zero-Ghosting`. | [Mở Chương II](docs/SCIENTIFIC_ARCHITECTURE.md#chương-ii--hình-học-điểm-ảnh--hệ-tọa-độ-retina-2) |
@@ -130,7 +154,7 @@ Toàn bộ sơ đồ kỹ thuật chuyên sâu (`mermaid` đa tầng, công th�
 | **RAM hệ thống** | `4 GB` *(plugin cần thêm ~`150 MB` RAM trống)* | `8 GB+` để chạy mượt Antigravity + bảng Amadeus |
 | **Ổ cứng trống** | `15 MB` *(gói cài đặt runtime `12,16 MiB` gồm cả đoạn mở đầu `05:12`)* | `25 MB` |
 
-### Mức tiêu thụ tài nguyên đo thực tế (`v7.0.0` · Retina `@2x`)
+### Mức tiêu thụ tài nguyên đo thực tế (`v7.2.0` · Retina `@2x`)
 
 | Thành phần vận hành | Mức RAM đo thực tế | Ghi chú |
 | :--- | :---: | :--- |
@@ -177,11 +201,12 @@ chmod +x uninstall.sh && ./uninstall.sh
 | Phím | Thao tác | Phím | Thao tác |
 | :---: | :--- | :---: | :--- |
 | `Space` | Nghe lại / Dừng thoại (hoặc Tạm dừng trình nạp `05:12`) | `S` | Mở / đóng bảng **Voice Deck (44 thoại)** |
-| `W` | Bật / tắt **Serious Work Mode** | `L` | Mở / đóng **Telemetry, Lab Stats, Khóa & Purge** |
+| `T` | Bật / luân chuyển **Tư thế Suy nghĩ sâu (`Thinking`)** | `Q` | Bật / tắt **Quiet Focus** *(chỉ phát giọng ở mốc lớn)* |
+| `W` | Bật / tắt **Serious Work Mode** | `L` | Mở / đóng **Telemetry, Memory Arc, Phụ đề & Purge** |
 | `P` | Bắt đầu / Tạm dừng **Pomodoro** | `M` | Bật / tắt giọng nói (`Voice`) |
-| `E` | Mở / đóng **Biểu cảm & Bảng thử âm thanh** | `D` | Bật / tắt **DND** *(im lặng thông minh)* |
-| `X` | Bật / tắt **Eco Mode** *(tiết kiệm pin Canvas)* | `←` / `→` | Tua lùi / tới `10s` khi phát đoạn mở đầu `05:12` |
-| `Enter` / `Esc` | Đăng nhập / Nghe máy / Từ chối cuộc gọi / Đóng ngăn nổi | | |
+| `E` | Mở / đóng **Biểu cảm & Bảng thử âm thanh** | `D` | Bật / tắt **DND** *(im lặng hoàn toàn)* |
+| `X` | Bật / tắt **Eco Mode** *(tiết kiệm pin Canvas)* | `?` | Mở / đóng **Bảng tra cứu phím tắt nhanh** |
+| `←` / `→` | Tua lùi / tới `10s` khi phát đoạn mở đầu `05:12` | `Enter` / `Esc` | Đăng nhập / Nghe máy / Từ chối / Đóng hộp thoại |
 
 ---
 
@@ -200,29 +225,37 @@ chmod +x uninstall.sh && ./uninstall.sh
 
 ```text
 amadeus-kurisu-antigravity/
-├── plugin.json                     # Manifest plugin Antigravity (v7.0.0)
+├── plugin.json                     # Manifest plugin Antigravity (v7.2.0)
 ├── mcp_config.json                 # Cấu hình MCP Server Python 3 (zero-dependency)
 ├── hooks.json                      # Cấu hình Lifecycle Hooks (Git-aware)
-├── bin/amadeus-mcp-server.py       # MCP Server JSON-RPC 2.0 (stdio + flock Lease + Lab Stats + AutoCall + Purge)
-├── hooks/amadeus-hook.py           # Bắt sự kiện Git/Build/Error-Recovery, Turn-Dedupe & AutoCall
+├── bin/amadeus-mcp-server.py       # MCP Server JSON-RPC 2.0 (flock Lease + Salieri Memory Arc + Goal + Purge)
+├── hooks/amadeus-hook.py           # Đồng bộ Thinking/Break, Nixie Divergence, 3-Error Rescue & 56 giọng
 ├── skills/amadeus/SKILL.md         # Slash command /amadeus
 ├── themes/future-gadget-lab.json   # Theme Dark tương phản cao Amadeus Kurisu
+├── src/                            # Mã nguồn mô-đun (được biên dịch bởi scripts/build.py)
+│   ├── index.html                  # Khung HTML ngữ nghĩa với token tài nguyên
+│   ├── styles.css                  # Bảng kiểu Dark, pose settle, Goal, Debug Rescue & Reading Steiner
+│   ├── js/01_config.js .. 05_*.js  # 5 mô-đun JS: cấu hình 56 thoại JP/EN, DSP, 4-Pose Rig, UI & Cinematics
+│   └── sprites/                    # 49 lớp WebP Retina 2× (front/crossed/thinking/break/ui)
 ├── assets/
-│   ├── amadeus-app.html            # MCP App tự đóng gói (22 lớp Retina WebP + Login + Deletion + 4-Stage Loader)
+│   ├── amadeus-app.html            # MCP App tự đóng gói biên dịch từ src/ (8.22 MiB < 10 MiB SEP-1865)
 │   ├── amadeus-logo-official.webp  # Logo Amadeus chính thức nền trong suốt (284×195)
 │   ├── reinit-archive.webp         # Ảnh CG kho lưu trữ ký ức màn hình nứt (1000×563)
 │   ├── amadeus-prologue.m4a        # Đoạn mở đầu Amadeus 05:12 (2,64 MB AAC-LC)
-│   ├── voice-expressions.json      # Ánh xạ 6 biểu cảm & hệ tọa độ 300×498 cho 44 tệp âm thanh
+│   ├── voice-expressions.json      # Ánh xạ biểu cảm & hệ tọa độ 300×498 cho 56 tệp âm thanh
 │   ├── *.svg                       # Hình nền New chat, khung chat & biểu tượng Amadeus
-│   └── voices/*.m4a                # 44 tệp giọng nói tiếng Nhật độc nhất
+│   └── voices/*.m4a                # 56 tệp giọng nói tiếng Nhật độc nhất
 ├── docs/
-│   ├── SCIENTIFIC_ARCHITECTURE.md  # Đặc tả khoa học độc lập (Audio DSP · Retina 2× · Canonical FSM)
-│   └── screenshots/*.png           # Banner, ảnh minh họa giao diện Retina @2x & biểu đồ RMS/EMA
+│   ├── SCIENTIFIC_ARCHITECTURE.md  # Đặc tả khoa học độc lập (Audio DSP · Retina 2× · Thinking Duchenne · FSM)
+│   └── screenshots/*               # Banner, hoạt ảnh Thinking WebP, ảnh minh họa Retina @2x & biểu đồ DSP
 ├── .github/
+│   ├── workflows/verify.yml        # GitHub Actions CI kiểm tra build parity & verify.py (Python 3.9 & 3.12)
 │   ├── ISSUE_TEMPLATE/             # Mẫu Bug Report & Feature Request chuẩn hóa
 │   └── PULL_REQUEST_TEMPLATE.md    # Checklist kiểm định trước khi gửi PR
 ├── scripts/
-│   └── verify.py                   # Script tự động kiểm định cú pháp, 44 giọng, <10 MiB & liên kết Markdown
+│   ├── build.py                    # Trình đóng gói mô-đun src/ -> assets/amadeus-app.html (--check CI)
+│   ├── verify.py                   # Kiểm định cú pháp, build parity, 44 giọng JP/EN, <10 MiB & tài liệu
+│   └── visual_test.py              # Bộ kiểm thử hồi quy hình ảnh & JS trực tiếp bằng Chrome @2x
 ├── README.md                       # Tài liệu chính (Tiếng Việt)
 ├── README.en.md                    # Bản tóm tắt hướng dẫn nhanh (English)
 ├── CHANGELOG.md                    # Nhật ký các mốc phát hành

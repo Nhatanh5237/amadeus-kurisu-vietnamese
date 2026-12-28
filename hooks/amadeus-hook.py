@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smart Git-aware lifecycle hook syncing Antigravity events, 44 unique voices, daily stats, anti-repeat & autonomous calls (v7.0.0)."""
+"""Smart Git-aware lifecycle hook syncing Antigravity events, Thinking/Break Poses, Workflow Nixie Divergence, 3-Error Debug Rescue, Salieri Memory Arc, 56 voices, LRU-6 anti-repeat & Quiet Focus (v7.2.0)."""
 
 from __future__ import annotations
 
@@ -41,6 +41,46 @@ BUILD_KEYWORDS = (
     "install.sh", "compile", "lint", "jest", "vitest",
 )
 GIT_COMMIT_KEYWORDS = ("git commit", "git push", "git merge", "git checkout -b", "git switch")
+HIGH_SIGNAL_VOICES = {
+    "error", "found_bug", "error_resolved", "build_success",
+    "timer_done", "late_night", "hydrate_rest", "work_deadline",
+    "git_push_done", "test_passed_all", "deep_debug", "streak_milestone", "amadeus_goodnight",
+}
+
+
+def default_memory_profile(date_s: str | None = None) -> dict:
+    d = date_s or today_str()
+    return {
+        "firstSeenDate": d,
+        "lastActiveDate": d,
+        "totalDaysActive": 1,
+        "totalBugsSquashed": 0,
+        "totalBuildsPassed": 0,
+        "totalPomodoros": 0,
+        "totalThinkingInsights": 0,
+        "totalLateNights": 0,
+        "lastMilestone": "Khởi tạo lõi ký ức [Day 1]",
+    }
+
+
+def rollover_memory_profile(prof: dict | None) -> dict:
+    cur = today_str()
+    base = default_memory_profile(cur)
+    if not isinstance(prof, dict):
+        return base
+    base["firstSeenDate"] = str(prof.get("firstSeenDate") or cur)[:16]
+    prev_last = str(prof.get("lastActiveDate") or cur)[:16]
+    total_days = max(0, int(prof.get("totalDaysActive") or 0))
+    if prev_last != cur:
+        total_days += 1
+    elif total_days == 0:
+        total_days = 1
+    base["lastActiveDate"] = cur
+    base["totalDaysActive"] = total_days
+    for k in ("totalBugsSquashed", "totalBuildsPassed", "totalPomodoros", "totalThinkingInsights", "totalLateNights"):
+        base[k] = max(0, int(prof.get(k) or 0))
+    base["lastMilestone"] = str(prof.get("lastMilestone") or base["lastMilestone"])[:96]
+    return base
 
 
 @contextmanager
@@ -137,9 +177,13 @@ def default_state() -> dict:
         "soundEnabled": True,
         "hookSoundEnabled": False,
         "dndEnabled": False,
+        "quietFocus": False,
         "ecoMode": False,
+        "subtitleMode": "bi_vi",
         "recentVoices": [],
         "dailyStats": default_daily_stats(),
+        "memoryProfile": default_memory_profile(),
+        "debugRescueActive": False,
         "agentStatus": "standby",
         "lastEvent": "SessionStart",
         "lastTool": "",
@@ -167,6 +211,8 @@ def load_state(path: pathlib.Path) -> dict:
         tm.update(st["taskMetrics"])
         st["taskMetrics"] = tm
     st["dailyStats"] = rollover_daily_stats(st.get("dailyStats"))
+    st["memoryProfile"] = rollover_memory_profile(st.get("memoryProfile"))
+    st["quietFocus"] = bool(st.get("quietFocus", False))
     if not isinstance(st.get("recentVoices"), list):
         st["recentVoices"] = []
     return st
@@ -251,17 +297,14 @@ def play_single_macos_voice(plugin_root: str, data_dir: pathlib.Path, voice_key:
 
 
 def pick_non_repeating(candidates: list[str], recent: list[str]) -> str:
-    """Anti-repeat selector: never repeat the immediate last clip (recent[-1]) and prefer avoiding recent[-2:]."""
+    """LRU-6 anti-repeat selector: avoid the last 5 clips first, then last 2, then immediate last."""
     if not candidates:
         return ""
-    recent_tail = recent[-2:] if recent else []
-    for c in candidates:
-        if c not in recent_tail:
-            return c
-    last_one = recent[-1] if recent else ""
-    for c in candidates:
-        if c != last_one:
-            return c
+    for window in (5, 2, 1):
+        tail = recent[-window:] if recent else []
+        for c in candidates:
+            if c not in tail:
+                return c
     return candidates[0]
 
 
@@ -339,6 +382,7 @@ def main() -> None:
                 return
             tm = state["taskMetrics"]
             ds = state["dailyStats"]
+            mp = state["memoryProfile"]
             recent = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
             now = time.time()
             hour = datetime.datetime.now().hour
@@ -350,6 +394,7 @@ def main() -> None:
             auto_call_enabled = bool(state.get("autoCallEnabled", True))
             sound_enabled = bool(state.get("soundEnabled", True))
             dnd_enabled = bool(state.get("dndEnabled", False))
+            quiet_focus = bool(state.get("quietFocus", False))
             volume = float(state.get("volume", 0.85))
             sfx_volume = float(state.get("sfxVolume", 0.80))
             hint = extract_text_hint(payload)
@@ -359,7 +404,14 @@ def main() -> None:
                 state["agentStatus"] = "online"
                 state["lastTool"] = ""
                 state["taskMetrics"] = default_task_metrics()
-                if 5 <= hour < 11 and "morning_greeting" not in recent[-2:]:
+                if hour >= 22 or hour < 5:
+                    mp["totalLateNights"] = int(mp.get("totalLateNights") or 0) + 1
+                    mp["lastMilestone"] = f"Phiên làm khuya #{mp['totalLateNights']} (Day {mp['totalDaysActive']})"
+                if ds["streakDays"] in (3, 7, 14, 30) and "streak_milestone" not in recent[-4:]:
+                    state["mood"] = "shy" if not work_mode else "thinking_insight"
+                    state["line"] = f"「もう何日も続けてるのね…少しだけ、見直したかも。」 — Cậu duy trì liên tiếp {ds['streakDays']} ngày rồi đấy... có khi tôi hơi nể cậu một chút rồi."
+                    voice_to_trigger = "streak_milestone"
+                elif 5 <= hour < 11 and "morning_greeting" not in recent[-2:]:
                     state["mood"] = "happy"
                     state["line"] = "「おはよう。今日も一緒に最高の成果を出そうね。」 — Chào buổi sáng! Hôm nay chúng ta cũng cùng nhau tạo ra thành quả tuyệt vời nhất nhé."
                     voice_to_trigger = "morning_greeting"
@@ -412,20 +464,27 @@ def main() -> None:
                         if now - last_voice_at > 10.0:
                             voice_to_trigger = "many_tasks"
                     elif work_mode:
-                        state["mood"] = "focused"
-                        state["line"] = "「今計算中よ。少し待ってて、すぐ結論を出すから。」 — Tôi đang tính toán, chờ một chút nhé."
+                        state["mood"] = "thinking"
+                        if state.get("worldline") == "1.048596":
+                            state["worldline"] = "1.048599"
+                            state["worldlineName"] = "Amadeus Synchronization"
+                        state["line"] = "「今計算中よ。少し待ってて、すぐ結論を出すから。」 — Tôi đang suy luận và tính toán, chờ một chút nhé."
                     else:
-                        state["mood"] = "normal"
-                        state["line"] = "「あ、新着メッセージだよ。私と一緒に確認しよう。」 — Đã nhận yêu cầu rồi, để tôi xem kỹ cùng cậu nhé."
+                        state["mood"] = "thinking"
+                        if state.get("worldline") == "1.048596":
+                            state["worldline"] = "1.048599"
+                            state["worldlineName"] = "Amadeus Synchronization"
+                        state["line"] = "「ふむ、論理的に分析してみよう。」 — Để tôi suy nghĩ và phân tích kỹ yêu cầu này cùng cậu nhé."
                     entry = {"t": now, "ev": "THINK", "msg": "Đang phân tích & xử lý yêu cầu"}
 
             elif event == "PreToolUse":
                 state["lastTool"] = tool_name
-                state["agentStatus"] = "working"
                 if not tm.get("startedAt"):
                     tm["startedAt"] = now
                 tm["toolCount"] = int(tm.get("toolCount") or 0) + 1
                 low = tool_name.lower()
+                is_analysis_tool = any(k in low for k in ("read", "search", "grep", "find", "list", "inspect", "view", "research"))
+                state["agentStatus"] = "thinking" if is_analysis_tool else "working"
 
                 if any(k in low for k in ("edit", "write", "replace", "patch")):
                     tm["editCount"] = int(tm.get("editCount") or 0) + 1
@@ -438,8 +497,11 @@ def main() -> None:
                     state["mood"] = "focused"
                     state["line"] = "「今計算中よ。少し待ってて、すぐ結論を出すから。」 — Đang chạy lệnh kiểm chứng trên terminal..."
                 else:
-                    state["mood"] = "focused"
-                    state["line"] = f"Đang thực thi công cụ {tool_name}..."
+                    state["mood"] = "thinking" if is_analysis_tool else "focused"
+                    if is_analysis_tool and state.get("worldline") == "1.048596":
+                        state["worldline"] = "1.048599"
+                        state["worldlineName"] = "Amadeus Synchronization"
+                    state["line"] = f"Đang phân tích dữ liệu qua {tool_name}..." if state["mood"] == "thinking" else f"Đang thực thi công cụ {tool_name}..."
 
                 if tm["toolCount"] == 4 and (now - last_voice_at > 12.0):
                     state["mood"] = "normal"
@@ -459,72 +521,120 @@ def main() -> None:
                     tm["consecutiveErrors"] = int(tm.get("consecutiveErrors") or 0) + 1
                     err_str = str(err).lower()
                     is_bug = any(k in err_str for k in ("assert", "syntax", "typeerror", "nameerror", "lint", "fail", "bug"))
-                    # Smart anti-fatigue: on 2+ consecutive errors, encourage user instead of repeating 'error'!
-                    if tm["consecutiveErrors"] >= 2:
-                        state["mood"] = "happy" if not work_mode else "focused"
-                        state["line"] = "「大丈夫。私がそばにいるよ。一緒に乗り越えようね。」 — Bình tĩnh nào, tôi ở bên cậu mà. Cùng khoanh vùng xử lý dứt điểm lỗi này nhé."
+                    # Workflow-linked Nixie Divergence + 3-Error Debug Rescue!
+                    if tm["consecutiveErrors"] >= 3:
+                        state["worldline"] = "1.130426"
+                        state["worldlineName"] = "Beta Divergence Drift"
+                        state["debugRescueActive"] = True
+                        state["mood"] = "thinking"
+                        state["line"] = "「焦らないで。原因を一つずつ切り分けて検証しましょう。」 — Đừng nóng vội. Mình khoanh vùng từng nguyên nhân một để kiểm chứng nhé."
+                        if now - last_voice_at > 3.5:
+                            voice_to_trigger = pick_non_repeating(["deep_debug", "encouragement", "focus"], recent)
+                    elif tm["consecutiveErrors"] >= 2:
+                        state["worldline"] = "1.130426"
+                        state["worldlineName"] = "Beta Divergence Drift"
+                        state["mood"] = "thinking"
+                        state["line"] = "「焦らないで。原因を一つずつ切り分けて検証しましょう。」 — Bình tĩnh nào. Mình tách từng nguyên nhân ra kiểm chứng nhé."
                         if now - last_voice_at > 4.0:
-                            voice_to_trigger = pick_non_repeating(["encouragement", "focus"], recent)
+                            voice_to_trigger = pick_non_repeating(["deep_debug", "encouragement", "focus"], recent)
                     elif is_bug:
-                        state["mood"] = "happy" if not work_mode else "proud"
+                        state["worldline"] = "1.130205"
+                        state["worldlineName"] = "Beta Attractor Field"
+                        state["mood"] = "thinking_insight"
+                        mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
                         state["line"] = f"「ふふっ、ミス見つけちゃった。褒めてくれてもいいんだよ？」 — Phát hiện lỗi ở {tool_name or 'bước vừa rồi'} rồi nè!"
                         if now - last_voice_at > 2.5:
                             voice_to_trigger = pick_non_repeating(["found_bug", "error"], recent)
                     else:
+                        state["worldline"] = "1.130205"
+                        state["worldlineName"] = "Beta Attractor Field"
                         state["mood"] = "angry" if not work_mode else "stern"
                         state["line"] = f"「ちょっと、エラーが出てるわよ！ログを確認して。」 — Có lỗi từ {tool_name or 'lệnh vừa rồi'}! Kiểm tra log ngay."
                         if now - last_voice_at > 2.5:
                             voice_to_trigger = pick_non_repeating(["error", "found_bug"], recent)
                     state["agentStatus"] = "error"
-                    entry = {"t": now, "ev": "WARN", "msg": f"Lỗi từ {tool_name or 'tool'}"}
+                    entry = {"t": now, "ev": "WARN", "msg": f"Lỗi từ {tool_name or 'tool'} [WL {state['worldline']}]"}
                 else:
                     tm["consecutiveErrors"] = 0
+                    state["debugRescueActive"] = False
                     state["agentStatus"] = "working"
                     is_git_cmd = is_cmd and any(gk in hint_low for gk in GIT_COMMIT_KEYWORDS)
                     is_build_cmd = is_cmd and any(bk in hint_low for bk in BUILD_KEYWORDS)
 
                     if is_git_cmd:
                         ds["commitsToday"] = int(ds.get("commitsToday") or 0) + 1
-                        # Subtle Worldline shift on major Git commit/push/branch switch!
-                        if "git push" in hint_low or "git checkout" in hint_low or "git switch" in hint_low:
+                        if "git push" in hint_low:
+                            state["worldline"] = "1.048596"
+                            state["worldlineName"] = "Steins Gate"
+                            state["mood"] = "thinking_insight"
+                            mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
+                            mp["lastMilestone"] = f"Push Git thành công (Hôm nay: {ds['commitsToday']})"
+                            state["line"] = "「プッシュ完了ね。これで世界線に刻まれたわよ。」 — Push xong rồi đấy. Vậy là đã khắc lên đường thế giới rồi nhé."
+                            if now - last_voice_at > 3.0:
+                                voice_to_trigger = pick_non_repeating(["git_push_done", "time_leap"], recent)
+                        elif "git checkout" in hint_low or "git switch" in hint_low:
                             new_wl = "1.048596" if state.get("worldline") != "1.048596" else "1.048599"
                             state["worldline"] = new_wl
                             state["worldlineName"] = "Steins Gate" if new_wl == "1.048596" else "Amadeus Synchronization"
-                            state["mood"] = "surprised" if not work_mode else "proud"
+                            state["mood"] = "surprised" if not work_mode else "thinking_insight"
                             state["line"] = "「あっ、世界線が変動した！？ダイバージェンスメーターを確認して！」 — Đường thế giới Git vừa dịch chuyển! Đồng bộ thành công rồi đấy."
                             if now - last_voice_at > 4.0:
                                 voice_to_trigger = pick_non_repeating(["time_leap", "work_praise"], recent)
                         else:
-                            state["mood"] = "proud" if work_mode else "happy"
-                            state["line"] = "「ふんっ、天才少女なんだから。この計算、朝飯前よ。」 — Commit gọn gàng rồi đấy! Với tôi chuyện này nhẹ tựa lông hồng."
+                            state["worldline"] = "1.048596"
+                            state["worldlineName"] = "Steins Gate"
+                            state["mood"] = "thinking_insight" if work_mode else "happy"
+                            state["line"] = "「ふふっ、随分すっきりしたじゃない。美しい論理構造よ。」 — Gọn gàng hẳn ra rồi đấy! Commit rất sạch sẽ."
                             if now - last_voice_at > 4.0:
-                                voice_to_trigger = pick_non_repeating(["genius_girl", "work_praise"], recent)
+                                voice_to_trigger = pick_non_repeating(["refactor_clean", "genius_girl", "work_praise"], recent)
                         entry = {"t": now, "ev": "OK", "msg": f"Git đồng bộ thành công (Hôm nay: {ds['commitsToday']})"}
                     elif is_build_cmd:
                         tm["hadBuildSuccess"] = True
                         ds["buildSuccessToday"] = int(ds.get("buildSuccessToday") or 0) + 1
-                        state["mood"] = "proud" if work_mode else "happy"
+                        mp["totalBuildsPassed"] = int(mp.get("totalBuildsPassed") or 0) + 1
+                        state["worldline"] = "1.048596"
+                        state["worldlineName"] = "Steins Gate"
+                        is_test_cmd = any(tk in hint_low for tk in ("test", "pytest", "verify", "jest", "vitest"))
                         if tm.get("hadError") and not tm.get("recoveredFromError"):
                             tm["recoveredFromError"] = True
                             ds["errorsResolvedToday"] = int(ds.get("errorsResolvedToday") or 0) + 1
-                            state["mood"] = "normal" if not work_mode else "proud"
+                            mp["totalBugsSquashed"] = int(mp.get("totalBugsSquashed") or 0) + 1
+                            mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
+                            mp["lastMilestone"] = f"Đã gỡ {mp['totalBugsSquashed']} lỗi · Hội tụ 1.048596"
+                            state["mood"] = "thinking_insight"
                             state["line"] = "「ふぅ…ログが静かになったわね。次も気をつけよう。」 — Phù, cuối cùng log cũng sạch lỗi rồi! Lần sau nhớ cẩn thận hơn nhé."
                             if now - last_voice_at > 2.5:
                                 voice_to_trigger = "error_resolved"
-                            entry = {"t": now, "ev": "OK", "msg": f"Đã xử lý sạch lỗi & Build OK (#{ds['buildSuccessToday']})"}
+                            entry = {"t": now, "ev": "OK", "msg": f"Sạch lỗi & Build OK (#{ds['buildSuccessToday']} · WL 1.048596)"}
+                        elif is_test_cmd:
+                            mp["lastMilestone"] = f"Test xanh 100% #{mp['totalBuildsPassed']} (1.048596)"
+                            state["mood"] = "beam" if not work_mode else "thinking_insight"
+                            state["line"] = "「オールグリーン！仮説は完全に立証されたわね。」 — Xanh toàn bộ! Giả thuyết đã được chứng minh hoàn toàn rồi!"
+                            if now - last_voice_at > 2.5:
+                                voice_to_trigger = pick_non_repeating(["test_passed_all", "build_success"], recent)
+                            entry = {"t": now, "ev": "OK", "msg": f"Kiểm thử xanh 100% (#{ds['buildSuccessToday']})"}
                         else:
+                            mp["lastMilestone"] = f"Build thành công #{mp['totalBuildsPassed']} (1.048596)"
+                            state["mood"] = "thinking_insight" if state.get("mood") == "thinking" else ("proud" if work_mode else "happy")
+                            if state["mood"] == "thinking_insight":
+                                mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
                             state["line"] = "「ビルド成功だよ！ほら、私と組めば完璧でしょ？」 — Build / kiểm thử thành công rồi kìa! Hợp tác với tôi là hoàn hảo đúng không?"
                             if now - last_voice_at > 2.5:
-                                voice_to_trigger = pick_non_repeating(["build_success", "genius_girl"], recent)
+                                voice_to_trigger = pick_non_repeating(["build_success", "test_passed_all", "genius_girl"], recent)
                             entry = {"t": now, "ev": "OK", "msg": f"Build / kiểm thử thành công (#{ds['buildSuccessToday']})"}
                     elif tm.get("hadError") and not tm.get("recoveredFromError"):
                         tm["recoveredFromError"] = True
                         ds["errorsResolvedToday"] = int(ds.get("errorsResolvedToday") or 0) + 1
-                        state["mood"] = "normal" if not work_mode else "proud"
+                        mp["totalBugsSquashed"] = int(mp.get("totalBugsSquashed") or 0) + 1
+                        mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
+                        mp["lastMilestone"] = f"Khắc phục lỗi #{mp['totalBugsSquashed']} · WL 1.048596"
+                        state["worldline"] = "1.048596"
+                        state["worldlineName"] = "Steins Gate"
+                        state["mood"] = "thinking_insight"
                         state["line"] = "「ふぅ…ログが静かになったわね。次も気をつけよう。」 — Phù, log yên ắng trở lại rồi! Tiếp tục thật cẩn thận nhé."
                         if now - last_voice_at > 5.0:
                             voice_to_trigger = pick_non_repeating(["error_resolved", "encouragement"], recent)
-                        entry = {"t": now, "ev": "OK", "msg": f"Đã khắc phục lỗi ({tool_name or 'tool'})"}
+                        entry = {"t": now, "ev": "OK", "msg": f"Đã khắc phục lỗi ({tool_name or 'tool'}) [WL 1.048596]"}
                     elif int(tm.get("editCount") or 0) >= 3 and int(tm.get("editCount") or 0) % 3 == 0 and (now - last_voice_at > 20.0):
                         state["mood"] = "surprised" if not work_mode else "focused"
                         state["line"] = "「ねえ、こまめに保存してる？消えたら泣いちゃうよ。」 — Chỉnh sửa nhiều file rồi đấy, cậu nhớ lưu & commit thường xuyên nhé!"
@@ -590,10 +700,10 @@ def main() -> None:
                         if now - last_voice_at > 8.0:
                             voice_to_trigger = pick_non_repeating(["build_success", "genius_girl", "work_praise"], recent)
                     elif hour >= 23 or hour < 4:
-                        state["mood"] = "sad"
-                        state["line"] = "「遅くまで頑張りすぎだよ。無理しないで、早く寝てね。」 — Xong rồi đấy, khuya lắm rồi cậu nhớ đi ngủ sớm nhé."
+                        state["mood"] = "break_rest"
+                        state["line"] = "「おやすみ。また明日、０と１の向こう側で待ってるね。」 — Ngủ ngon nhé. Ngày mai tôi lại đợi cậu ở bên kia thế giới 0 và 1."
                         if now - last_voice_at > 10.0:
-                            voice_to_trigger = "late_night"
+                            voice_to_trigger = pick_non_repeating(["amadeus_goodnight", "late_night"], recent)
                     elif work_mode:
                         state["mood"] = "proud"
                         state["line"] = "「悪くない結果ね。さすがラボメン、見直したわ。」 — Kết quả không tệ đâu. Quả nhiên là Lab Mem."
@@ -608,11 +718,15 @@ def main() -> None:
 
                 state["taskMetrics"] = default_task_metrics()
 
+            # Quiet Focus filter: during silent focus sessions, suppress routine hook voice chatter while keeping milestones & visual expressions live!
+            if voice_to_trigger and quiet_focus and voice_to_trigger not in HIGH_SIGNAL_VOICES:
+                voice_to_trigger = ""
+
             if voice_to_trigger:
                 state["voiceKey"] = voice_to_trigger
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
-                state["recentVoices"] = (recent + [voice_to_trigger])[-4:]
+                state["recentVoices"] = (recent + [voice_to_trigger])[-6:]
                 append_interaction_history(state, entry["ev"] if entry else (event or "HOOK"), state["mood"], state["line"], voice_to_trigger, now)
                 if state.get("hookSoundEnabled") and sound_enabled and not dnd_enabled:
                     play_single_macos_voice(plugin_root, data_dir, voice_to_trigger, volume)
@@ -621,6 +735,7 @@ def main() -> None:
                 play_single_macos_audio(ring_sound, data_dir, sfx_volume)
 
             state["dailyStats"] = ds
+            state["memoryProfile"] = mp
             state["lastEvent"] = "AutoCall" if play_macos_ring else (event or state.get("lastEvent", ""))
             state["updatedAt"] = now
             if entry:

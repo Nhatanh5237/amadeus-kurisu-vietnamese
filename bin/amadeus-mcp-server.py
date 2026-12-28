@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v7.0.0)."""
+"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v7.2.0)."""
 
 from __future__ import annotations
 
@@ -22,11 +22,12 @@ except ImportError:  # Windows fallback
     fcntl = None
 
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "7.0.0"}
+SERVER_INFO = {"name": "amadeus", "version": "7.2.0"}
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
     "1.130205": "Beta Attractor Field",
+    "1.130426": "Beta Divergence Drift",
     "0.571024": "Alpha Attractor Field",
     "0.000000": "Divergence Origin",
     "1.048599": "Amadeus Synchronization",
@@ -36,24 +37,29 @@ VALID_MOODS = {
     "attentive", "smile", "speaking", "tsundere", "focused", "blush",
     "wink", "smug", "pensive", "surprised", "proud", "stern",
     "normal", "happy", "angry", "sad", "shy", "beam",
+    "thinking", "thinking_insight", "break_rest",
 }
 
-# 44 100% unique, zero-duplicate Japanese Makise Kurisu voice clips
+# 56 100% unique, zero-duplicate Japanese Makise Kurisu voice clips
 VOICE_ENUM = [
-    # Work, Productivity & Wellness (21)
+    # Work, Productivity & Wellness (27)
     "morning_greeting", "work_hypothesis", "work_calculating", "many_tasks",
     "build_success", "save_reminder", "found_bug", "error", "error_resolved",
     "focus", "work_deadline", "slacking", "new_message", "meeting_soon",
     "timer_done", "hydrate_rest", "work_break", "late_night", "encouragement",
     "work_praise", "work_wrapup",
+    "git_push_done", "test_passed_all", "deep_debug", "refactor_clean",
+    "coffee_break", "welcome_back",
     # Autonomous Task-Completion Calls (6: 3 Accept + 3 Decline)
     "call_accept_done", "call_accept_yahoo", "call_accept_praise",
     "call_decline_cut", "call_decline_busy", "call_decline_cruel",
-    # Amadeus Bond, Q&A & Steins;Gate Lore (17)
+    # Amadeus Bond, Q&A & Steins;Gate Lore (23)
     "system_boot", "hello", "waiting", "done", "headpat", "dont_stare",
     "assistant", "christina_only", "genius_girl", "dkpepper", "nullpo",
     "time_leap", "cup_noodle", "thank_you", "stay_beside", "reward",
     "el_psy_kongroo",
+    "salieri_check", "maho_mention", "channeler_slip", "streak_milestone",
+    "memory_question", "amadeus_goodnight",
 ]
 VALID_VOICES = {""} | set(VOICE_ENUM)
 
@@ -115,6 +121,41 @@ def rollover_daily_stats(stats: dict | None) -> dict:
     return base
 
 
+def default_memory_profile(date_s: str | None = None) -> dict:
+    d = date_s or today_str()
+    return {
+        "firstSeenDate": d,
+        "lastActiveDate": d,
+        "totalDaysActive": 1,
+        "totalBugsSquashed": 0,
+        "totalBuildsPassed": 0,
+        "totalPomodoros": 0,
+        "totalThinkingInsights": 0,
+        "totalLateNights": 0,
+        "lastMilestone": "Khởi tạo lõi ký ức [Day 1]",
+    }
+
+
+def rollover_memory_profile(prof: dict | None) -> dict:
+    cur = today_str()
+    base = default_memory_profile(cur)
+    if not isinstance(prof, dict):
+        return base
+    base["firstSeenDate"] = str(prof.get("firstSeenDate") or cur)[:16]
+    prev_last = str(prof.get("lastActiveDate") or cur)[:16]
+    total_days = max(0, int(prof.get("totalDaysActive") or 0))
+    if prev_last != cur:
+        total_days += 1
+    elif total_days == 0:
+        total_days = 1
+    base["lastActiveDate"] = cur
+    base["totalDaysActive"] = total_days
+    for k in ("totalBugsSquashed", "totalBuildsPassed", "totalPomodoros", "totalThinkingInsights", "totalLateNights"):
+        base[k] = max(0, int(prof.get(k) or 0))
+    base["lastMilestone"] = str(prof.get("lastMilestone") or base["lastMilestone"])[:96]
+    return base
+
+
 PURGE_OVERRIDE_CANONICAL = "der alte wurfelt nicht"
 
 
@@ -170,7 +211,12 @@ def default_state() -> dict:
         "soundEnabled": True,
         "hookSoundEnabled": False,
         "dndEnabled": False,
+        "quietFocus": False,
         "ecoMode": False,
+        "subtitleMode": "bi_vi",
+        "experimentGoal": "",
+        "experimentGoalsDone": 0,
+        "debugRescueActive": False,
         "systemPurged": False,
         "recentVoices": [],
         "interactionHistory": [
@@ -186,6 +232,7 @@ def default_state() -> dict:
             }
         ],
         "dailyStats": default_daily_stats(),
+        "memoryProfile": default_memory_profile(),
         "agentStatus": "standby",
         "lastEvent": "Boot",
         "lastTool": "",
@@ -193,7 +240,7 @@ def default_state() -> dict:
         "lastAgentVoiceAt": 0.0,
         "updatedAt": now,
         "log": [
-            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v7.0 Retina HD [Lab 004]"}
+            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v7.1 Retina HD [Lab 004]"}
         ],
     }
 
@@ -218,8 +265,18 @@ def load_state(state_path: pathlib.Path) -> dict:
         st["pomodoroCount"] = 0
     st["autoCallEnabled"] = bool(st.get("autoCallEnabled", True))
     st["dndEnabled"] = bool(st.get("dndEnabled", False))
+    st["quietFocus"] = bool(st.get("quietFocus", False))
     st["ecoMode"] = bool(st.get("ecoMode", False))
+    if st.get("subtitleMode") not in ("bi_vi", "bi_en", "jp_only"):
+        st["subtitleMode"] = "bi_vi"
     st["dailyStats"] = rollover_daily_stats(st.get("dailyStats"))
+    st["memoryProfile"] = rollover_memory_profile(st.get("memoryProfile"))
+    st["experimentGoal"] = str(st.get("experimentGoal") or "")[:120]
+    try:
+        st["experimentGoalsDone"] = max(0, int(st.get("experimentGoalsDone") or 0))
+    except Exception:
+        st["experimentGoalsDone"] = 0
+    st["debugRescueActive"] = bool(st.get("debugRescueActive", False))
     if not isinstance(st.get("recentVoices"), list):
         st["recentVoices"] = []
     if not isinstance(st.get("interactionHistory"), list):
@@ -359,7 +416,7 @@ def build_tools_list() -> list:
                     "mood": {
                         "type": "string",
                         "enum": sorted(VALID_MOODS),
-                        "description": "Kurisu's expression: normal, happy, angry, sad, surprised, shy, beam, wink, focused, proud, stern, attentive, smile, smug, pensive, tsundere, blush, or speaking.",
+                        "description": "Kurisu's expression: normal, happy, angry, sad, surprised, shy, beam, wink, focused, proud, stern, thinking, thinking_insight, attentive, smile, smug, pensive, tsundere, blush, or speaking.",
                     },
                     "message": {
                         "type": "string",
@@ -427,6 +484,9 @@ def build_tools_list() -> list:
                     "ecoMode": {"type": "boolean"},
                     "volume": {"type": "number"},
                     "sfxVolume": {"type": "number"},
+                    "quietFocus": {"type": "boolean"},
+                    "subtitleMode": {"type": "string"},
+                    "goal": {"type": "string"},
                     "callReason": {"type": "string"},
                     "accepted": {"type": "boolean"},
                 },
@@ -501,7 +561,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 if isinstance(tm, dict):
                     tm["agentSpokeInTurn"] = True
                 rv = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
-                state["recentVoices"] = (rv + [voice])[-4:]
+                state["recentVoices"] = (rv + [voice])[-6:]
                 changed = True
 
             if changed:
@@ -608,7 +668,9 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     "soundEnabled": state.get("soundEnabled", True),
                     "hookSoundEnabled": state.get("hookSoundEnabled", False),
                     "dndEnabled": state.get("dndEnabled", False),
+                    "quietFocus": state.get("quietFocus", False),
                     "ecoMode": state.get("ecoMode", False),
+                    "subtitleMode": state.get("subtitleMode", "bi_vi"),
                     "autoCallEnabled": state.get("autoCallEnabled", True),
                     "workMode": state.get("workMode", False),
                     "activeClientId": client_id or state.get("activeClientId", ""),
@@ -618,6 +680,17 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 next_cn = int(state.get("callNonce") or 0)
                 fresh = default_state()
                 fresh.update(keep_prefs)
+                fresh["memoryProfile"] = {
+                    "firstSeenDate": today_str(),
+                    "lastActiveDate": today_str(),
+                    "totalDaysActive": 0,
+                    "totalBugsSquashed": 0,
+                    "totalBuildsPassed": 0,
+                    "totalPomodoros": 0,
+                    "totalThinkingInsights": 0,
+                    "totalLateNights": 0,
+                    "lastMilestone": "MEMORY PURGED // AWAITING RE-INIT",
+                }
                 fresh["systemPurged"] = True
                 fresh["agentStatus"] = "offline"
                 fresh["syncPercent"] = 0.0
@@ -660,6 +733,8 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 stop_prior_afplay(data_dir)
                 next_vn = int(state.get("voiceNonce") or 0) + 1
                 state["systemPurged"] = False
+                state["memoryProfile"] = default_memory_profile()
+                state["memoryProfile"]["lastMilestone"] = "Tái khởi tạo lõi ký ức [Day 1]"
                 state["agentStatus"] = "online"
                 state["syncPercent"] = 99.94
                 state["worldline"] = "1.048596"
@@ -705,7 +780,12 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     vk_used = args["voiceKey"]
                     if vk_used:
                         rv = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
-                        state["recentVoices"] = (rv + [vk_used])[-4:]
+                        state["recentVoices"] = (rv + [vk_used])[-6:]
+
+                if mood == "thinking_insight":
+                    mp = rollover_memory_profile(state.get("memoryProfile"))
+                    mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
+                    state["memoryProfile"] = mp
 
                 state["interactions"] = int(state.get("interactions", 0)) + 1
                 sync_val = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.01, 2))
@@ -731,8 +811,12 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["dndEnabled"] = args["dndEnabled"]
                     if args["dndEnabled"]:
                         stop_prior_afplay(data_dir)
+                if isinstance(args.get("quietFocus"), bool):
+                    state["quietFocus"] = args["quietFocus"]
                 if isinstance(args.get("ecoMode"), bool):
                     state["ecoMode"] = args["ecoMode"]
+                if args.get("subtitleMode") in ("bi_vi", "bi_en", "jp_only"):
+                    state["subtitleMode"] = args["subtitleMode"]
                 if isinstance(args.get("volume"), (int, float)):
                     state["volume"] = max(0.0, min(1.0, round(float(args["volume"]), 2)))
                     if state["volume"] <= 0.005:
@@ -792,6 +876,10 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 ds = rollover_daily_stats(state.get("dailyStats"))
                 ds["pomodoroToday"] = int(ds.get("pomodoroToday") or 0) + 1
                 state["dailyStats"] = ds
+                mp = rollover_memory_profile(state.get("memoryProfile"))
+                mp["totalPomodoros"] = int(mp.get("totalPomodoros") or 0) + 1
+                mp["lastMilestone"] = f"Hoàn tất {mp['totalPomodoros']} phiên Pomodoro"
+                state["memoryProfile"] = mp
                 state["syncPercent"] = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.02, 2))
                 state["updatedAt"] = now
                 state["lastEvent"] = "PomodoroComplete"
@@ -802,6 +890,41 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
 
             elif action == "clear_log":
                 state["log"] = [{"t": now, "ev": "SYS", "msg": "Đã làm sạch nhật ký hoạt động"}]
+                state["updatedAt"] = now
+                save_state(state_path, state)
+
+            elif action == "set_goal":
+                goal_txt = str(args.get("goal") or "").strip()[:120]
+                state["experimentGoal"] = goal_txt
+                state["updatedAt"] = now
+                if goal_txt:
+                    log = state.get("log") if isinstance(state.get("log"), list) else []
+                    log.append({"t": now, "ev": "GOAL", "msg": f"Mục tiêu: {goal_txt[:60]}"})
+                    state["log"] = log[-24:]
+                save_state(state_path, state)
+
+            elif action == "complete_goal":
+                done_goal = str(state.get("experimentGoal") or args.get("goal") or "Mục tiêu phiên làm việc").strip()[:120]
+                state["experimentGoal"] = ""
+                state["experimentGoalsDone"] = int(state.get("experimentGoalsDone") or 0) + 1
+                state["debugRescueActive"] = False
+                state["worldline"] = "1.048596"
+                state["worldlineName"] = "Steins Gate"
+                state["mood"] = "thinking_insight"
+                state["syncPercent"] = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.02, 2))
+                mp = rollover_memory_profile(state.get("memoryProfile"))
+                mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
+                mp["lastMilestone"] = f"Hoàn tất mục tiêu #{state['experimentGoalsDone']}: {done_goal[:42]}"
+                state["memoryProfile"] = mp
+                state["updatedAt"] = now
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": "GOAL", "msg": f"Hoàn tất: {done_goal[:58]} [WL 1.048596]"})
+                state["log"] = log[-24:]
+                append_interaction_history(state, "GOAL", "thinking_insight", f"Hoàn tất mục tiêu: {done_goal}", "test_passed_all", now)
+                save_state(state_path, state)
+
+            elif action == "dismiss_rescue":
+                state["debugRescueActive"] = False
                 state["updatedAt"] = now
                 save_state(state_path, state)
 

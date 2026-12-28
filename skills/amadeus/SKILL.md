@@ -54,9 +54,10 @@ If the `steins-gate_amadeus` MCP server tools (`amadeus_react` or
 `open_amadeus`) are available in your tool list:
 
 1. Call `amadeus_react` with a matching `mood` (`normal`, `happy`, `angry`,
-   `sad`, `surprised`, `shy`, `beam`, `wink`, `focused`, `proud`, `stern`, or
-   legacy aliases), a short punchy `message` (1 sentence), and a matching
-   `voice` clip so Kurisu's live 2× Retina WebP Face Rig, Japanese voice,
+   `sad`, `surprised`, `shy`, `beam`, `wink`, `focused`, `proud`, `stern`,
+   `thinking`, `thinking_insight`, or legacy aliases), a short punchy `message`
+   (1 sentence), and a matching `voice` clip so Kurisu's live 2× Retina WebP
+   Face Rig (Front, Arms-Crossed, or Hand-on-Chin Thinking), Japanese voice,
    restrained 4-stage lip-sync, and subtitle box update smoothly in the active
    Side Pane without opening a second pane.
 2. **Autonomous Incoming Call on Important / Long Tasks:** Whenever you finish

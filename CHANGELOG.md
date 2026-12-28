@@ -4,7 +4,40 @@ Tài liệu ghi nhận các mốc phát hành chính của **Amadeus Kurisu — 
 
 [![README](https://img.shields.io/badge/←_Trang_chủ-README.md-4cc2ff?style=flat-square)](README.md)
 [![Scientific Spec](https://img.shields.io/badge/Đặc_tả-SCIENTIFIC__ARCHITECTURE-f08c2e?style=flat-square)](docs/SCIENTIFIC_ARCHITECTURE.md)
-[![Release v7.0.0](https://img.shields.io/badge/Tag-v7.0.0-4ade94?style=flat-square)](https://github.com/quochoangngo911-dev/amadeus-kurisu-antigravity/releases/tag/v7.0.0)
+[![Release v7.2.0](https://img.shields.io/badge/Version-v7.2.0-4ade94?style=flat-square)](CHANGELOG.md)
+
+---
+
+## `[7.2.0]` — 2026-12-28
+
+### Added (12 giọng mới, Tư thế Nghỉ giải lao Cà phê & 5 hoạt động tương tác)
+
+- **Mở rộng lên `56` giọng Nhật độc nhất (`+12` tệp AAC-LC mới tách chính xác từng khoảng lặng với `12ms` soft fade):**
+  - *Lập trình & Debug (`6`):* `git_push_done`, `test_passed_all`, `deep_debug`, `refactor_clean`, `coffee_break`, `welcome_back`.
+  - *Nguyên tác Steins;Gate 0 & Salieri (`6`):* `salieri_check`, `maho_mention`, `channeler_slip`, `streak_milestone`, `memory_question`, `amadeus_goodnight` — kèm đầy đủ `56/56` phụ đề Nhật – Việt – Anh.
+- **Tư thế thứ 4 — `Coffee Break Pose` (`poseBreak`):** `6` lớp **Retina `2×` WebP `q96`** trên không gian SVG `300×498` (`bBaseImg`, `bEyeHalf`, `bEyeClosed`, `bMouthTalk1..3`), tự kích hoạt khi bấm *Nghỉ ngơi*, bắt đầu phiên Pomodoro `5m Break` hoặc chạm ly cà phê `.hit-mug`.
+- **Mục tiêu phiên làm việc (`Current Experiment Goal`):** Nhập và theo dõi 1 mục tiêu tập trung ngay trong Telemetry & pill mảnh góc trên; bấm hoàn thành (`✓`) kích hoạt nụ cười `thinking_insight`, cộng mốc *Salieri Memory Arc* và hội tụ Nixie về `1.048596`.
+- **Chế độ Giải cứu Debug (`3-Error Debug Rescue`):** Tự động hiện nút **`Phân tích lỗi cùng Kurisu`** khi gặp `>= 3` lỗi liên tiếp, chuyển tư thế `thinking` + `deep_debug` và gửi sẵn lệnh khoanh vùng 3 bước sang `/amadeus`.
+- **Nhịp sinh học Ngày/Đêm (`Circadian Lab Ambience`) & Đón quay lại (`AFK Welcome-Back`):** Tông ánh sáng ma trận đổi êm theo 4 khung giờ (`morning` / `day` / `evening` / `night`), tự chào mừng `welcome_back` khi quay lại sau `>= 25` phút AFK.
+- **Easter Eggs chuẩn *Steins;Gate*:** Nhấn `3` lần liên tiếp vào ống Nixie kích hoạt hiệu ứng **Reading Steiner** (`0.571024 Alpha → 1.048596 Steins Gate`), cùng mật khẩu ẩn `christina` và `nullpo` ngay tại màn hình đăng nhập.
+
+---
+
+## `[7.1.0]` — 2026-12-28
+
+### Added (Tính năng & Kiến trúc mới)
+
+- **Kiến trúc mã nguồn mô-đun (`src/`) & Trình biên dịch `scripts/build.py`:** Tách `assets/amadeus-app.html` thành `src/index.html`, `src/styles.css`, `5` mô-đun JS (`src/js/01_config.js` → `05_cinematics.js`) và `43` lớp đồ họa WebP/PNG trong `src/sprites/`, đóng gói xác định (SHA-256 parity) kèm chế độ `--check` cảnh báo trần dung lượng SEP-1865 (`< 10 MiB`).
+- **Tư thế Suy nghĩ tương tác (`Thinking Pose`) & Nụ cười tự nhiên Duchenne (*Steins;Gate 0*):**
+  - Bổ sung `10` lớp **Retina `2×` WebP `q96`** trên cùng không gian SVG `300×498` (`eyeBox` `244×112 px` / `x="80" y="92" width="122" height="56"`): `tBaseImg`, `tEyeHalf` *(khóa lông mày Raised-Cosine `0px`)*, `tEyeClosed`, `tEyeForward`, `tEyeSmileOpen`, `tEyeSmileClosed`, `tMouthSmile` (`16.5×3.5 px` chuẩn ảnh mẫu) và `3` khẩu hình nói tiết chế (`tMouthTalk1..3 <= 17px`).
+  - Tự động ẩn pha giãn/cau lông mày bên trong nhịp chớp mắt cho **cả tư thế chính diện (`front`) lẫn tư thế suy nghĩ (`thinking`)**, kèm nhịp lắng chuyển tư thế mượt `140ms` (`poseSettle`) không gây bóng ma `.face-patch`.
+  - Đồng bộ tự động với [hooks/amadeus-hook.py](hooks/amadeus-hook.py): chuyển im lặng sang `thinking` khi Agent đang đọc/tìm kiếm/phân tích và chuyển sang `thinking_insight` khi phát hiện lỗi hoặc xử lý sạch lỗi.
+- **Chiều sâu nguyên tác *Steins;Gate 0*:**
+  - **Ống Nixie Divergence gắn luồng việc thực tế:** tự lệch sang nhánh Beta (`1.130205` / `1.130426`) khi gặp lỗi, chuyển `1.048599` lúc phân tích sâu và hội tụ về **Steins Gate (`1.048596`)** khi build/fix thành công kèm hiệu ứng lật số ống Nixie.
+  - **Lõi Ký ức Salieri (`memoryProfile`):** ghi nhận số ngày đồng hành, lỗi đã gỡ, Build OK, Thinking Insights và phiên Pomodoro trong ngăn Telemetry & file xuất log — và xóa sạch thực sự về `0` khi nhập mã `Der Alte würfelt nicht`.
+  - **Chống lặp LRU-6 & Quiet Focus (`[Q]`):** mở rộng lịch sử chống lặp giọng lên `6` clip, bổ sung chế độ Tập trung yên tĩnh chỉ phát thoại ở các mốc quan trọng trong khi vẫn giữ đầy đủ biểu cảm và phụ đề.
+- **Đa ngôn ngữ phụ đề & Bảng phím tắt (`?`):** Bổ sung đầy đủ `44/44` câu phụ đề tiếng Anh (`VOICE_LINES_EN`), nút chuyển nhanh `JP+VI / JP+EN / Chỉ JP` và bảng tra cứu phím tắt nhanh khi nhấn `?`.
+- **Kiểm thử hồi quy hình ảnh & CI:** Thêm `scripts/visual_test.py` (chụp `9` kịch bản Chrome `@2x` ở cả `380px` & `520px` + kiểm chứng JS trực tiếp `0` lỗi) và `.github/workflows/verify.yml` chạy tự động trên Python `3.9` & `3.12`.
 
 ---
 

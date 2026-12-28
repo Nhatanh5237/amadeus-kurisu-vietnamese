@@ -217,9 +217,16 @@ Với $I_{\text{lid}} \in \{\text{fEyeHalf}, \text{fEyeClosed}, \text{fEyeBeam}\
 | `fMouthNeutral` / `Smile` / `Angry` / `Sad` / `Shy` | `126, 204 · 48×32` | `96×64 px` | `1.256 – 1.434 B` | `5` khẩu hình nghỉ (`<= 13×2 px` nét miệng) |
 | `fMouthTalk1` / `Talk2` / `Talk3` | `126, 204 · 48×32` | `96×64 px` | `1.350 – 1.602 B` | `3` khẩu hình nói tiết chế (`14×4`, `17×6`, `17×10 px`) |
 | `poseCrossed` (Thân + `3` mắt + `6` miệng) | CSS `%` trên `600×1032` | `600×1032 px` | WebP `q96` | Tư thế khoanh tay `Serious Work Mode` |
+| `tBaseImg` (`poseThinking` nền) | `0, 0 · 300×498` | `600×996 px` | `102.082 B` | Tư thế chống cằm suy nghĩ sâu (mày cau nhìn nghiêng) |
+| `tEyeHalf` / `tEyeClosed` / `tEyeForward` | `80, 92 · 122×56` | `244×112 px` | `9.320 – 12.168 B` | Chớp mắt Raised-Cosine `0px`, nhắm mắt suy tư & nhìn thẳng |
+| `tEyeSmileOpen` / `tEyeSmileClosed` | `80, 92 · 122×56` | `244×112 px` | `11.272 – 12.108 B` | Nụ cười Duchenne (*Steins;Gate 0*): thả lỏng lông mày hoàn toàn |
+| `tMouthSmile` / `tMouthTalk1..3` | `128, 159 · 40×24` | `80×48 px` | `1.112 – 1.874 B` | Miệng cười gọn (`16.5×3.5 px`) & 3 nấc thoại tiết chế (`<= 17px`) |
+| `bBaseImg` (`poseBreak` nền) | `0, 0 · 300×498` | `600×996 px` | `106.582 B` | Tư thế thứ 4 nghỉ giải lao cầm ly cà phê Lab (`break_rest`) |
+| `bEyeHalf` / `bEyeClosed` | `83, 100 · 134×67` | `268×134 px` | `11.646 – 12.862 B` | Chớp nửa mắt & mắt cười nhắm chuẩn *Steins;Gate 0* |
+| `bMouthTalk1..3` | `123, 168 · 43×30` | `86×60 px` | `1.634 – 2.874 B` | `3` khẩu hình nói tiết chế khớp nền da cầm ly cà phê |
 | `AMADEUS_OFFICIAL_LOGO` & `REINIT_ARCHIVE_IMG` | Nhúng Base64 | `284×195` & `1000×563 px` | `22.576 B` & `105.472 B` | Logo chính thức & CG màn hình nứt nạp ký ức |
 
-*Quy tắc chuyển đổi lớp (Zero-Ghosting Swap Policy):* Các lớp `.face-patch` khóa cứng `transition: none;` và hoán đổi tức thời `opacity` + `visibility` dưới lớp đơn-khớp (`Set` duy nhất phần tử đang `active`), loại bỏ `100%` bóng ma hay trùng mắt khi nháy mắt nhanh (`52ms`).
+*Quy tắc hài hòa cơ mặt Duchenne & Chuyển đổi ẩn trong chớp mắt (`v7.1.0`):* Trên cả hai khung SVG `300×498` (`front` và `thinking`), hàm `transitionEyesNatural()` ẩn toàn bộ pha thay đổi độ nghiêng lông mày (cau ↔ giãn) vào bên trong một nhịp chớp mắt `46–84ms`. Miệng cười `tMouthSmile` chỉ bao giờ đi cùng cặp `tEyeSmileOpen` / `tEyeSmileClosed` (lông mày thả lỏng), và chu kỳ chớp mắt khi đang cười đi thẳng `smileOpen → smileClosed (145ms) → smileOpen` để không bao giờ lóe lông mày cau. Các lớp `.face-patch` giữ cứng `transition: none;`, còn khung tư thế `.pose-rig` chỉ áp dụng lắng mượt `140ms` (`poseSettle`) khi đổi tư thế.
 
 ---
 
@@ -331,7 +338,7 @@ Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML t
 - **Tiêu chí nghiệm thu điểm ảnh `0px` (`Retina @2x Rig Audit`):**
   - **`0px` lỗi lông mày kép & đứt nét:** `12` lớp mắt `280×132 px` (`9` chuẩn Huke + `3` chia tay nội suy Cosine trên `y ∈ [56, 62]`) và `8` lớp miệng `96×64 px` (`<= 17px` trong SVG) dùng chung `viewBox="0 0 300 498"`.
   - **`0` bóng ma hoán đổi khung:** `.face-patch` khóa `transition: none;` cùng trạng thái `active` đơn lớp.
-  - **Đóng gói mã nguồn xác minh:** Chạy `python3 scripts/verify.py` để kiểm tra đồng thời `bin/amadeus-mcp-server.py`, `hooks/amadeus-hook.py`, `assets/voice-expressions.json`, kích thước `assets/amadeus-app.html` (`<= 10 MiB`) và `plugin.json`.
+  - **Đóng gói mô-đun & kiểm định tự động (`v7.2.0`):** Mã nguồn được quản lý tại `src/` (`49` lớp đồ họa + `56` tệp thoại `.m4a`) và biên dịch xác định qua `python3 scripts/build.py` (`8.22 MiB < 10 MiB`), xác minh tự động bằng `python3 scripts/verify.py` (CI `.github/workflows/verify.yml`) và kiểm thử hồi quy hình ảnh/JS Chrome `@2x` qua `python3 scripts/visual_test.py`.
 
 ---
 
@@ -351,18 +358,17 @@ xychart-beta
 
 ### 4.5 Bảng Truy vết Hàm (`Symbol-to-File Traceability Matrix`)
 
-Bảng ánh xạ trực tiếp các hàm và hằng số lõi đã đề cập trong 4 chương trên tới vị trí chính xác trong kho mã nguồn (`v7.0.0`):
+Bảng ánh xạ trực tiếp các hàm và hằng số lõi đã đề cập trong 4 chương trên tới các mô-đun nguồn (`v7.1.0`):
 
-| Ký hiệu / Hàm lõi | Tệp nguồn | Vị trí dòng | Chức năng thực thi |
-| :--- | :--- | :---: | :--- |
-| `VOICE_EXPRESSION_CONFIG` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L1913` | Bảng tọa độ SVG `300×498`, `6` biểu cảm & `44` khóa giọng nội tuyến |
-| `computeClipNormGain()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L2319` | Tính ReplayGain `-18.5 dBFS` (`0.119` RMS) & cap đỉnh `<= 0.94` |
-| `decodeVoiceBuffer()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L2343` | Giải mã theo nhu cầu + đẩy hàng đợi LRU (`MAX_DECODED_AUDIO_CACHE = 10`) |
-| `quantizeMouthLevel()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L2474` | Lượng tử hóa Schmitt-Trigger 4 mức với ngưỡng trễ chống rung |
-| `playVoiceClip()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L2528` | Phát audio `6ms` fade-in ramp, `12ms` soft mute giọng cũ & vòng lặp EMA |
-| `scheduleBlink()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L3174` | Chớp mắt ngẫu nhiên `3–6s` (`16%` nháy kép), giữ lông mày buồn nếu đang `sad` |
-| `normalizePurgeCode()` (JS) | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L4275` | Chuẩn hóa NFKD chấp nhận cả `Der Alte würfelt nicht` & `wurfelt` |
-| `startReinitPrologue()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L4833` | Nạp luồng `05:12` qua `URL.createObjectURL` & trình 4 giai đoạn |
-| `executeMemoryPurge()` | [assets/amadeus-app.html](../assets/amadeus-app.html) | `L5045` | Kích hoạt chuỗi chia tay `6` nhịp (`8.0s`) + tắt CRT về `Standby` |
-| `normalize_purge_code()` / `stop_prior_afplay()` | [bin/amadeus-mcp-server.py](../bin/amadeus-mcp-server.py) | `L121`, `L268` | Xác thực Purge phía server & gửi `SIGTERM` dọn tiến trình `afplay` cũ |
-| `pick_non_repeating()` / `main()` | [hooks/amadeus-hook.py](../hooks/amadeus-hook.py) | `L253`, `L313` | Lọc chống lặp `4` giọng, `turnActive` (`600s`) & kích hoạt `Auto-Call` |
+| Ký hiệu / Hàm lõi | Tệp nguồn | Chức năng thực thi |
+| :--- | :--- | :--- |
+| `VOICE_EXPRESSION_CONFIG` / `VOICE_LINES_EN` | [src/js/01_config.js](../src/js/01_config.js) | Tọa độ SVG `300×498`, `44` ánh xạ biểu cảm & phụ đề song ngữ JP/VI/EN |
+| `computeClipNormGain()` / `decodeVoiceBuffer()` | [src/js/02_audio.js](../src/js/02_audio.js) | ReplayGain `-18.5 dBFS`, giải mã lười & hàng đợi LRU (`MAX = 10` clip) |
+| `quantizeMouthLevel()` / `playVoiceClip()` | [src/js/02_audio.js](../src/js/02_audio.js) | Schmitt-Trigger 4 nấc, ramp `6ms/12ms` chống click & vòng lặp EMA |
+| `transitionEyesNatural()` / `scheduleThinkingLifeCycle()` | [src/js/03_rig.js](../src/js/03_rig.js) | Chuyển lông mày ẩn trong chớp mắt, nụ cười Duchenne & nhịp suy nghĩ 4 pha |
+| `smoothNixieShift()` / `pickNonRepeatingVoice()` | [src/js/03_rig.js](../src/js/03_rig.js) | Lật ống Nixie theo luồng việc & chọn giọng chống lặp LRU-6 |
+| `triggerVoicedReaction()` / `enterOrCycleThinking()` | [src/js/04_ui.js](../src/js/04_ui.js) | Tương tác vùng chạm, Quiet Focus & chu trình suy luận cằm/mặt |
+| `normalizePurgeCode()` / `executeMemoryPurge()` / `startReinitPrologue()` | [src/js/05_cinematics.js](../src/js/05_cinematics.js) | Xác thực NFKD, xóa ký ức Salieri, chia tay `6` nhịp & nạp `05:12` qua Blob URL |
+| `rollover_memory_profile()` / `stop_prior_afplay()` | [bin/amadeus-mcp-server.py](../bin/amadeus-mcp-server.py) | Lưu/xóa hồ sơ ký ức Salieri, khóa đơn-khách `flock` & dọn `afplay` |
+| `pick_non_repeating()` / `main()` | [hooks/amadeus-hook.py](../hooks/amadeus-hook.py) | Đồng bộ Thinking Pose, Workflow Nixie Divergence, LRU-6 & Quiet Focus |
+| `render_bundle()` / `run_dom_assertions()` | [scripts/build.py](../scripts/build.py), [scripts/visual_test.py](../scripts/visual_test.py) | Biên dịch mô-đun `src/` → `amadeus-app.html` & kiểm thử Chrome `@2x` tự động |
