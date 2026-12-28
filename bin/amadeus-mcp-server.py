@@ -298,12 +298,9 @@ def ensure_tts_service_running(plugin_root: pathlib.Path | None, data_dir: pathl
             child_env.setdefault("XDG_CACHE_HOME", str(tts_base / "cache"))
             child_env.setdefault("TMP", str(tts_base / "tmp"))
             child_env.setdefault("TEMP", str(tts_base / "tmp"))
-            vi_ref = tts_base / "vi_ref" / "kurisu_ref.wav"
-            if vi_ref.is_file():
-                child_env.setdefault("TTS_VI_REF_AUDIO", str(vi_ref))
-            vi_model = tts_base / "qwen_vi_17b"
-            if vi_model.is_dir():
-                child_env.setdefault("TTS_VI_MODEL_ID", str(vi_model))
+            vi_lora = tts_base / "vi_lora" / "adapter"
+            if (vi_lora / "adapter_model.safetensors").is_file():
+                child_env.setdefault("TTS_VI_LORA_DIR", str(vi_lora))
             child_env["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
         popen_kwargs: dict = {
             "stdin": subprocess.DEVNULL,
@@ -785,7 +782,7 @@ def build_tools_list() -> list:
                     },
                     "viText": {
                         "type": "string",
-                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live 1-stage Qwen3-TTS-12Hz-1.7B-Vi Makise Kurisu voice synthesis when Vietnamese voice mode is active.",
+                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live unified Qwen3-TTS Makise Kurisu (+ Vietnamese LoRA merge) synthesis when Vietnamese voice mode is active.",
                     },
                     "ttsText": {
                         "type": "string",
@@ -865,7 +862,7 @@ def build_tools_list() -> list:
                     },
                     "viText": {
                         "type": "string",
-                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live 1-stage Qwen3-TTS-12Hz-1.7B-Vi Makise Kurisu voice synthesis when Vietnamese voice mode is active.",
+                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live unified Qwen3-TTS Makise Kurisu (+ Vietnamese LoRA merge) synthesis when Vietnamese voice mode is active.",
                     },
                     "ttsText": {
                         "type": "string",

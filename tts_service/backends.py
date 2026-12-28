@@ -215,7 +215,7 @@ class CustomHttpBackend(BaseTTSBackend):
 
 
 class LocalQwen3Backend(BaseTTSBackend):
-    """Unified local 1-stage Qwen3-TTS-1.7B backend (JP/EN + Vietnamese voice clone) with 4-bit NF4 for 4-6GB GPUs."""
+    """Unified 1-model local Qwen3-TTS-1.7B backend (13h Makise Kurisu + Vietnamese LoRA merge, 4-bit NF4)."""
 
     name = "local"
 
@@ -225,45 +225,38 @@ class LocalQwen3Backend(BaseTTSBackend):
             env_model = r"E:\amadeus-tts\model"
         self.model_id = env_model or "starrydark/Makise_Kurisu_Qwen3_TTS"
 
-        env_vi_model = os.environ.get("TTS_VI_MODEL_ID", "").strip()
-        if not env_vi_model and pathlib.Path(r"E:\amadeus-tts\qwen_vi_17b").is_dir():
-            env_vi_model = r"E:\amadeus-tts\qwen_vi_17b"
-        self.vi_model_id = env_vi_model
+        env_lora = os.environ.get("TTS_VI_LORA_DIR", "").strip()
+        if not env_lora and pathlib.Path(r"E:\amadeus-tts\vi_lora\adapter\adapter_model.safetensors").is_file():
+            env_lora = r"E:\amadeus-tts\vi_lora\adapter"
+        self.vi_lora_dir = env_lora
+        self.vi_lora_scale = float(os.environ.get("TTS_VI_LORA_SCALE", "0.65"))
 
-        self._vi_ref_audio = (
-            os.environ.get("TTS_VI_REF_AUDIO", "").strip()
-            or (r"E:\amadeus-tts\vi_ref\kurisu_ref.wav" if pathlib.Path(r"E:\amadeus-tts\vi_ref\kurisu_ref.wav").is_file() else "")
-        )
         self._model = None
-        self._vi_model = None
-        self._vi_prompt = None
         self._load_lock = threading.Lock()
         self._gpu_lock = threading.Lock()
         self._synthesizing = False
         self.quant_mode = "unloaded"
-        self.vi_quant_mode = "unloaded"
+        self.vi_lora_merged = False
         self.last_unload_reason = ""
 
     @property
-    def has_vi_qwen(self) -> bool:
-        return bool(
-            self.vi_model_id
-            and self._vi_ref_audio
-            and pathlib.Path(self.vi_model_id).is_dir()
-            and pathlib.Path(self._vi_ref_audio).is_file()
-        )
-
-    @property
-    def vi_loaded(self) -> bool:
-        return self._vi_model is not None
+    def has_vi_lora(self) -> bool:
+        if not self.vi_lora_dir:
+            return False
+        d = pathlib.Path(self.vi_lora_dir)
+        return (d / "adapter_model.safetensors").is_file() and (d / "adapter_config.json").is_file()
 
     @property
     def vi_mode(self) -> str:
-        return "qwen3_tts_vi_17b" if self.has_vi_qwen else "none"
+        return f"qwen3_kurisu_vi_lora_{self.vi_lora_scale:.2f}" if self.has_vi_lora else "qwen3_kurisu_only"
+
+    @property
+    def vi_loaded(self) -> bool:
+        return self._model is not None and self.vi_lora_merged
 
     @property
     def is_loaded(self) -> bool:
-        return self._model is not None or self._vi_model is not None
+        return self._model is not None
 
     @property
     def is_busy(self) -> bool:
@@ -282,43 +275,23 @@ class LocalQwen3Backend(BaseTTSBackend):
         except Exception:
             pass
 
-    def _unload_jp_locked(self, reason: str = "manual") -> bool:
-        if self._model is None:
-            return False
-        model_ref = self._model
-        self._model = None
-        self.quant_mode = "unloaded"
-        del model_ref
-        self._release_cuda_cache()
-        print(f"[Amadeus TTS] Unloaded Qwen3-TTS JP/EN from VRAM (reason={reason})", flush=True)
-        return True
-
-    def _unload_vi_locked(self, reason: str = "manual") -> bool:
-        if self._vi_model is None:
-            return False
-        model_ref = self._vi_model
-        self._vi_model = None
-        self._vi_prompt = None
-        self.vi_quant_mode = "unloaded"
-        del model_ref
-        self._release_cuda_cache()
-        print(f"[Amadeus TTS] Unloaded Qwen3-TTS VI from VRAM (reason={reason})", flush=True)
-        return True
-
     def unload(self, reason: str = "manual") -> bool:
-        """Release all model weights (JP/EN & VI) and CUDA cache safely when idle or gaming."""
+        """Release unified Qwen3-TTS model weights and CUDA cache safely when idle or gaming."""
         with self._load_lock:
             with self._gpu_lock:
                 self.last_unload_reason = reason
-                u1 = self._unload_jp_locked(reason=reason)
-                u2 = self._unload_vi_locked(reason=reason)
-                if not u1:
+                if self._model is None:
                     self.quant_mode = "unloaded"
-                if not u2:
-                    self.vi_quant_mode = "unloaded"
-                if u1 or u2:
-                    self._release_cuda_cache()
-                return bool(u1 or u2)
+                    self.vi_lora_merged = False
+                    return False
+                model_ref = self._model
+                self._model = None
+                self.quant_mode = "unloaded"
+                self.vi_lora_merged = False
+                del model_ref
+                self._release_cuda_cache()
+                print(f"[Amadeus TTS] Unloaded local model from VRAM (reason={reason})", flush=True)
+                return True
 
     @staticmethod
     def _quantize_linear_4bit(mod) -> int:
@@ -350,50 +323,39 @@ class LocalQwen3Backend(BaseTTSBackend):
                 count += LocalQwen3Backend._quantize_linear_4bit(child)
         return count
 
-    @classmethod
-    def _load_qwen_model(cls, model_path: str) -> tuple[object, str]:
+    @staticmethod
+    def _merge_vi_lora_cpu(qwen_model, lora_dir: str, scale: float) -> int:
+        """Task-arithmetic merge of Vietnamese LoRA (W_kurisu + scale * dW_vi) in fp32 on CPU before 4-bit quant."""
         import torch
-        from qwen_tts import Qwen3TTSModel
+        from safetensors.torch import load_file
 
-        use_cuda = torch.cuda.is_available()
-        if not use_cuda:
-            m = Qwen3TTSModel.from_pretrained(model_path, device_map="cpu", dtype=torch.float32)
-            return m, "cpu_fp32"
+        d = pathlib.Path(lora_dir)
+        cfg = json.loads((d / "adapter_config.json").read_text(encoding="utf-8"))
+        base_scale = float(cfg.get("lora_alpha", 64.0)) / float(cfg.get("r", 32.0))
+        eff_scale = base_scale * float(scale)
+        lora_sd = load_file(str(d / "adapter_model.safetensors"), device="cpu")
 
-        props = torch.cuda.get_device_properties(0)
-        vram_gb = props.total_memory / (1024 ** 3)
-        major, _ = torch.cuda.get_device_capability(0)
-        force_4bit = os.environ.get("TTS_FORCE_4BIT", "").strip().lower() in ("1", "true", "yes")
-        disable_4bit = os.environ.get("TTS_DISABLE_4BIT", "").strip().lower() in ("1", "true", "yes")
+        pairs: dict[str, dict[str, torch.Tensor]] = {}
+        for k, v in lora_sd.items():
+            clean = k[len("base_model.model."):] if k.startswith("base_model.model.") else k
+            if clean.endswith(".lora_A.weight"):
+                pairs.setdefault(clean[:-len(".lora_A.weight")], {})["A"] = v
+            elif clean.endswith(".lora_B.weight"):
+                pairs.setdefault(clean[:-len(".lora_B.weight")], {})["B"] = v
 
-        if (force_4bit or vram_gb <= 6.5) and not disable_4bit:
-            try:
-                m = Qwen3TTSModel.from_pretrained(
-                    model_path,
-                    device_map="cpu",
-                    dtype=torch.float16,
-                    attn_implementation="sdpa",
-                )
-                cls._quantize_linear_4bit(m.model.talker.model.layers)
-                m.model.to("cuda:0")
-                if hasattr(m.model, "speech_tokenizer") and m.model.speech_tokenizer is not None:
-                    m.model.speech_tokenizer.model.to("cuda:0")
-                    m.model.speech_tokenizer.device = torch.device("cuda:0")
-                m.device = torch.device("cuda:0")
-                gc.collect()
-                torch.cuda.empty_cache()
-                return m, "cuda_4bit_nf4"
-            except Exception:
-                torch.cuda.empty_cache()
-
-        dtype = torch.bfloat16 if major >= 8 else torch.float16
-        m = Qwen3TTSModel.from_pretrained(
-            model_path,
-            device_map="cuda:0",
-            dtype=dtype,
-            attn_implementation="sdpa",
-        )
-        return m, ("cuda_bf16" if major >= 8 else "cuda_fp16")
+        named_mods = dict(qwen_model.model.named_modules())
+        merged = 0
+        for mod_path, ab in pairs.items():
+            if "A" not in ab or "B" not in ab:
+                continue
+            mod = named_mods.get(mod_path)
+            if mod is None or not hasattr(mod, "weight"):
+                continue
+            delta = (ab["B"].float() @ ab["A"].float()) * eff_scale
+            mod.weight.data = (mod.weight.data.float() + delta).to(mod.weight.data.dtype)
+            merged += 1
+        del lora_sd, pairs
+        return merged
 
     def _ensure_loaded(self):
         if self._model is not None:
@@ -401,88 +363,80 @@ class LocalQwen3Backend(BaseTTSBackend):
         with self._load_lock:
             if self._model is not None:
                 return
-            # On 4-6 GB GPUs, keep only 1 Qwen3-TTS 1.7B model resident at a time
-            with self._gpu_lock:
-                self._unload_vi_locked(reason="swap_to_jp_en")
-                self._model, self.quant_mode = self._load_qwen_model(self.model_id)
+            import torch
+            from qwen_tts import Qwen3TTSModel
 
-    def _ensure_vi_loaded(self):
-        if self._vi_model is not None and self._vi_prompt is not None:
-            return
-        if not self.has_vi_qwen:
-            raise RuntimeError(
-                f"Vietnamese Qwen3-TTS model or reference audio missing "
-                f"(model={self.vi_model_id!r}, ref={self._vi_ref_audio!r})"
-            )
-        with self._load_lock:
-            if self._vi_model is not None and self._vi_prompt is not None:
+            use_cuda = torch.cuda.is_available()
+            lora_ready = self.has_vi_lora and self.vi_lora_scale > 0.0
+
+            if not use_cuda:
+                m = Qwen3TTSModel.from_pretrained(self.model_id, device_map="cpu", dtype=torch.float32)
+                if lora_ready:
+                    n = self._merge_vi_lora_cpu(m, self.vi_lora_dir, self.vi_lora_scale)
+                    self.vi_lora_merged = n > 0
+                self._model = m
+                self.quant_mode = "cpu_fp32"
                 return
-            with self._gpu_lock:
-                self._unload_jp_locked(reason="swap_to_vi")
-                m, qmode = self._load_qwen_model(self.vi_model_id)
-                prompt = m.create_voice_clone_prompt(
-                    ref_audio=self._vi_ref_audio,
-                    ref_text=None,
-                    x_vector_only_mode=True,
-                )
-                self._vi_model = m
-                self._vi_prompt = prompt
-                self.vi_quant_mode = qmode
-            print(
-                f"[Amadeus TTS] Local Qwen3-TTS VI ready ({self.vi_quant_mode}, 1-stage x-vector Kurisu clone) "
-                f"from {self.vi_model_id}",
-                flush=True,
+
+            props = torch.cuda.get_device_properties(0)
+            vram_gb = props.total_memory / (1024 ** 3)
+            major, _ = torch.cuda.get_device_capability(0)
+            force_4bit = os.environ.get("TTS_FORCE_4BIT", "").strip().lower() in ("1", "true", "yes")
+            disable_4bit = os.environ.get("TTS_DISABLE_4BIT", "").strip().lower() in ("1", "true", "yes")
+
+            if (force_4bit or vram_gb <= 6.5) and not disable_4bit:
+                try:
+                    m = Qwen3TTSModel.from_pretrained(
+                        self.model_id,
+                        device_map="cpu",
+                        dtype=torch.float16,
+                        attn_implementation="sdpa",
+                    )
+                    if lora_ready:
+                        n = self._merge_vi_lora_cpu(m, self.vi_lora_dir, self.vi_lora_scale)
+                        self.vi_lora_merged = n > 0
+                        print(f"[Amadeus TTS] Merged Vietnamese LoRA ({n} layers, scale={self.vi_lora_scale})", flush=True)
+                    self._quantize_linear_4bit(m.model.talker.model.layers)
+                    m.model.to("cuda:0")
+                    if hasattr(m.model, "speech_tokenizer") and m.model.speech_tokenizer is not None:
+                        m.model.speech_tokenizer.model.to("cuda:0")
+                        m.model.speech_tokenizer.device = torch.device("cuda:0")
+                    m.device = torch.device("cuda:0")
+                    self._model = m
+                    self.quant_mode = "cuda_4bit_nf4"
+                    self._release_cuda_cache()
+                    return
+                except Exception:
+                    self._release_cuda_cache()
+
+            dtype = torch.bfloat16 if major >= 8 else torch.float16
+            m = Qwen3TTSModel.from_pretrained(
+                self.model_id,
+                device_map="cpu" if lora_ready else "cuda:0",
+                dtype=dtype,
+                attn_implementation="sdpa",
             )
+            if lora_ready:
+                n = self._merge_vi_lora_cpu(m, self.vi_lora_dir, self.vi_lora_scale)
+                self.vi_lora_merged = n > 0
+                m.model.to("cuda:0")
+                if hasattr(m.model, "speech_tokenizer") and m.model.speech_tokenizer is not None:
+                    m.model.speech_tokenizer.model.to("cuda:0")
+                    m.model.speech_tokenizer.device = torch.device("cuda:0")
+                m.device = torch.device("cuda:0")
+            self._model = m
+            self.quant_mode = "cuda_bf16" if major >= 8 else "cuda_fp16"
 
     def warmup(self) -> None:
         try:
             self._ensure_loaded()
-            print(f"[Amadeus TTS] Local model ready ({self.quant_mode}) from {self.model_id}", flush=True)
+            print(
+                f"[Amadeus TTS] Unified local model ready ({self.quant_mode}, vi_lora={self.vi_lora_merged}) "
+                f"from {self.model_id}",
+                flush=True,
+            )
         except Exception as exc:
             print(f"[Amadeus TTS] Local warmup failed: {exc}", flush=True)
-
-    @staticmethod
-    def _apply_phone_eq(wav, sr: int):
-        """Subtle Steins;Gate 0 Amadeus telephone bandpass EQ (300 Hz - 3.6 kHz) for 'phone' speaker."""
-        try:
-            import numpy as np
-            import scipy.signal as sig
-
-            arr = np.asarray(wav, dtype=np.float32)
-            sos = sig.butter(4, [300.0, min(3600.0, sr * 0.45)], btype="bandpass", fs=sr, output="sos")
-            filtered = sig.sosfiltfilt(sos, arr).astype(np.float32)
-            peak = float(np.max(np.abs(filtered))) if filtered.size else 0.0
-            if peak > 1e-4:
-                filtered = filtered * min(1.8, 0.88 / peak)
-            return filtered
-        except Exception:
-            return wav
-
-    def _synthesize_vietnamese(self, text: str, speaker: str = "kurisu") -> tuple[bytes, str]:
-        import soundfile as sf
-
-        self._ensure_vi_loaded()
-        spk = normalize_speaker(speaker)
-        max_new_tokens = min(420, 96 + 3 * len(text))
-        with self._gpu_lock:
-            self._synthesizing = True
-            try:
-                wavs, sr = self._vi_model.generate_voice_clone(
-                    text=text,
-                    language="Auto",
-                    voice_clone_prompt=self._vi_prompt,
-                    non_streaming_mode=True,
-                    max_new_tokens=max_new_tokens,
-                )
-            finally:
-                self._synthesizing = False
-
-        wav_out = wavs[0]
-        if spk == "phone":
-            wav_out = self._apply_phone_eq(wav_out, sr)
-        buf = io.BytesIO()
-        sf.write(buf, wav_out, sr, format="WAV", subtype="PCM_16")
-        return shrink_wav_if_needed(buf.getvalue(), "audio/wav")
 
     def synthesize(self, text: str, speaker: str = "kurisu", language: str = "Japanese") -> tuple[bytes, str]:
         import soundfile as sf
@@ -496,18 +450,18 @@ class LocalQwen3Backend(BaseTTSBackend):
             else:
                 lang = "English"
 
-        if lang == "Vietnamese":
-            return self._synthesize_vietnamese(text=text, speaker=speaker)
+        # Unified Kurisu + Vietnamese LoRA model uses language="Auto" for Vietnamese
+        model_lang = "Auto" if lang == "Vietnamese" else lang
 
         self._ensure_loaded()
-        max_new_tokens = min(512, 64 + 4 * len(text))
+        max_new_tokens = min(512, 80 + 4 * len(text))
         with self._gpu_lock:
             self._synthesizing = True
             try:
                 wavs, sr = self._model.generate_custom_voice(
                     text=text,
                     speaker=speaker,
-                    language=lang,
+                    language=model_lang,
                     non_streaming_mode=True,
                     max_new_tokens=max_new_tokens,
                 )
