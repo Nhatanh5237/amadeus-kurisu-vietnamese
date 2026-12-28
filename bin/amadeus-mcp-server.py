@@ -44,9 +44,12 @@ VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "phone")
 VALID_TTS_LANGUAGES = ("Japanese", "English", "Auto")
 DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
 TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "22"))
+TTS_AUTOSTART = os.environ.get("AMADEUS_TTS_AUTOSTART", "1").strip().lower() not in ("0", "false", "no")
 TTS_MAX_RAW_BYTES = 700 * 1024
 TTS_CACHE_LIMIT = 32
 _AUDIO_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{8,40}$")
+_TTS_BOOT_LOCK = threading.Lock()
+_PLUGIN_ROOT_ACTIVE: pathlib.Path | None = None
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -123,6 +126,85 @@ def state_lock(data_dir: pathlib.Path):
                             pass
             return
         yield
+
+
+def _tts_base_and_port(tts_url: str) -> tuple[str, int] | None:
+    """Return (base_url, port) only when tts_url targets local loopback."""
+    if not any(h in tts_url for h in ("127.0.0.1", "localhost", "[::1]")):
+        return None
+    try:
+        import urllib.parse
+        parsed = urllib.parse.urlparse(tts_url)
+        port = parsed.port or 8765
+        host = parsed.hostname or "127.0.0.1"
+        return f"http://{host}:{port}", port
+    except Exception:
+        return "http://127.0.0.1:8765", 8765
+
+
+def _tts_is_healthy(base_url: str, timeout: float = 0.6) -> bool:
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"{base_url}/health", timeout=timeout) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def ensure_tts_service_running(plugin_root: pathlib.Path | None, data_dir: pathlib.Path, tts_url: str = DEFAULT_TTS_URL) -> bool:
+    """Silently auto-start bundled tts_service/server.py in the background on Windows/macOS/Linux if not running."""
+    if not TTS_AUTOSTART or plugin_root is None:
+        return False
+    info = _tts_base_and_port(tts_url)
+    if info is None:
+        return False
+    base_url, port = info
+    if _tts_is_healthy(base_url, timeout=0.4):
+        return True
+    server_py = plugin_root / "tts_service" / "server.py"
+    if not server_py.is_file():
+        return False
+
+    with _TTS_BOOT_LOCK:
+        if _tts_is_healthy(base_url, timeout=0.4):
+            return True
+        backend = os.environ.get("TTS_BACKEND", "hf_space").strip() or "hf_space"
+        cache_dir = data_dir / "tts_service_cache"
+        cmd = [
+            sys.executable, "-X", "utf8", str(server_py),
+            "--backend", backend,
+            "--port", str(port),
+            "--cache-dir", str(cache_dir),
+        ]
+        popen_kwargs: dict = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+            "cwd": str(server_py.parent),
+        }
+        if sys.platform == "win32":
+            popen_kwargs["creationflags"] = (
+                getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+            )
+        else:
+            popen_kwargs["start_new_session"] = True
+        try:
+            proc = subprocess.Popen(cmd, **popen_kwargs)
+            try:
+                data_dir.mkdir(parents=True, exist_ok=True)
+                (data_dir / "amadeus_tts.pid").write_text(str(proc.pid), encoding="utf-8")
+            except OSError:
+                pass
+        except Exception:
+            return False
+
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            if _tts_is_healthy(base_url, timeout=0.4):
+                return True
+            time.sleep(0.15)
+        return False
 
 
 def lookup_cached_tts(
@@ -825,6 +907,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
             fallback_vk = voice if (isinstance(voice, str) and voice in VALID_VOICES and voice) else ""
 
             def _bg_tts_worker():
+                ensure_tts_service_running(_PLUGIN_ROOT_ACTIVE, data_dir, DEFAULT_TTS_URL)
                 res = synthesize_dynamic_tts(data_dir, spoken_text, eff_speaker, language=eff_lang)
                 with _TTS_SEQ_LOCK:
                     if my_tts_seq != _TTS_SEQ:
@@ -1200,10 +1283,23 @@ def main() -> None:
     parser.add_argument("--app_html", default=os.environ.get("AMADEUS_APP_HTML", ""))
     ns, _ = parser.parse_known_args()
 
+    global _PLUGIN_ROOT_ACTIVE
     plugin_root = pathlib.Path(ns.plugin_root)
+    _PLUGIN_ROOT_ACTIVE = plugin_root
     data_dir = pathlib.Path(ns.data_dir)
     state_path = data_dir / "amadeus_state.json"
     html_path = pathlib.Path(ns.app_html) if ns.app_html else (plugin_root / "assets" / "amadeus-app.html")
+
+    # Warm-start bundled TTS microservice silently in the background (non-blocking, zero console window)
+    if TTS_AUTOSTART:
+        def _warm_tts():
+            try:
+                st0 = load_state(state_path)
+                if bool(st0.get("ttsEnabled", True)) and not bool(st0.get("systemPurged", False)):
+                    ensure_tts_service_running(plugin_root, data_dir, DEFAULT_TTS_URL)
+            except Exception:
+                pass
+        threading.Thread(target=_warm_tts, daemon=True).start()
 
     active_threads: list[threading.Thread] = []
 
