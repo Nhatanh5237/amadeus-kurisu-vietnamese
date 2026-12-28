@@ -243,10 +243,11 @@ class LocalQwen3Backend(BaseTTSBackend):
             os.environ.get("TTS_RVC_RMVPE", "").strip()
             or (r"E:\amadeus-tts\rvc\assets\rmvpe.pt" if pathlib.Path(r"E:\amadeus-tts\rvc\assets\rmvpe.pt").is_file() else "")
         )
-        self._rvc_f0_up_key = float(os.environ.get("TTS_RVC_F0_UP_KEY", "0.0"))
-        self._rvc_index_rate = float(os.environ.get("TTS_RVC_INDEX_RATE", "0.75"))
-        self._rvc_protect = float(os.environ.get("TTS_RVC_PROTECT", "0.33"))
-        self._rvc_rms_mix = float(os.environ.get("TTS_RVC_RMS_MIX", "0.25"))
+        self._rvc_base_voice = os.environ.get("TTS_VI_RVC_BASE_VOICE", "Quỳnh Anh").strip() or "Quỳnh Anh"
+        self._rvc_f0_up_key = float(os.environ.get("TTS_RVC_F0_UP_KEY", "1.5"))
+        self._rvc_index_rate = float(os.environ.get("TTS_RVC_INDEX_RATE", "0.45"))
+        self._rvc_protect = float(os.environ.get("TTS_RVC_PROTECT", "0.40"))
+        self._rvc_rms_mix = float(os.environ.get("TTS_RVC_RMS_MIX", "0.10"))
         self._synthesizing = False
         self.quant_mode = "unloaded"
         self.last_unload_reason = ""
@@ -464,13 +465,13 @@ class LocalQwen3Backend(BaseTTSBackend):
         with self._load_lock:
             if self._rvc is not None and self._rvc.is_loaded:
                 return
-            # On 4 GB GPUs (GTX 1650), free Qwen3-TTS if available VRAM < 950 MiB before loading RVC
+            # On 4 GB GPUs (GTX 1650), free Qwen3-TTS if available VRAM < 1300 MiB before loading fp32 RVC
             try:
                 import torch
 
                 if torch.cuda.is_available() and self._model is not None:
                     free_b, _ = torch.cuda.mem_get_info()
-                    if free_b < 950 * 1024 * 1024:
+                    if free_b < 1300 * 1024 * 1024:
                         with self._gpu_lock:
                             self._unload_qwen_locked(reason="swap_to_rvc")
             except Exception:
@@ -507,8 +508,8 @@ class LocalQwen3Backend(BaseTTSBackend):
             self._synthesizing = True
             try:
                 if use_rvc:
-                    # Pure Trúc Ly gives the cleanest Vietnamese prosody & articulation for RVC Kurisu conversion
-                    wav = self._vieneu.infer(text=text, voice="Trúc Ly")
+                    # Expressive natural Vietnamese voice (Quỳnh Anh, ~239 Hz) gives warm human prosody for RVC Kurisu
+                    wav = self._vieneu.infer(text=text, voice=self._rvc_base_voice)
                 elif spk == "kurisu" and ref_path is not None and ref_path.is_file():
                     wav = self._vieneu.infer(text=text, ref_audio=str(ref_path), denoise=False)
                 elif spk == "phone":

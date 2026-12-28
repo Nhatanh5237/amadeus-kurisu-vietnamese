@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import math
+import os
 import pathlib
 import threading
 from typing import Optional
@@ -744,7 +745,16 @@ class RVCConverter:
                 return
             use_cuda = (self.req_device == "cuda") or (self.req_device == "auto" and torch.cuda.is_available())
             self.device = torch.device("cuda:0" if use_cuda else "cpu")
-            self.is_half = use_cuda
+            # Official RVC rule: disable fp16 on NVIDIA GTX 16xx (1650/1660) to eliminate Turing fp16 vocoder artifacts
+            force_fp32 = os.environ.get("TTS_RVC_FP32", "").strip().lower() in ("1", "true", "yes")
+            is_gtx16 = False
+            if use_cuda:
+                try:
+                    gpu_name = torch.cuda.get_device_name(0).upper()
+                    is_gtx16 = ("16" in gpu_name) and ("V100" not in gpu_name)
+                except Exception:
+                    is_gtx16 = True
+            self.is_half = bool(use_cuda and not is_gtx16 and not force_fp32)
 
             from transformers import HubertModel
 
@@ -840,10 +850,10 @@ class RVCConverter:
         self,
         audio: np.ndarray,
         sr: int,
-        f0_up_key: float = 0.0,
-        index_rate: float = 0.55,
-        protect: float = 0.35,
-        rms_mix_rate: float = 0.25,
+        f0_up_key: float = 1.5,
+        index_rate: float = 0.45,
+        protect: float = 0.40,
+        rms_mix_rate: float = 0.10,
         sid: int = 0,
     ) -> tuple[np.ndarray, int]:
         """Convert input mono audio into target RVC v2 speaker voice, returning (float32_wav, tgt_sr)."""
@@ -869,8 +879,12 @@ class RVCConverter:
         wav_pad = np.pad(wav_16k, (pad_16k, pad_16k), mode="reflect")
 
         with self._lock:
-            # 1. Extract RMVPE F0 (10ms hop -> 100 Hz)
+            # 1. Extract RMVPE F0 (10ms hop -> 100 Hz) with light median smoothing
             f0 = self.rmvpe.infer_from_audio(wav_pad, thred=0.03)
+            if f0.size >= 3:
+                f0_med = sig.medfilt(f0, kernel_size=3)
+                voiced_mask = (f0 > 0) & (f0_med > 0)
+                f0 = np.where(voiced_mask, f0_med, f0)
             if f0_up_key != 0.0:
                 f0 = f0 * (2.0 ** (float(f0_up_key) / 12.0))
             pitch = self._f0_to_coarse(f0)
