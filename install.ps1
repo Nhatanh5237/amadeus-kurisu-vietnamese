@@ -18,6 +18,17 @@ if (-not $PythonCmd) {
 
 New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 
+# Stop any running local TTS daemon holding a lock on tts_service/ before updating files
+$TtsPidFile = Join-Path $env:USERPROFILE ".gemini\antigravity\plugin_data\steins-gate\amadeus_tts.pid"
+if (Test-Path $TtsPidFile) {
+    $oldPid = (Get-Content -Raw -Encoding UTF8 $TtsPidFile).Trim()
+    if ($oldPid -match '^\d+$') {
+        Stop-Process -Id ([int]$oldPid) -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 400
+    }
+    Remove-Item -Force -ErrorAction SilentlyContinue $TtsPidFile
+}
+
 $Items = @("plugin.json", "mcp_config.json", "hooks.json", "assets", "bin", "hooks", "skills", "themes", "tts_service")
 foreach ($item in $Items) {
     $src = Join-Path $RepoDir $item

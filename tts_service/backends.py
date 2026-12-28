@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import io
 import json
 import os
@@ -225,7 +226,43 @@ class LocalQwen3Backend(BaseTTSBackend):
         self._model = None
         self._load_lock = threading.Lock()
         self._gpu_lock = threading.Lock()
+        self._synthesizing = False
         self.quant_mode = "unloaded"
+        self.last_unload_reason = ""
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._model is not None
+
+    @property
+    def is_busy(self) -> bool:
+        return self._synthesizing
+
+    def unload(self, reason: str = "manual") -> bool:
+        """Release model weights and CUDA cache from GPU VRAM safely when idle."""
+        with self._load_lock:
+            with self._gpu_lock:
+                self.last_unload_reason = reason
+                if self._model is None:
+                    self.quant_mode = "unloaded"
+                    return False
+                model_ref = self._model
+                self._model = None
+                self.quant_mode = "unloaded"
+                del model_ref
+                gc.collect()
+                try:
+                    import torch
+
+                    if torch.cuda.is_available():
+                        torch.cuda.synchronize()
+                        torch.cuda.empty_cache()
+                        if hasattr(torch.cuda, "ipc_collect"):
+                            torch.cuda.ipc_collect()
+                except Exception:
+                    pass
+                print(f"[Amadeus TTS] Unloaded local model from VRAM (reason={reason})", flush=True)
+                return True
 
     @staticmethod
     def _quantize_linear_4bit(mod) -> int:
@@ -294,6 +331,8 @@ class LocalQwen3Backend(BaseTTSBackend):
                     m.device = torch.device("cuda:0")
                     self._model = m
                     self.quant_mode = "cuda_4bit_nf4"
+                    gc.collect()
+                    torch.cuda.empty_cache()
                     return
                 except Exception:
                     torch.cuda.empty_cache()
@@ -323,13 +362,17 @@ class LocalQwen3Backend(BaseTTSBackend):
             lang = "Japanese" if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", text) else "English"
         max_new_tokens = min(512, 64 + 4 * len(text))
         with self._gpu_lock:
-            wavs, sr = self._model.generate_custom_voice(
-                text=text,
-                speaker=speaker,
-                language=lang,
-                non_streaming_mode=True,
-                max_new_tokens=max_new_tokens,
-            )
+            self._synthesizing = True
+            try:
+                wavs, sr = self._model.generate_custom_voice(
+                    text=text,
+                    speaker=speaker,
+                    language=lang,
+                    non_streaming_mode=True,
+                    max_new_tokens=max_new_tokens,
+                )
+            finally:
+                self._synthesizing = False
         buf = io.BytesIO()
         sf.write(buf, wavs[0], sr, format="WAV", subtype="PCM_16")
         return shrink_wav_if_needed(buf.getvalue(), "audio/wav")

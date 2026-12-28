@@ -43,13 +43,15 @@ SERVER_INFO = {"name": "amadeus", "version": "7.0.0"}
 VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "phone")
 VALID_TTS_LANGUAGES = ("Japanese", "English", "Auto")
 DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
-TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "45"))
+TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "60"))
 TTS_AUTOSTART = os.environ.get("AMADEUS_TTS_AUTOSTART", "1").strip().lower() not in ("0", "false", "no")
 TTS_MAX_RAW_BYTES = 700 * 1024
 TTS_CACHE_LIMIT = 32
 _AUDIO_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{8,40}$")
 _TTS_BOOT_LOCK = threading.Lock()
 _PLUGIN_ROOT_ACTIVE: pathlib.Path | None = None
+_GAME_GUARD_FN = None
+_GAME_GUARD_LOADED = False
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -151,9 +153,101 @@ def _tts_is_healthy(base_url: str, timeout: float = 0.6) -> bool:
         return False
 
 
+def _detect_running_game(plugin_root: pathlib.Path | None = None) -> str | None:
+    """Fast (<2ms) zero-dependency Windows heavy-game check via tts_service/game_guard.py."""
+    global _GAME_GUARD_FN, _GAME_GUARD_LOADED
+    if not _GAME_GUARD_LOADED:
+        _GAME_GUARD_LOADED = True
+        root = plugin_root or _PLUGIN_ROOT_ACTIVE
+        if root is not None:
+            guard_py = root / "tts_service" / "game_guard.py"
+            if guard_py.is_file():
+                try:
+                    import importlib.util
+                    spec = importlib.util.spec_from_file_location("_amadeus_game_guard", str(guard_py))
+                    if spec and spec.loader:
+                        mod = importlib.util.module_from_spec(spec)
+                        spec.loader.exec_module(mod)
+                        _GAME_GUARD_FN = getattr(mod, "detect_running_game", None)
+                except Exception:
+                    _GAME_GUARD_FN = None
+    if callable(_GAME_GUARD_FN):
+        try:
+            return _GAME_GUARD_FN()
+        except Exception:
+            return None
+    return None
+
+
+def stop_tts_service(data_dir: pathlib.Path, tts_url: str = DEFAULT_TTS_URL, reason: str = "manual") -> bool:
+    """Cleanly stop the local TTS microservice to release 100% of GPU VRAM and RAM."""
+    info = _tts_base_and_port(tts_url)
+    stopped = False
+    if info is not None:
+        base_url, _ = info
+        try:
+            payload = json.dumps({"reason": reason}).encode("utf-8")
+            req = urllib.request.Request(
+                f"{base_url}/shutdown",
+                data=payload,
+                headers={"Content-Type": "application/json", "User-Agent": "Amadeus-MCP/7.0"},
+                method="POST",
+            )
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(req, timeout=1.8) as resp:
+                if resp.status == 200:
+                    stopped = True
+        except Exception:
+            pass
+
+        # Wait briefly for graceful VRAM unload & exit
+        if stopped:
+            deadline = time.monotonic() + 2.5
+            while time.monotonic() < deadline:
+                if not _tts_is_healthy(base_url, timeout=0.3):
+                    break
+                time.sleep(0.15)
+
+    # Fallback: terminate recorded PID if local server is still alive (e.g., legacy instance without /shutdown)
+    pid_file = data_dir / "amadeus_tts.pid"
+    if pid_file.is_file():
+        still_up = bool(info is not None and _tts_is_healthy(info[0], timeout=0.35))
+        try:
+            old_pid = int(pid_file.read_text(encoding="utf-8").strip())
+        except Exception:
+            old_pid = 0
+        if still_up and old_pid > 1:
+            try:
+                if sys.platform == "win32":
+                    subprocess.run(
+                        ["taskkill", "/PID", str(old_pid), "/F"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=3.0,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+                    )
+                else:
+                    os.kill(old_pid, signal.SIGTERM)
+                stopped = True
+            except Exception:
+                pass
+        if not (info is not None and _tts_is_healthy(info[0], timeout=0.3)):
+            try:
+                pid_file.unlink(missing_ok=True)
+            except OSError:
+                pass
+    return stopped
+
+
 def ensure_tts_service_running(plugin_root: pathlib.Path | None, data_dir: pathlib.Path, tts_url: str = DEFAULT_TTS_URL) -> bool:
     """Silently auto-start bundled tts_service/server.py in the background on Windows/macOS/Linux if not running."""
     if not TTS_AUTOSTART or plugin_root is None:
+        return False
+    running_game = _detect_running_game(plugin_root)
+    if running_game:
+        # Never spin up GPU TTS while a heavy game is active; stop existing instance if still resident
+        if _tts_base_and_port(tts_url) and _tts_is_healthy(_tts_base_and_port(tts_url)[0], timeout=0.3):
+            stop_tts_service(data_dir, tts_url, reason=f"game:{running_game}")
         return False
     info = _tts_base_and_port(tts_url)
     if info is None:
@@ -181,11 +275,13 @@ def ensure_tts_service_running(plugin_root: pathlib.Path | None, data_dir: pathl
         backend = explicit_backend or ("local" if use_local_env else "hf_space")
         py_exec = str(local_py) if use_local_env else sys.executable
         cache_dir = data_dir / "tts_service_cache"
+        pid_file = data_dir / "amadeus_tts.pid"
         cmd = [
             py_exec, "-X", "utf8", str(server_py),
             "--backend", backend,
             "--port", str(port),
             "--cache-dir", str(cache_dir),
+            "--pid-file", str(pid_file),
         ]
         child_env = os.environ.copy()
         if use_local_env:
@@ -451,6 +547,7 @@ def default_state() -> dict:
         "hookSoundEnabled": False,
         "dndEnabled": False,
         "ecoMode": False,
+        "gameMode": False,
         "ttsEnabled": True,
         "ttsSpeaker": "kurisu",
         "ttsLanguage": "Japanese",
@@ -505,6 +602,7 @@ def load_state(state_path: pathlib.Path) -> dict:
     st["autoCallEnabled"] = bool(st.get("autoCallEnabled", True))
     st["dndEnabled"] = bool(st.get("dndEnabled", False))
     st["ecoMode"] = bool(st.get("ecoMode", False))
+    st["gameMode"] = bool(st.get("gameMode", False))
     st["ttsEnabled"] = bool(st.get("ttsEnabled", True))
     if str(st.get("ttsSpeaker") or "").lower() not in VALID_TTS_SPEAKERS:
         st["ttsSpeaker"] = "kurisu"
@@ -744,11 +842,12 @@ def build_tools_list() -> list:
                         "enum": [
                             "poll", "interact", "settings", "pomodoro_complete",
                             "clear_log", "trigger_call", "resolve_call", "stop_audio",
-                            "purge_memory", "reinit_system", "get_tts_audio",
+                            "purge_memory", "reinit_system", "get_tts_audio", "unload_vram",
                         ],
                     },
                     "ttsAudioId": {"type": "string"},
                     "ttsEnabled": {"type": "boolean"},
+                    "gameMode": {"type": "boolean"},
                     "ttsSpeaker": {"type": "string"},
                     "ttsLanguage": {"type": "string"},
                     "clientId": {"type": "string"},
@@ -813,6 +912,14 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
         eff_speaker = req_speaker if req_speaker in VALID_TTS_SPEAKERS else (
             "phone" if trigger_call else str(pre_state.get("ttsSpeaker") or "kurisu")
         )
+        in_game_mode = bool(pre_state.get("gameMode", False))
+        running_game = _detect_running_game(_PLUGIN_ROOT_ACTIVE)
+        if running_game:
+            threading.Thread(
+                target=stop_tts_service,
+                args=(data_dir, DEFAULT_TTS_URL, f"game:{running_game}"),
+                daemon=True,
+            ).start()
         want_tts = bool(
             spoken_text
             and not pre_state.get("systemPurged")
@@ -820,7 +927,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
             and not trigger_call
         )
         cached_tts = lookup_cached_tts(data_dir, spoken_text, eff_speaker, eff_lang) if want_tts else None
-        async_tts_pending = bool(want_tts and cached_tts is None)
+        async_tts_pending = bool(want_tts and cached_tts is None and not in_game_mode and not running_game)
 
         with _TTS_SEQ_LOCK:
             _TTS_SEQ += 1
@@ -1081,6 +1188,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     "hookSoundEnabled": state.get("hookSoundEnabled", False),
                     "dndEnabled": state.get("dndEnabled", False),
                     "ecoMode": state.get("ecoMode", False),
+                    "gameMode": state.get("gameMode", False),
                     "autoCallEnabled": state.get("autoCallEnabled", True),
                     "workMode": state.get("workMode", False),
                     "activeClientId": client_id or state.get("activeClientId", ""),
@@ -1155,6 +1263,22 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     "structuredContent": out,
                 }
 
+            if action == "unload_vram":
+                threading.Thread(
+                    target=stop_tts_service,
+                    args=(data_dir, DEFAULT_TTS_URL, "manual_unload"),
+                    daemon=True,
+                ).start()
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": "SYS", "msg": "Đã xả sạch VRAM Local TTS (0 MB) để nhường GPU."})
+                state["log"] = log[-24:]
+                state["updatedAt"] = now
+                save_state(state_path, state)
+                return {
+                    "content": [{"type": "text", "text": "ok"}],
+                    "structuredContent": state,
+                }
+
             if action == "interact":
                 # Immediately silence any hook-spawned macOS afplay so it never overlaps WebView audio!
                 stop_prior_afplay(data_dir)
@@ -1208,8 +1332,31 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                         stop_prior_afplay(data_dir)
                 if isinstance(args.get("ecoMode"), bool):
                     state["ecoMode"] = args["ecoMode"]
+                if isinstance(args.get("gameMode"), bool):
+                    prev_gm = bool(state.get("gameMode", False))
+                    state["gameMode"] = args["gameMode"]
+                    if args["gameMode"]:
+                        threading.Thread(
+                            target=stop_tts_service,
+                            args=(data_dir, DEFAULT_TTS_URL, "game_mode"),
+                            daemon=True,
+                        ).start()
+                        if not prev_gm:
+                            log = state.get("log") if isinstance(state.get("log"), list) else []
+                            log.append({"t": now, "ev": "SYS", "msg": "Game Mode ON — đã tắt Local TTS và xả sạch VRAM."})
+                            state["log"] = log[-24:]
+                    elif prev_gm:
+                        log = state.get("log") if isinstance(state.get("log"), list) else []
+                        log.append({"t": now, "ev": "SYS", "msg": "Game Mode OFF — Local TTS sẽ tự bật lại khi trò chuyện."})
+                        state["log"] = log[-24:]
                 if isinstance(args.get("ttsEnabled"), bool):
                     state["ttsEnabled"] = args["ttsEnabled"]
+                    if not args["ttsEnabled"]:
+                        threading.Thread(
+                            target=stop_tts_service,
+                            args=(data_dir, DEFAULT_TTS_URL, "tts_disabled"),
+                            daemon=True,
+                        ).start()
                 if isinstance(args.get("ttsSpeaker"), str) and args["ttsSpeaker"].strip().lower() in VALID_TTS_SPEAKERS:
                     state["ttsSpeaker"] = args["ttsSpeaker"].strip().lower()
                 if isinstance(args.get("ttsLanguage"), str) and args["ttsLanguage"].strip() in VALID_TTS_LANGUAGES:
@@ -1316,7 +1463,12 @@ def main() -> None:
         def _warm_tts():
             try:
                 st0 = load_state(state_path)
-                if bool(st0.get("ttsEnabled", True)) and not bool(st0.get("systemPurged", False)):
+                if (
+                    bool(st0.get("ttsEnabled", True))
+                    and not bool(st0.get("gameMode", False))
+                    and not bool(st0.get("systemPurged", False))
+                    and not _detect_running_game(plugin_root)
+                ):
                     ensure_tts_service_running(plugin_root, data_dir, DEFAULT_TTS_URL)
             except Exception:
                 pass

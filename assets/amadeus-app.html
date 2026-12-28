@@ -1576,6 +1576,7 @@
           <button id="btnTtsToggle" class="mini-btn" title="Bật/tắt tổng hợp giọng nói động Makise Kurisu Qwen3-TTS (tự fallback về 44 clip gốc khi tắt)">TTS: ON</button>
           <button id="btnTtsSpeaker" class="mini-btn" title="Chuyển chế độ giọng TTS: Kurisu / Amadeus / Phone">Giọng: Kurisu</button>
           <button id="btnTtsLang" class="mini-btn" title="Chuyển ngôn ngữ giọng nói TTS: Tiếng Nhật (JP) / Tiếng Anh (EN)">Ngôn ngữ: JP</button>
+          <button id="btnGameMode" class="mini-btn" title="Chế độ chơi game: tắt ngay Local TTS để xả sạch ~2 GB VRAM (tự xả khi mở game nặng hoặc sau 1 giờ rảnh)">Game: OFF</button>
           <button id="btnAutoCall" class="mini-btn" title="Tự động gọi khi hoàn thành việc quan trọng / tốn nhiều thời gian">AutoCall: ON</button>
           <button id="btnExportLog" class="mini-btn" title="Xuất nhật ký tương tác thử nghiệm (Tester: salieri)">Xuất</button>
           <button id="btnLockLogin" class="mini-btn" title="Khóa màn hình về giao diện đăng nhập Amadeus">Khóa</button>
@@ -3314,6 +3315,12 @@
       const lang = String(state.ttsLanguage || 'Japanese');
       btnLang.textContent = lang === 'English' ? 'Ngôn ngữ: EN' : 'Ngôn ngữ: JP';
       btnLang.classList.toggle('on', lang === 'English');
+    }
+    const btnGame = document.getElementById('btnGameMode');
+    if (btnGame) {
+      const gm = Boolean(state.gameMode);
+      btnGame.textContent = gm ? 'Game: ON' : 'Game: OFF';
+      btnGame.classList.toggle('dnd-on', gm);
     }
     volSlider.value = String(Math.round(effectiveVol() * 100));
     if (sfxSlider) sfxSlider.value = String(Math.round(effectiveSfxVol() * 100));
@@ -5267,6 +5274,20 @@
       spawnCenterFx(next === 'English' ? 'TTS: ENGLISH' : 'TTS: JAPANESE');
       const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, ttsLanguage: next });
       if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
+    });
+  }
+
+  const btnGameModeEl = document.getElementById('btnGameMode');
+  if (btnGameModeEl) {
+    btnGameModeEl.addEventListener('click', async () => {
+      state.gameMode = !Boolean(state.gameMode);
+      updateSettingsControlsUI();
+      spawnCenterFx(state.gameMode ? 'GAME MODE · VRAM 0MB' : 'GAME MODE OFF');
+      const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, gameMode: state.gameMode });
+      if (saved && saved.updatedAt) {
+        state.updatedAt = saved.updatedAt;
+        if (saved.log) renderLog(saved.log);
+      }
     });
   }
 
