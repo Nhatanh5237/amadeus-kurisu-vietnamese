@@ -38,6 +38,7 @@ except ImportError:
 APP_URI = "ui://amadeus/app.html"
 SERVER_INFO = {"name": "amadeus", "version": "7.0.0"}
 VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "phone")
+VALID_TTS_LANGUAGES = ("Japanese", "English", "Auto")
 DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
 TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "22"))
 TTS_MAX_RAW_BYTES = 700 * 1024
@@ -320,6 +321,7 @@ def default_state() -> dict:
         "ecoMode": False,
         "ttsEnabled": True,
         "ttsSpeaker": "kurisu",
+        "ttsLanguage": "Japanese",
         "ttsAudioId": "",
         "ttsMime": "",
         "ttsText": "",
@@ -374,6 +376,8 @@ def load_state(state_path: pathlib.Path) -> dict:
     st["ttsEnabled"] = bool(st.get("ttsEnabled", True))
     if str(st.get("ttsSpeaker") or "").lower() not in VALID_TTS_SPEAKERS:
         st["ttsSpeaker"] = "kurisu"
+    if str(st.get("ttsLanguage") or "") not in VALID_TTS_LANGUAGES:
+        st["ttsLanguage"] = "Japanese"
     st["dailyStats"] = rollover_daily_stats(st.get("dailyStats"))
     if not isinstance(st.get("recentVoices"), list):
         st["recentVoices"] = []
@@ -481,6 +485,19 @@ def build_tools_list() -> list:
                         "type": "string",
                         "description": "Optional short Japanese sentence (<= 90 chars) for live Makise Kurisu Qwen3-TTS synthesis.",
                     },
+                    "enText": {
+                        "type": "string",
+                        "description": "Optional short English sentence (<= 160 chars) for live Makise Kurisu Qwen3-TTS synthesis when English voice mode is active.",
+                    },
+                    "ttsText": {
+                        "type": "string",
+                        "description": "Optional explicit TTS text override (used with ttsLanguage).",
+                    },
+                    "ttsLanguage": {
+                        "type": "string",
+                        "enum": list(VALID_TTS_LANGUAGES),
+                        "description": "Optional Qwen3-TTS language override: Japanese, English, or Auto.",
+                    },
                     "speaker": {
                         "type": "string",
                         "enum": list(VALID_TTS_SPEAKERS),
@@ -544,6 +561,19 @@ def build_tools_list() -> list:
                         "type": "string",
                         "description": "Optional short Japanese sentence (<= 90 chars) for live Makise Kurisu Qwen3-TTS synthesis. Automatically falls back to 'voice' if TTS service is unavailable.",
                     },
+                    "enText": {
+                        "type": "string",
+                        "description": "Optional short English sentence (<= 160 chars) for live Makise Kurisu Qwen3-TTS synthesis when English voice mode is active.",
+                    },
+                    "ttsText": {
+                        "type": "string",
+                        "description": "Optional explicit TTS text override (used with ttsLanguage).",
+                    },
+                    "ttsLanguage": {
+                        "type": "string",
+                        "enum": list(VALID_TTS_LANGUAGES),
+                        "description": "Optional Qwen3-TTS language override: Japanese, English, or Auto (defaults to the user's selected UI language).",
+                    },
                     "speaker": {
                         "type": "string",
                         "enum": list(VALID_TTS_SPEAKERS),
@@ -588,6 +618,7 @@ def build_tools_list() -> list:
                     "ttsAudioId": {"type": "string"},
                     "ttsEnabled": {"type": "boolean"},
                     "ttsSpeaker": {"type": "string"},
+                    "ttsLanguage": {"type": "string"},
                     "clientId": {"type": "string"},
                     "isActiveView": {"type": "boolean"},
                     "hasFocus": {"type": "boolean"},
@@ -624,17 +655,35 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
 
     if name in ("open_amadeus", "amadeus_react"):
         jp_text = str(args.get("jpText") or "").strip()[:200]
+        en_text = str(args.get("enText") or "").strip()[:200]
+        explicit_tts = str(args.get("ttsText") or "").strip()[:200]
+        req_lang = str(args.get("ttsLanguage") or "").strip()
         req_speaker = str(args.get("speaker") or "").strip().lower()
         trigger_call = bool(args.get("incomingCall"))
 
         # Check TTS preference & run network synthesis OUTSIDE state_lock so hooks/polls never block!
         pre_state = load_state(state_path)
         tts_result = None
+        pref_lang = str(pre_state.get("ttsLanguage") or "Japanese")
+        eff_lang = req_lang if req_lang in VALID_TTS_LANGUAGES else pref_lang
+        if explicit_tts:
+            spoken_text = explicit_tts
+        elif eff_lang == "English" and en_text:
+            spoken_text = en_text
+        elif eff_lang == "Japanese" and jp_text:
+            spoken_text = jp_text
+        elif en_text and not jp_text:
+            spoken_text = en_text
+            if not req_lang:
+                eff_lang = "English"
+        else:
+            spoken_text = jp_text or en_text
+
         eff_speaker = req_speaker if req_speaker in VALID_TTS_SPEAKERS else (
             "phone" if trigger_call else str(pre_state.get("ttsSpeaker") or "kurisu")
         )
-        if jp_text and not pre_state.get("systemPurged") and bool(pre_state.get("ttsEnabled", True)) and not trigger_call:
-            tts_result = synthesize_dynamic_tts(data_dir, jp_text, eff_speaker, language="Japanese")
+        if spoken_text and not pre_state.get("systemPurged") and bool(pre_state.get("ttsEnabled", True)) and not trigger_call:
+            tts_result = synthesize_dynamic_tts(data_dir, spoken_text, eff_speaker, language=eff_lang)
         now = time.time()
 
         with state_lock(data_dir):
@@ -687,7 +736,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 stop_prior_afplay(data_dir)
                 state["ttsAudioId"] = tts_id
                 state["ttsMime"] = tts_mime
-                state["ttsText"] = jp_text
+                state["ttsText"] = spoken_text
                 if isinstance(voice, str) and voice in VALID_VOICES and voice:
                     state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
@@ -727,7 +776,8 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 save_state(state_path, state)
 
         call_note = " [INCOMING CALL TRIGGERED]" if trigger_call else ""
-        tts_note = f" [TTS:{eff_speaker}]" if tts_result else (" [TTS_FALLBACK]" if jp_text else "")
+        lang_tag = "EN" if eff_lang == "English" else ("JP" if eff_lang == "Japanese" else eff_lang)
+        tts_note = f" [TTS:{eff_speaker}/{lang_tag}]" if tts_result else (" [TTS_FALLBACK]" if spoken_text else "")
         summary = f"Amadeus Kurisu [{state['mood']}] (WL {state['worldline']}){call_note}{tts_note}: {state['line']}"
         return {
             "content": [{"type": "text", "text": summary}],
@@ -964,6 +1014,8 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["ttsEnabled"] = args["ttsEnabled"]
                 if isinstance(args.get("ttsSpeaker"), str) and args["ttsSpeaker"].strip().lower() in VALID_TTS_SPEAKERS:
                     state["ttsSpeaker"] = args["ttsSpeaker"].strip().lower()
+                if isinstance(args.get("ttsLanguage"), str) and args["ttsLanguage"].strip() in VALID_TTS_LANGUAGES:
+                    state["ttsLanguage"] = args["ttsLanguage"].strip()
                 if isinstance(args.get("volume"), (int, float)):
                     state["volume"] = max(0.0, min(1.0, round(float(args["volume"]), 2)))
                     if state["volume"] <= 0.005:

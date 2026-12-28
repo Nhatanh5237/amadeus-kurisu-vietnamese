@@ -15,10 +15,14 @@ Kiểm tra trạng thái:
 Invoke-RestMethod http://127.0.0.1:8765/health
 ```
 
-## 3 chế độ giọng trong checkpoint v3
-- `kurisu` — Giọng studio chuẩn, rõ nét (mặc định).
-- `amadeus` — Giọng thiết bị Amadeus trong *Steins;Gate 0*.
-- `phone` — Giọng điện thoại (tự động dùng khi **Incoming Call / Auto-Call**).
+## 3 chế độ giọng & ngôn ngữ trong checkpoint v3
+- **Giọng (`speaker`):**
+  - `kurisu` — Giọng studio chuẩn, rõ nét (mặc định).
+  - `amadeus` — Giọng thiết bị Amadeus trong *Steins;Gate 0*.
+  - `phone` — Giọng điện thoại (tự động dùng khi **Incoming Call / Auto-Call**).
+- **Ngôn ngữ (`language`):**
+  - `Japanese` (mặc định, CER `0.030`)
+  - `English` (chuyển ngay trong ngăn **Log (`L`)** → **`Ngôn ngữ: JP / EN`**, WER `0.002`)
 
 ## Cấp Hugging Face Token (khuyên dùng nếu dùng VPN/WARP hoặc hết ZeroGPU quota)
 Tạo token miễn phí (quyền **Read**) tại https://huggingface.co/settings/tokens rồi lưu vào tệp `tts_service/.env` (đã có trong `.gitignore`, không bị commit lên Git):
