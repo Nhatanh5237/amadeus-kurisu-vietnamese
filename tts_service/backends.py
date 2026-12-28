@@ -5,8 +5,10 @@ from __future__ import annotations
 import io
 import json
 import os
+import pathlib
 import re
 import struct
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -211,47 +213,123 @@ class CustomHttpBackend(BaseTTSBackend):
 
 
 class LocalQwen3Backend(BaseTTSBackend):
-    """Local PyTorch Qwen3-TTS backend (supports GTX 1650 float16 + device_map=auto, or Ampere+ bfloat16)."""
+    """Local PyTorch Qwen3-TTS backend with automatic 4-bit NF4 quantization for 4-6GB GPUs (e.g. GTX 1650)."""
 
     name = "local"
 
     def __init__(self, model_id: str | None = None):
-        self.model_id = (model_id or os.environ.get("TTS_MODEL_ID") or "starrydark/Makise_Kurisu_Qwen3_TTS").strip()
+        env_model = (model_id or os.environ.get("TTS_MODEL_ID") or "").strip()
+        if not env_model and pathlib.Path(r"E:\amadeus-tts\model").is_dir():
+            env_model = r"E:\amadeus-tts\model"
+        self.model_id = env_model or "starrydark/Makise_Kurisu_Qwen3_TTS"
         self._model = None
+        self._load_lock = threading.Lock()
+        self._gpu_lock = threading.Lock()
+        self.quant_mode = "unloaded"
+
+    @staticmethod
+    def _quantize_linear_4bit(mod) -> int:
+        import bitsandbytes as bnb
+        import torch
+
+        count = 0
+        for name, child in list(mod.named_children()):
+            if isinstance(child, torch.nn.Linear):
+                q = bnb.nn.Linear4bit(
+                    child.in_features,
+                    child.out_features,
+                    bias=child.bias is not None,
+                    compute_dtype=torch.float16,
+                    compress_statistics=True,
+                    quant_type="nf4",
+                )
+                q.weight = bnb.nn.Params4bit(
+                    child.weight.data,
+                    requires_grad=False,
+                    compress_statistics=True,
+                    quant_type="nf4",
+                )
+                if child.bias is not None:
+                    q.bias = torch.nn.Parameter(child.bias.data.to(torch.float16), requires_grad=False)
+                setattr(mod, name, q)
+                count += 1
+            else:
+                count += LocalQwen3Backend._quantize_linear_4bit(child)
+        return count
 
     def _ensure_loaded(self):
         if self._model is not None:
             return
-        import torch
-        from qwen_tts import Qwen3TTSModel
+        with self._load_lock:
+            if self._model is not None:
+                return
+            import torch
+            from qwen_tts import Qwen3TTSModel
 
-        use_cuda = torch.cuda.is_available()
-        if use_cuda:
+            use_cuda = torch.cuda.is_available()
+            if not use_cuda:
+                self._model = Qwen3TTSModel.from_pretrained(self.model_id, device_map="cpu", dtype=torch.float32)
+                self.quant_mode = "cpu_fp32"
+                return
+
+            props = torch.cuda.get_device_properties(0)
+            vram_gb = props.total_memory / (1024 ** 3)
             major, _ = torch.cuda.get_device_capability(0)
-            dtype = torch.bfloat16 if major >= 8 else torch.float16
-            device_map = os.environ.get("TTS_DEVICE_MAP", "auto")
-        else:
-            dtype = torch.float32
-            device_map = "cpu"
+            force_4bit = os.environ.get("TTS_FORCE_4BIT", "").strip().lower() in ("1", "true", "yes")
+            disable_4bit = os.environ.get("TTS_DISABLE_4BIT", "").strip().lower() in ("1", "true", "yes")
 
-        self._model = Qwen3TTSModel.from_pretrained(
-            self.model_id,
-            device_map=device_map,
-            dtype=dtype,
-        )
+            if (force_4bit or vram_gb <= 6.5) and not disable_4bit:
+                try:
+                    m = Qwen3TTSModel.from_pretrained(
+                        self.model_id,
+                        device_map="cpu",
+                        dtype=torch.float16,
+                        attn_implementation="sdpa",
+                    )
+                    self._quantize_linear_4bit(m.model.talker.model.layers)
+                    m.model.to("cuda:0")
+                    if hasattr(m.model, "speech_tokenizer") and m.model.speech_tokenizer is not None:
+                        m.model.speech_tokenizer.model.to("cuda:0")
+                        m.model.speech_tokenizer.device = torch.device("cuda:0")
+                    m.device = torch.device("cuda:0")
+                    self._model = m
+                    self.quant_mode = "cuda_4bit_nf4"
+                    return
+                except Exception:
+                    torch.cuda.empty_cache()
+
+            dtype = torch.bfloat16 if major >= 8 else torch.float16
+            self._model = Qwen3TTSModel.from_pretrained(
+                self.model_id,
+                device_map="cuda:0",
+                dtype=dtype,
+                attn_implementation="sdpa",
+            )
+            self.quant_mode = "cuda_bf16" if major >= 8 else "cuda_fp16"
+
+    def warmup(self) -> None:
+        try:
+            self._ensure_loaded()
+            print(f"[Amadeus TTS] Local model ready ({self.quant_mode}) from {self.model_id}", flush=True)
+        except Exception as exc:
+            print(f"[Amadeus TTS] Local warmup failed: {exc}", flush=True)
 
     def synthesize(self, text: str, speaker: str = "kurisu", language: str = "Japanese") -> tuple[bytes, str]:
         import soundfile as sf
 
         self._ensure_loaded()
+        lang = language
+        if lang == "Auto":
+            lang = "Japanese" if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", text) else "English"
         max_new_tokens = min(512, 64 + 4 * len(text))
-        wavs, sr = self._model.generate_custom_voice(
-            text=text,
-            speaker=speaker,
-            language=language,
-            non_streaming_mode=True,
-            max_new_tokens=max_new_tokens,
-        )
+        with self._gpu_lock:
+            wavs, sr = self._model.generate_custom_voice(
+                text=text,
+                speaker=speaker,
+                language=lang,
+                non_streaming_mode=True,
+                max_new_tokens=max_new_tokens,
+            )
         buf = io.BytesIO()
         sf.write(buf, wavs[0], sr, format="WAV", subtype="PCM_16")
         return shrink_wav_if_needed(buf.getvalue(), "audio/wav")

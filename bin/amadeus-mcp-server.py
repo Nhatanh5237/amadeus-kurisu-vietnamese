@@ -43,7 +43,7 @@ SERVER_INFO = {"name": "amadeus", "version": "7.0.0"}
 VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "phone")
 VALID_TTS_LANGUAGES = ("Japanese", "English", "Auto")
 DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
-TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "22"))
+TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "45"))
 TTS_AUTOSTART = os.environ.get("AMADEUS_TTS_AUTOSTART", "1").strip().lower() not in ("0", "false", "no")
 TTS_MAX_RAW_BYTES = 700 * 1024
 TTS_CACHE_LIMIT = 32
@@ -168,19 +168,40 @@ def ensure_tts_service_running(plugin_root: pathlib.Path | None, data_dir: pathl
     with _TTS_BOOT_LOCK:
         if _tts_is_healthy(base_url, timeout=0.4):
             return True
-        backend = os.environ.get("TTS_BACKEND", "hf_space").strip() or "hf_space"
+
+        # Auto-detect dedicated Local Qwen3-TTS Conda environment on E:\amadeus-tts if installed
+        local_py = pathlib.Path(os.environ.get("AMADEUS_TTS_PYTHON", r"E:\amadeus-tts\env\python.exe"))
+        local_model = pathlib.Path(os.environ.get("AMADEUS_TTS_MODEL_DIR", r"E:\amadeus-tts\model"))
+        explicit_backend = os.environ.get("TTS_BACKEND", "").strip()
+        use_local_env = (
+            (explicit_backend == "local" or not explicit_backend)
+            and local_py.is_file()
+            and local_model.is_dir()
+        )
+        backend = explicit_backend or ("local" if use_local_env else "hf_space")
+        py_exec = str(local_py) if use_local_env else sys.executable
         cache_dir = data_dir / "tts_service_cache"
         cmd = [
-            sys.executable, "-X", "utf8", str(server_py),
+            py_exec, "-X", "utf8", str(server_py),
             "--backend", backend,
             "--port", str(port),
             "--cache-dir", str(cache_dir),
         ]
+        child_env = os.environ.copy()
+        if use_local_env:
+            tts_base = local_py.parent.parent
+            child_env.setdefault("TTS_MODEL_ID", str(local_model))
+            child_env.setdefault("HF_HOME", str(tts_base / "hf_cache"))
+            child_env.setdefault("TORCH_HOME", str(tts_base / "torch_cache"))
+            child_env.setdefault("TMP", str(tts_base / "tmp"))
+            child_env.setdefault("TEMP", str(tts_base / "tmp"))
+            child_env["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
         popen_kwargs: dict = {
             "stdin": subprocess.DEVNULL,
             "stdout": subprocess.DEVNULL,
             "stderr": subprocess.DEVNULL,
             "cwd": str(server_py.parent),
+            "env": child_env,
         }
         if sys.platform == "win32":
             popen_kwargs["creationflags"] = (

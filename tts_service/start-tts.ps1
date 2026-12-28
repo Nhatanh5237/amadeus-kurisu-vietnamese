@@ -22,10 +22,19 @@ if ($RemoteUrl) { $env:TTS_REMOTE_URL = $RemoteUrl }
 if ($HfToken) { $env:HF_TOKEN = $HfToken }
 
 $PythonCmd = $null
-foreach ($cand in @("py", "python", "python3")) {
-    if (Get-Command $cand -ErrorAction SilentlyContinue) {
-        $PythonCmd = $cand
-        break
+if ($Backend -eq "local" -and (Test-Path "E:\amadeus-tts\env\python.exe")) {
+    $PythonCmd = "E:\amadeus-tts\env\python.exe"
+    $env:TTS_MODEL_ID = "E:\amadeus-tts\model"
+    $env:HF_HOME = "E:\amadeus-tts\hf_cache"
+    $env:TORCH_HOME = "E:\amadeus-tts\torch_cache"
+    $env:TMP = "E:\amadeus-tts\tmp"
+    $env:TEMP = "E:\amadeus-tts\tmp"
+} else {
+    foreach ($cand in @("py", "python", "python3")) {
+        if (Get-Command $cand -ErrorAction SilentlyContinue) {
+            $PythonCmd = $cand
+            break
+        }
     }
 }
 if (-not $PythonCmd) {

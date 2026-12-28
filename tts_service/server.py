@@ -92,6 +92,7 @@ def make_handler(backend, cache: DiskCache):
                     {
                         "ok": True,
                         "backend": backend.name,
+                        "mode": getattr(backend, "quant_mode", backend.name),
                         "speakers": list(VALID_SPEAKERS),
                         "cacheCount": cache.count(),
                     },
@@ -180,6 +181,8 @@ def main() -> None:
 
     backend = create_backend(args.backend)
     cache = DiskCache(pathlib.Path(args.cache_dir))
+    if hasattr(backend, "warmup"):
+        threading.Thread(target=backend.warmup, daemon=True).start()
     server = ThreadingHTTPServer((args.host, args.port), make_handler(backend, cache))
     print(
         f"[Amadeus TTS] Listening on http://{args.host}:{args.port} "

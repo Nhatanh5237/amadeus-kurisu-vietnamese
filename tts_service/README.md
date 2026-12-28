@@ -4,7 +4,9 @@ Dịch vụ HTTP gọn nhẹ (`http://127.0.0.1:8765/tts`) giúp **Amadeus Makis
 
 ## Chạy tự động (mặc định — 0 thao tác hàng ngày)
 
-Khi **Amadeus MCP Server** khởi động cùng Antigravity (và nút **`TTS: ON`** đang bật), `bin/amadeus-mcp-server.py` sẽ **tự động khởi chạy ngầm `tts_service/server.py`** trên cổng `127.0.0.1:8765` (không hiện cửa sổ terminal, không cần PyTorch, `0` VRAM, kèm bộ đệm ổ đĩa LRU `200` clip).
+Khi **Amadeus MCP Server** khởi động cùng Antigravity (và nút **`TTS: ON`** đang bật), `bin/amadeus-mcp-server.py` sẽ **tự động khởi chạy ngầm `tts_service/server.py`** trên cổng `127.0.0.1:8765` (không hiện cửa sổ terminal):
+- Nếu phát hiện môi trường cục bộ tại **`E:\amadeus-tts\env\python.exe`** + **`E:\amadeus-tts\model`**, tự động chạy **`--backend local`** (tự lượng tử hóa **4-bit NF4**, chỉ dùng ~`2.1 GB` VRAM trên GTX 1650, **100% offline, 0 quota vĩnh viễn**).
+- Nếu chưa cài Local, tự động dùng **`--backend hf_space`** (0 VRAM, không cần PyTorch).
 
 Nếu muốn chạy thủ công hoặc đổi backend (tùy chọn):
 ```powershell
