@@ -152,7 +152,12 @@ def synthesize_dynamic_tts(
             headers={"Content-Type": "application/json", "User-Agent": "Amadeus-MCP/7.0"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=TTS_TIMEOUT_SEC) as resp:
+        opener = (
+            urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            if any(h in tts_url for h in ("127.0.0.1", "localhost", "[::1]"))
+            else urllib.request.build_opener()
+        )
+        with opener.open(req, timeout=TTS_TIMEOUT_SEC) as resp:
             if resp.status != 200:
                 return None
             raw = resp.read()

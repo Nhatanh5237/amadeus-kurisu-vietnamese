@@ -183,7 +183,12 @@ class CustomHttpBackend(BaseTTSBackend):
             headers={"Content-Type": "application/json", "User-Agent": "Amadeus-Kurisu-TTS-Client/1.0"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+        opener = (
+            urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            if any(h in self.remote_url for h in ("127.0.0.1", "localhost", "[::1]"))
+            else urllib.request.build_opener()
+        )
+        with opener.open(req, timeout=self.timeout) as resp:
             audio_bytes = resp.read()
             ctype = (resp.headers.get("Content-Type") or "audio/wav").split(";")[0].strip().lower()
         return shrink_wav_if_needed(audio_bytes, ctype or "audio/wav")
