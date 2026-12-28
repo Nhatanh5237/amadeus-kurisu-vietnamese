@@ -20,6 +20,9 @@ Tài liệu ghi nhận các mốc phát hành chính của **Amadeus Kurisu — 
 - **Chế độ Giải cứu Debug (`3-Error Debug Rescue`):** Tự động hiện nút **`Phân tích lỗi cùng Kurisu`** khi gặp `>= 3` lỗi liên tiếp, chuyển tư thế `thinking` + `deep_debug` và gửi sẵn lệnh khoanh vùng 3 bước sang `/amadeus`.
 - **Nhịp sinh học Ngày/Đêm (`Circadian Lab Ambience`) & Đón quay lại (`AFK Welcome-Back`):** Tông ánh sáng ma trận đổi êm theo 4 khung giờ (`morning` / `day` / `evening` / `night`), tự chào mừng `welcome_back` khi quay lại sau `>= 25` phút AFK.
 - **Easter Eggs chuẩn *Steins;Gate*:** Nhấn `3` lần liên tiếp vào ống Nixie kích hoạt hiệu ứng **Reading Steiner** (`0.571024 Alpha → 1.048596 Steins Gate`), cùng mật khẩu ẩn `christina` và `nullpo` ngay tại màn hình đăng nhập.
+- **Tối giản hóa toàn diện giao diện & khắc phục lỗi cắt chữ khung hẹp (`360px`):**
+  - Thu gọn thanh trên về **1 hàng siêu mảnh** (`Logo · Trạng thái · Nixie · Work · SVG Loa`), gộp `Nghe lại / Dừng` thành 1 nút `▶ / ■` và gom `Pomodoro`, `Voice/SFX`, `Call`, `Hook`, `Sub`, `Quiet`, `DND`, `Eco`, `Mục tiêu`, `Ký ức Salieri` gọn gàng vào ngăn Menu (`☰`).
+  - Xóa sạch toàn bộ lớp chữ thừa đè lên sân khấu nhân vật (`stage-meta`, `stage-hint`, scanline/brackets) và thu gọn thanh nút dưới về **1 hàng duy nhất**, giúp diện tích hiển thị nhân vật **tăng `+54%` chiều cao** và đạt `0px` tràn ngang trên cả khung `360px` lẫn `520px`.
 
 ---
 

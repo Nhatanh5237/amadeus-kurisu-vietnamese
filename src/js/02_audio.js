@@ -98,10 +98,13 @@
     const canMsg = Boolean(hostCaps && hostCaps.message);
     const canCtx = Boolean(hostCaps && hostCaps.updateModelContext);
     const box = document.getElementById('chatActions');
-    box.classList.toggle('hidden', !(canMsg || canCtx));
-    document.getElementById('btnChatAmadeus').classList.toggle('hidden', !canMsg);
-    document.getElementById('btnChatReview').classList.toggle('hidden', !canMsg);
-    document.getElementById('btnAttachCtx').classList.toggle('hidden', !canCtx);
+    if (box) box.classList.toggle('hidden', !canMsg);
+    const b1 = document.getElementById('btnChatAmadeus');
+    if (b1) b1.classList.toggle('hidden', !canMsg);
+    const b2 = document.getElementById('btnChatReview');
+    if (b2) b2.classList.toggle('hidden', !canMsg);
+    const b3 = document.getElementById('btnAttachCtx');
+    if (b3) b3.classList.toggle('hidden', !canCtx);
   }
 
   async function callServer(name, args) {
@@ -256,6 +259,8 @@
     isVoicePlaying = false;
     setSoundboardPlayingKey('');
     voiceWave.classList.remove('speaking');
+    const brStop = document.getElementById('btnReplay');
+    if (brStop) { brStop.textContent = '▶'; brStop.classList.remove('active'); }
     waveBars.forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
     if (typeof resetProsodyMotion === 'function') resetProsodyMotion();
     if (typeof closeRigMouthToRest === 'function') closeRigMouthToRest();
@@ -680,6 +685,8 @@
         isVoicePlaying = true;
         setSoundboardPlayingKey(key);
         voiceWave.classList.add('speaking');
+        const brPlay = document.getElementById('btnReplay');
+        if (brPlay) { brPlay.textContent = '■'; brPlay.classList.add('active'); }
 
         const useFloat = typeof analyser.getFloatTimeDomainData === 'function';
         const floatData = useFloat ? new Float32Array(analyser.fftSize) : null;

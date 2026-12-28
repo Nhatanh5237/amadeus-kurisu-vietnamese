@@ -94,6 +94,7 @@ window.addEventListener('load', () => {
 
       const reportText = rig.exportLogText();
       const hasMemoryArc = reportText.includes('Memory Arc');
+      const noHorizontalOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
 
       // Test invalid & valid purge code handling (local)
       const badPurge = await rig.submitPurgeCode('wrong code');
@@ -118,6 +119,7 @@ window.addEventListener('load', () => {
         quietFocusWorks: qOn === true,
         hotkeyModalWorks: kbdOpen === true,
         hasMemoryArc,
+        noHorizontalOverflow,
         badPurgeRejected: badPurge && badPurge.accepted === false,
         goodPurgeAccepted: goodPurge && goodPurge.accepted === true,
         purgedMemDays,
@@ -161,13 +163,13 @@ window.addEventListener('load', () => {
 def capture_cases(chrome: str, base_html: str, out_dir: pathlib.Path, work_dir: pathlib.Path) -> list[pathlib.Path]:
     cases = [
         ("01_login_520.png",               520, 680, None),
-        ("02_work_narrow_380.png",         380, 680, "window.__amadeusRig.setWorkMode(true);"),
+        ("02_work_narrow_360.png",         360, 680, "window.__amadeusRig.setWorkMode(true);"),
         ("03_thinking_base_520.png",       520, 680, "window.__amadeusRig.setMood('thinking');"),
         ("04_thinking_smile_open_520.png", 520, 680, "window.__amadeusRig.setMood('thinking_insight');"),
         ("05_thinking_smile_closed_520.png", 520, 680, "window.__amadeusRig.setMood('thinking_insight'); window.__amadeusRig.set('thinking', 'smileClosed', 'smile', false);"),
         ("06_sub_jp_en_quiet_520.png",     520, 680, "window.__amadeusRig.setMood('thinking_insight'); window.__amadeusRig.setSubtitleMode('bi_en'); window.__amadeusRig.setQuietFocus(true);"),
-        ("07_telemetry_memory_520.png",    520, 680, "window.__amadeusRig.setMood('thinking_insight'); document.getElementById('btnToggleLog').click();"),
-        ("08_hotkeys_modal_520.png",       520, 680, "window.__amadeusRig.setMood('thinking'); window.__amadeusRig.toggleHotkeys(true);"),
+        ("07_menu_drawer_520.png",         520, 680, "window.__amadeusRig.setMood('thinking_insight'); document.getElementById('btnToggleLog').click();"),
+        ("08_normal_minimal_360.png",      360, 680, "window.__amadeusRig.setWorkMode(false); window.__amadeusRig.setMood('happy');"),
         ("09_break_coffee_goal_520.png",   520, 680, "window.__amadeusRig.setMood('break_rest'); window.__amadeusRig.setGoal('Nghỉ giải lao cà phê cùng Kurisu'); window.__amadeusRig.setDebugRescue(true);"),
     ]
     user_data = work_dir / "chrome_profile"
@@ -186,6 +188,21 @@ def capture_cases(chrome: str, base_html: str, out_dir: pathlib.Path, work_dir: 
             budget = 2600
         tmp_html = work_dir / f"case_{fname}.html"
         tmp_html.write_text(base_html.replace("</body>", inject), encoding="utf-8")
+        target_uri = f"file://{tmp_html}"
+        win_w = w
+        # macOS headless Chrome floors outer window-size at ~500px; for true <500px narrow pane testing,
+        # embed the exact WxH viewport inside an isolated iframe and crop exact WxH pixels!
+        crop_narrow = w < 500
+        if crop_narrow:
+            win_w = 520
+            wrap_html = work_dir / f"wrap_{fname}.html"
+            wrap_html.write_text(
+                f"<!doctype html><html><body style='margin:0;background:#04080d;overflow:hidden'>"
+                f"<iframe src='case_{fname}.html' style='width:{w}px;height:{h}px;border:0;display:block'></iframe>"
+                f"</body></html>",
+                encoding="utf-8",
+            )
+            target_uri = f"file://{wrap_html}"
         out_png = out_dir / fname
         cmd = [
             chrome,
@@ -193,15 +210,22 @@ def capture_cases(chrome: str, base_html: str, out_dir: pathlib.Path, work_dir: 
             "--disable-gpu",
             "--no-sandbox",
             f"--user-data-dir={user_data}",
-            f"--window-size={w},{h}",
+            f"--window-size={win_w},{h}",
             "--force-device-scale-factor=2",
             f"--virtual-time-budget={budget}",
             f"--screenshot={out_png}",
-            f"file://{tmp_html}",
+            target_uri,
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
         if res.returncode != 0 or not out_png.is_file() or out_png.stat().st_size < 20_000:
             raise RuntimeError(f"Capture failed for {fname}: rc={res.returncode}")
+        if crop_narrow:
+            try:
+                from PIL import Image
+                im = Image.open(out_png)
+                im.crop((0, 0, w * 2, h * 2)).save(out_png, optimize=True)
+            except ImportError:
+                pass
         saved.append(out_png)
         print(f"  [SHOT] {fname:32s} ({w}x{h} @2x, {out_png.stat().st_size // 1024} KiB)")
     return saved
@@ -256,7 +280,7 @@ def main() -> int:
         ratio = rep["svgWidth"] / rep["svgHeight"]
         assert abs(ratio - (300 / 498)) < 0.02, f"SVG aspect ratio drifted from 300/498: {ratio:.4f}"
         assert rep.get("enSubHasDash") and rep.get("jpSubPure"), f"Subtitle modes failed: {rep}"
-        assert rep.get("quietFocusWorks") and rep.get("hotkeyModalWorks") and rep.get("hasMemoryArc"), f"Feature assertion failed: {rep}"
+        assert rep.get("quietFocusWorks") and rep.get("hotkeyModalWorks") and rep.get("hasMemoryArc") and rep.get("noHorizontalOverflow"), f"Feature assertion failed: {rep}"
         assert rep.get("badPurgeRejected") and rep.get("goodPurgeAccepted") and rep.get("purgedMemDays") == 0, f"Memory Purge assertion failed: {rep}"
         print("[OK] All live JS & DOM assertions passed (0 errors).")
 

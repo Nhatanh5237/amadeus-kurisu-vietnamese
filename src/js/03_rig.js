@@ -692,26 +692,30 @@
     const st = String(state.agentStatus || '').toLowerCase();
     if (st === 'error') setStatusPill('error', 'ERROR');
     else if (state.mood === 'break_rest') setStatusPill('online', 'BREAK');
-    else if (st === 'thinking' || state.mood === 'thinking') setStatusPill('thinking', 'THINKING');
+    else if (st === 'thinking' || state.mood === 'thinking') setStatusPill('thinking', 'THINK');
     else if (state.mood === 'thinking_insight') setStatusPill('thinking', 'INSIGHT');
-    else if (st === 'working') setStatusPill('working', 'RUNNING');
-    else setStatusPill(state.workMode ? 'working' : 'online', state.workMode ? 'WORK MODE' : 'ONLINE');
+    else if (st === 'working') setStatusPill('working', 'RUN');
+    else setStatusPill(state.workMode ? 'working' : 'online', state.workMode ? 'WORK' : 'ONLINE');
   }
 
   function applyWorkModeUI() {
     document.body.classList.toggle('work-mode', state.workMode);
     const btnWM = document.getElementById('btnWorkMode');
-    btnWM.textContent = state.workMode ? 'Work: ON' : 'Work: OFF';
-    btnWM.classList.toggle('work-on', state.workMode);
-    btnWM.setAttribute('aria-pressed', String(state.workMode));
-    document.getElementById('workActionBar').classList.toggle('hidden', !state.workMode);
-    document.getElementById('normalActionBar').classList.toggle('hidden', state.workMode);
-    document.getElementById('stageHint').textContent = state.workMode
-      ? 'Chế độ làm việc nghiêm túc'
-      : 'Chạm đầu / mặt / cà vạt / logo';
-    document.getElementById('vnSpeaker').textContent = state.workMode
-      ? 'AMADEUS // RESEARCH MODE'
-      : 'AMADEUS // MAKISE KURISU';
+    if (btnWM) {
+      btnWM.textContent = state.workMode ? 'Work' : 'Normal';
+      btnWM.classList.toggle('work-on', state.workMode);
+      btnWM.setAttribute('aria-pressed', String(state.workMode));
+    }
+    const wab = document.getElementById('workActionBar');
+    if (wab) wab.classList.toggle('hidden', !state.workMode);
+    const nab = document.getElementById('normalActionBar');
+    if (nab) nab.classList.toggle('hidden', state.workMode);
+    const hintEl = document.getElementById('stageHint');
+    if (hintEl) {
+      hintEl.textContent = state.workMode ? 'Chế độ làm việc nghiêm túc' : 'Chạm đầu / mặt / cà vạt / logo';
+    }
+    const spk = document.getElementById('vnSpeaker');
+    if (spk) spk.textContent = 'MAKISE KURISU';
     syncStatusPill();
     if (!isVoicePlaying) renderMoodBase(state.mood);
   }
@@ -920,17 +924,25 @@
   }
 
   function updateSettingsControlsUI() {
-    document.getElementById('syncReadout').textContent = Number(state.syncPercent || 99.94).toFixed(2) + '%';
-    document.getElementById('wlName').textContent = state.worldlineName || 'Steins Gate';
-    document.getElementById('pomoCounter').textContent = `${Number(state.pomodoroCount || 0)} phiên`;
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    setTxt('syncReadout', Number(state.syncPercent || 99.94).toFixed(2) + '%');
+    setTxt('wlName', state.worldlineName || 'Steins Gate');
+    setTxt('pomoCounter', `${Number(state.pomodoroCount || 0)} phiên`);
     const btnSound = document.getElementById('btnSound');
-    btnSound.textContent = state.dndEnabled ? 'Voice: DND' : (state.soundEnabled ? 'Voice: ON' : 'Voice: OFF');
-    btnSound.classList.toggle('active', Boolean(state.soundEnabled && !state.dndEnabled));
-    btnSound.setAttribute('aria-pressed', String(Boolean(state.soundEnabled && !state.dndEnabled)));
+    if (btnSound) {
+      const audioOn = Boolean(state.soundEnabled && !state.dndEnabled);
+      btnSound.innerHTML = audioOn
+        ? '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>'
+        : '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+      btnSound.classList.toggle('active', audioOn);
+      btnSound.setAttribute('aria-pressed', String(audioOn));
+    }
     const btnHook = document.getElementById('btnHookChime');
-    btnHook.textContent = state.hookSoundEnabled ? 'Hook: ON' : 'Hook: OFF';
-    btnHook.classList.toggle('active', !!state.hookSoundEnabled);
-    btnHook.setAttribute('aria-pressed', String(!!state.hookSoundEnabled));
+    if (btnHook) {
+      btnHook.textContent = state.hookSoundEnabled ? 'Hook: ON' : 'Hook: OFF';
+      btnHook.classList.toggle('on', !!state.hookSoundEnabled);
+      btnHook.setAttribute('aria-pressed', String(!!state.hookSoundEnabled));
+    }
     const btnAuto = document.getElementById('btnAutoCall');
     if (btnAuto) { btnAuto.textContent = state.autoCallEnabled ? 'AutoCall: ON' : 'AutoCall: OFF'; btnAuto.classList.toggle('on', !!state.autoCallEnabled); }
     const btnQuiet = document.getElementById('btnQuietFocus');
@@ -948,7 +960,6 @@
     if (sfxSlider) sfxSlider.value = String(Math.round(effectiveSfxVol() * 100));
     const ds = state.dailyStats || {};
     const mp = state.memoryProfile || {};
-    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
     setTxt('statTestCount', Number(state.testSessionCount || (state.interactionHistory || []).length || state.interactions || 0));
     setTxt('statPomoToday', Number(ds.pomodoroToday || 0));
     setTxt('statStreak', Math.max(1, Number(ds.streakDays || 1)));

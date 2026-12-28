@@ -294,35 +294,45 @@
   });
 
   let taskBtnToggle = false;
-  document.getElementById('btnWorkTasks').addEventListener('click', () => {
-    lastUserActivityAt = Date.now();
-    taskBtnToggle = !taskBtnToggle;
-    triggerVoicedReaction(taskBtnToggle ? 'many_tasks' : 'work_calculating', 'WORK', null, taskBtnToggle ? 'PRIORITY' : 'ANALYZE');
-  });
+  const btnWorkTasksEl = document.getElementById('btnWorkTasks');
+  if (btnWorkTasksEl) {
+    btnWorkTasksEl.addEventListener('click', () => {
+      lastUserActivityAt = Date.now();
+      taskBtnToggle = !taskBtnToggle;
+      triggerVoicedReaction(taskBtnToggle ? 'many_tasks' : 'work_calculating', 'WORK', null, taskBtnToggle ? 'PRIORITY' : 'ANALYZE');
+    });
+  }
 
   let buildBtnIdx = 0;
-  document.getElementById('btnWorkBuild').addEventListener('click', () => {
-    lastUserActivityAt = Date.now();
-    const vk = pickNonRepeatingVoice(['test_passed_all', 'build_success', 'refactor_clean', 'git_push_done', 'error_resolved', 'work_praise']);
-    buildBtnIdx += 1;
-    const badgeMap = {
-      test_passed_all: 'ALL GREEN',
-      refactor_clean: 'CLEAN LOGIC',
-      git_push_done: 'WORLDLINE PUSH',
-      error_resolved: 'CLEAN LOG',
-    };
-    triggerVoicedReaction(vk, 'WORK', null, badgeMap[vk] || 'BUILD OK');
-  });
+  const btnWorkBuildEl = document.getElementById('btnWorkBuild');
+  if (btnWorkBuildEl) {
+    btnWorkBuildEl.addEventListener('click', () => {
+      lastUserActivityAt = Date.now();
+      const vk = pickNonRepeatingVoice(['test_passed_all', 'build_success', 'refactor_clean', 'git_push_done', 'error_resolved', 'work_praise']);
+      buildBtnIdx += 1;
+      const badgeMap = {
+        test_passed_all: 'ALL GREEN',
+        refactor_clean: 'CLEAN LOGIC',
+        git_push_done: 'WORLDLINE PUSH',
+        error_resolved: 'CLEAN LOG',
+      };
+      triggerVoicedReaction(vk, 'WORK', null, badgeMap[vk] || 'BUILD OK');
+    });
+  }
 
   let careBtnIdx = 0;
-  document.getElementById('btnWorkCare').addEventListener('click', () => {
+  function triggerCoffeeBreakAction() {
     lastUserActivityAt = Date.now();
     const carePool = (careBtnIdx === 0) ? ['coffee_break'] : ['coffee_break', 'hydrate_rest', 'save_reminder', 'work_break'];
     const vk = pickNonRepeatingVoice(carePool);
     careBtnIdx += 1;
     const opts = (vk === 'coffee_break') ? { moodOverride: 'break_rest' } : {};
     triggerVoicedReaction(vk, 'WORK', null, vk === 'coffee_break' ? 'COFFEE BREAK' : 'CARE', opts);
-  });
+  }
+  const btnWorkCareEl = document.getElementById('btnWorkCare');
+  if (btnWorkCareEl) btnWorkCareEl.addEventListener('click', triggerCoffeeBreakAction);
+  const btnNormalBreakEl = document.getElementById('btnNormalBreak');
+  if (btnNormalBreakEl) btnNormalBreakEl.addEventListener('click', triggerCoffeeBreakAction);
 
   const btnWorkWrapupEl = document.getElementById('btnWorkWrapup');
   if (btnWorkWrapupEl) {
@@ -456,27 +466,39 @@
     });
   });
 
-  document.getElementById('btnDkPepper').addEventListener('click', () => {
-    lastUserActivityAt = Date.now();
-    triggerVoicedReaction('dkpepper', 'VOICE', null, 'SYNC +0.05%', { preSfx: 'dkpepper', syncDelta: 0.05 });
-  });
+  const btnDkPepperEl = document.getElementById('btnDkPepper');
+  if (btnDkPepperEl) {
+    btnDkPepperEl.addEventListener('click', () => {
+      lastUserActivityAt = Date.now();
+      triggerVoicedReaction('dkpepper', 'VOICE', null, 'SYNC +0.05%', { preSfx: 'dkpepper', syncDelta: 0.05 });
+    });
+  }
   let christinaToggle = false;
-  document.getElementById('btnChristina').addEventListener('click', () => {
-    lastUserActivityAt = Date.now();
-    christinaToggle = !christinaToggle;
-    triggerVoicedReaction(christinaToggle ? 'christina_only' : 'assistant', 'VOICE', null, christinaToggle ? 'CHRISTINA!' : 'ASSISTANT');
-  });
+  const btnChristinaEl = document.getElementById('btnChristina');
+  if (btnChristinaEl) {
+    btnChristinaEl.addEventListener('click', () => {
+      lastUserActivityAt = Date.now();
+      christinaToggle = !christinaToggle;
+      triggerVoicedReaction(christinaToggle ? 'christina_only' : 'assistant', 'VOICE', null, christinaToggle ? 'CHRISTINA!' : 'ASSISTANT');
+    });
+  }
   let nullpoToggle = false;
-  document.getElementById('btnNullpo').addEventListener('click', () => {
-    lastUserActivityAt = Date.now();
-    nullpoToggle = !nullpoToggle;
-    const vk = nullpoToggle ? 'nullpo' : 'channeler_slip';
-    triggerVoicedReaction(vk, 'VOICE', null, nullpoToggle ? 'GA!!' : '@CHANNEL?!');
-  });
-  document.getElementById('btnCupNoodle').addEventListener('click', () => {
-    lastUserActivityAt = Date.now();
-    triggerVoicedReaction('cup_noodle', 'VOICE', null, 'MY FORK');
-  });
+  const btnNullpoEl = document.getElementById('btnNullpo');
+  if (btnNullpoEl) {
+    btnNullpoEl.addEventListener('click', () => {
+      lastUserActivityAt = Date.now();
+      nullpoToggle = !nullpoToggle;
+      const vk = nullpoToggle ? 'nullpo' : 'channeler_slip';
+      triggerVoicedReaction(vk, 'VOICE', null, nullpoToggle ? 'GA!!' : '@CHANNEL?!');
+    });
+  }
+  const btnCupNoodleEl = document.getElementById('btnCupNoodle');
+  if (btnCupNoodleEl) {
+    btnCupNoodleEl.addEventListener('click', () => {
+      lastUserActivityAt = Date.now();
+      triggerVoicedReaction('cup_noodle', 'VOICE', null, 'MY FORK');
+    });
+  }
 
   function runWorldlineLeap(targetWl, targetName, voiceKey, lineOverride, badge, withTimeLeapSfx) {
     lastUserActivityAt = Date.now();
@@ -665,13 +687,18 @@
     const nowMs = Date.now();
     if (nowMs - lastClickAt < 180) return;
     lastClickAt = nowMs;
+    if (isVoicePlaying) {
+      stopVoiceAndNotifyServer();
+      return;
+    }
     const key = state.voiceKey && VOICE_B64[state.voiceKey] ? state.voiceKey : 'work_hypothesis';
     triggerMotion();
     playVoiceClip(key);
   }
-  document.getElementById('btnReplay').addEventListener('click', replayCurrentVoice);
-
-  document.getElementById('btnStopAudio').addEventListener('click', stopVoiceAndNotifyServer);
+  const btnReplayEl = document.getElementById('btnReplay');
+  if (btnReplayEl) btnReplayEl.addEventListener('click', replayCurrentVoice);
+  const btnStopAudioEl = document.getElementById('btnStopAudio');
+  if (btnStopAudioEl) btnStopAudioEl.addEventListener('click', stopVoiceAndNotifyServer);
 
   volSlider.addEventListener('input', () => {
     const v = Math.max(0, Math.min(1, Number(volSlider.value) / 100));

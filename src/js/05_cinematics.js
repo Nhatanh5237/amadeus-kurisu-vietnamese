@@ -183,8 +183,8 @@
     hideLoginScreen(false);
     if (isEmbedded && hostReady && hostCaps.serverTools) pollServerState(true);
 
-    // Sync user ID display on stage HUD
-    const userHudEl = document.querySelector('.stage-meta strong');
+    // Sync user ID display inside Menu drawer
+    const userHudEl = document.getElementById('hudUserId');
     if (userHudEl) userHudEl.textContent = uid;
 
     renderNixie(state.worldline || '1.048596');
@@ -1434,43 +1434,52 @@
   }, 60000);
 
   // Antigravity Host Chat Bridge Actions
-  document.getElementById('btnChatAmadeus').addEventListener('click', async () => {
-    triggerVoicedReaction(state.workMode ? 'work_hypothesis' : 'hello', 'AMADEUS', null, '');
-    try {
-      await rpcRequest('ui/message', {
-        role: 'user',
-        content: [{ type: 'text', text: '/amadeus Chào Kurisu, bật chế độ làm việc cùng Amadeus nhé!' }],
-      });
-    } catch (_e) {}
-  });
+  const btnChatAmadeusEl = document.getElementById('btnChatAmadeus');
+  if (btnChatAmadeusEl) {
+    btnChatAmadeusEl.addEventListener('click', async () => {
+      triggerVoicedReaction(state.workMode ? 'work_hypothesis' : 'hello', 'AMADEUS', null, '');
+      try {
+        await rpcRequest('ui/message', {
+          role: 'user',
+          content: [{ type: 'text', text: '/amadeus Chào Kurisu, bật chế độ làm việc cùng Amadeus nhé!' }],
+        });
+      } catch (_e) {}
+    });
+  }
 
-  document.getElementById('btnChatReview').addEventListener('click', async () => {
-    triggerVoicedReaction('work_calculating', 'AMADEUS', null, '');
-    try {
-      await rpcRequest('ui/message', {
-        role: 'user',
-        content: [{ type: 'text', text: '/amadeus Kurisu, hãy phân tích logic và kiểm tra kỹ công việc hiện tại nhé.' }],
-      });
-    } catch (_e) {}
-  });
+  const btnChatReviewEl = document.getElementById('btnChatReview');
+  if (btnChatReviewEl) {
+    btnChatReviewEl.addEventListener('click', async () => {
+      triggerVoicedReaction('work_calculating', 'AMADEUS', null, '');
+      try {
+        await rpcRequest('ui/message', {
+          role: 'user',
+          content: [{ type: 'text', text: '/amadeus Kurisu, hãy phân tích logic và kiểm tra kỹ công việc hiện tại nhé.' }],
+        });
+      } catch (_e) {}
+    });
+  }
 
-  document.getElementById('btnAttachCtx').addEventListener('click', async () => {
-    triggerVoicedReaction('focus', 'AMADEUS', null, 'ATTACHED');
-    try {
-      await rpcRequest('ui/update-model-context', {
-        content: [{
-          type: 'text',
-          text: `Amadeus Kurisu state — Mode: ${state.workMode ? 'Serious Work' : 'Normal'}, Mood: ${state.mood}, Worldline: ${state.worldline} (${state.worldlineName}), Sync: ${state.syncPercent}%, Pomodoro sessions: ${state.pomodoroCount || 0}.`,
-          _meta: {
-            'com.google.antigravity/ui': {
-              label: `Amadeus · ${state.workMode ? 'Work Mode' : 'WL ' + state.worldline}`,
-              description: `Kurisu (${state.mood}) · WL ${state.worldline} · Sync ${state.syncPercent}%`,
+  const btnAttachCtxEl = document.getElementById('btnAttachCtx');
+  if (btnAttachCtxEl) {
+    btnAttachCtxEl.addEventListener('click', async () => {
+      triggerVoicedReaction('focus', 'AMADEUS', null, 'ATTACHED');
+      try {
+        await rpcRequest('ui/update-model-context', {
+          content: [{
+            type: 'text',
+            text: `Amadeus Kurisu state — Mode: ${state.workMode ? 'Serious Work' : 'Normal'}, Mood: ${state.mood}, Worldline: ${state.worldline} (${state.worldlineName}), Sync: ${state.syncPercent}%, Pomodoro sessions: ${state.pomodoroCount || 0}.`,
+            _meta: {
+              'com.google.antigravity/ui': {
+                label: `Amadeus · ${state.workMode ? 'Work Mode' : 'WL ' + state.worldline}`,
+                description: `Kurisu (${state.mood}) · WL ${state.worldline} · Sync ${state.syncPercent}%`,
+              }
             }
-          }
-        }]
-      });
-    } catch (_e) {}
-  });
+          }]
+        });
+      } catch (_e) {}
+    });
+  }
 
   // Keyboard Shortcuts
   document.addEventListener('keydown', (e) => {
