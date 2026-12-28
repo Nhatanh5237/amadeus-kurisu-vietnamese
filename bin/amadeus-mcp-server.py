@@ -1119,6 +1119,7 @@ def handle_tool_call(
 
         if async_tts_pending:
             fallback_vk = voice if (isinstance(voice, str) and voice in VALID_VOICES and voice) else ""
+            spawn_voice_nonce = int(state.get("voiceNonce") or 0)
 
             def _bg_tts_worker():
                 ensure_tts_service_running(_PLUGIN_ROOT_ACTIVE, data_dir, DEFAULT_TTS_URL)
@@ -1130,6 +1131,12 @@ def handle_tool_call(
                 with state_lock(data_dir):
                     st = load_state(state_path)
                     if st.get("systemPurged"):
+                        return
+                    # Never talk over an active Incoming Call or a newer user/agent voice that already fired
+                    inc = st.get("incomingCall")
+                    if isinstance(inc, dict) and inc.get("active"):
+                        return
+                    if int(st.get("voiceNonce") or 0) > spawn_voice_nonce:
                         return
                     if res is not None:
                         aid, mime = res

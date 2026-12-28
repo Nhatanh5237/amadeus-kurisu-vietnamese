@@ -24,9 +24,11 @@ try:
 except ImportError:
     msvcrt = None
 
-LONG_TASK_SECONDS = 45
-IMPORTANT_TOOL_THRESHOLD = 5
-IMPORTANT_EDIT_THRESHOLD = 3
+LONG_TASK_SECONDS = 180        # Only auto-call on truly long tasks (>= 3 minutes)
+IMPORTANT_TOOL_THRESHOLD = 14  # Requires heavy multi-step work + >= 90s elapsed
+IMPORTANT_EDIT_THRESHOLD = 8   # Requires major multi-file refactor + >= 60s elapsed
+AUTO_CALL_COOLDOWN_SEC = 900   # At most 1 automatic call every 15 minutes
+AGENT_SPEECH_GUARD_SEC = 22.0  # Never let routine hook clips talk over recent amadeus_react TTS
 
 IMPORTANT_KEYWORDS = (
     "refactor", "architect", "migrate", "deploy", "release", "publish",
@@ -220,6 +222,7 @@ def default_state() -> dict:
         "lastTool": "",
         "lastVoiceAt": 0.0,
         "lastAgentVoiceAt": 0.0,
+        "lastAutoCallAt": 0.0,
         "taskMetrics": default_task_metrics(),
         "updatedAt": now,
         "log": [],
@@ -690,19 +693,25 @@ def main() -> None:
                 tool_count = int(tm.get("toolCount") or 0)
                 edit_count = int(tm.get("editCount") or 0)
                 had_build = bool(tm.get("hadBuildSuccess"))
-                important_flag = bool(tm.get("importantFlag"))
+                last_agent_voice_at = float(state.get("lastAgentVoiceAt") or 0.0)
+                last_auto_call_at = float(state.get("lastAutoCallAt") or 0.0)
+                agent_already_spoke = bool(tm.get("agentSpokeInTurn")) or (now - last_agent_voice_at < 45.0)
+                call_cooldown_ok = (now - last_auto_call_at) >= AUTO_CALL_COOLDOWN_SEC
 
                 is_important_or_long = (
                     elapsed_sec >= LONG_TASK_SECONDS
-                    or tool_count >= IMPORTANT_TOOL_THRESHOLD
-                    or edit_count >= IMPORTANT_EDIT_THRESHOLD
-                    or (had_build and tool_count >= 2)
-                    or (important_flag and tool_count >= 2 and elapsed_sec >= 20)
+                    or (tool_count >= IMPORTANT_TOOL_THRESHOLD and elapsed_sec >= 90)
+                    or (edit_count >= IMPORTANT_EDIT_THRESHOLD and elapsed_sec >= 60)
                 )
 
-                if auto_call_enabled and is_important_or_long:
+                if agent_already_spoke:
+                    # Agent already spoke proactively via amadeus_react / open_amadeus in this turn —
+                    # NEVER interrupt ongoing dialogue with an auto-call or overlapping Stop clip!
+                    entry = {"t": now, "ev": "DONE", "msg": "Hoàn tất phản hồi (/amadeus)"}
+                elif auto_call_enabled and is_important_or_long and call_cooldown_ok:
                     call_nonce = int(state.get("callNonce") or 0) + 1
                     state["callNonce"] = call_nonce
+                    state["lastAutoCallAt"] = now
                     details = []
                     if elapsed_sec >= 5:
                         details.append(format_duration_vn(elapsed_sec))
@@ -712,7 +721,7 @@ def main() -> None:
                         details.append(f"{edit_count} tệp")
                     if had_build:
                         details.append("Build OK")
-                    meta_badge = " · ".join(details) if details else "Tác vụ quan trọng"
+                    meta_badge = " · ".join(details) if details else "Tác vụ dài"
                     reason = f"Hoàn thành công việc ({meta_badge})"
                     state["incomingCall"] = {
                         "active": True,
@@ -728,9 +737,6 @@ def main() -> None:
                     state["line"] = f"Cuộc gọi đến từ Amadeus Kurisu — {reason}."
                     entry = {"t": now, "ev": "CALL", "msg": f"Tự động gọi báo xong ({meta_badge})"}
                     play_macos_ring = True
-                elif bool(tm.get("agentSpokeInTurn")) or (now - float(state.get("lastAgentVoiceAt") or 0.0) < 30.0):
-                    # Agent already spoke proactively via amadeus_react / open_amadeus in this turn — do NOT talk over it at Stop!
-                    entry = {"t": now, "ev": "DONE", "msg": "Hoàn tất phản hồi (/amadeus)"}
                 else:
                     if had_build:
                         state["mood"] = "proud" if work_mode else "happy"
@@ -756,7 +762,14 @@ def main() -> None:
 
                 state["taskMetrics"] = default_task_metrics()
 
-            # Quiet Focus filter: during silent focus sessions, suppress routine hook voice chatter while keeping milestones & visual expressions live!
+            # Quiet Focus & Anti-Overlap filter:
+            # 1) Never talk over an active Incoming Call or recent amadeus_react TTS speech!
+            # 2) During Quiet Focus, suppress routine chatter while keeping visual expressions live.
+            inc_call = state.get("incomingCall")
+            call_active = isinstance(inc_call, dict) and bool(inc_call.get("active"))
+            recent_agent_tts = (now - float(state.get("lastAgentVoiceAt") or 0.0)) < AGENT_SPEECH_GUARD_SEC
+            if voice_to_trigger and (call_active or recent_agent_tts):
+                voice_to_trigger = ""
             if voice_to_trigger and quiet_focus and voice_to_trigger not in HIGH_SIGNAL_VOICES:
                 voice_to_trigger = ""
 

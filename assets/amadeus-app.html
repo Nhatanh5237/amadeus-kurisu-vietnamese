@@ -4192,6 +4192,7 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     renderLog(state.log);
 
     const isVisible = isTrulyVisibleView() && !isLoginGateOpen();
+    const callOverlayOpen = Boolean(callOverlay && !callOverlay.classList.contains('hidden'));
     const serverGrantedVoice = (!isEmbedded || sc._canPlayVoice === true);
     const serverGrantedCall = (!isEmbedded || sc._canRingCall === true);
     if (hasFreshCall) {
@@ -4207,17 +4208,17 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     const isAgentToolVoice = hasFreshVoiceEvent && hasValidVoice && (fromToolResult || hasDynamicTts || sc.lastEvent === 'AgentReact' || sc.lastEvent === 'Open');
     const isHookVoice = hasFreshVoiceEvent && hasValidVoice && !isAgentToolVoice && (sc.lastEvent === 'PostToolUse' || sc.lastEvent === 'Stop' || sc.lastEvent === 'SessionStart' || sc.lastEvent === 'PreInvocation');
 
-    if (isAgentToolVoice && isVisible) {
+    if (isAgentToolVoice && isVisible && !callOverlayOpen) {
       // Agent tool calls (amadeus_react / open_amadeus): play only if this pane owns the single-consumer voice lease
       const canPlay = Boolean(serverGrantedVoice && state.soundEnabled && !state.dndEnabled);
       const dynMime = (state.ttsMime && String(state.ttsMime).startsWith('audio/')) ? state.ttsMime : 'audio/wav';
       const dynObj = (canPlay && hasDynamicTts) ? { audioId: state.ttsAudioId, mime: dynMime } : null;
       speakLine(state.line, state.mood, canPlay ? state.voiceKey : '', canPlay, 0, false, dynObj);
-    } else if (isHookVoice && isVisible) {
-      // Hook events: single-consumer lease guarantees at most ONE open pane speaks; Hook: ON uses afplay + visual lip-sync
+    } else if (isHookVoice && isVisible && !callOverlayOpen && !isVoicePlaying && !isVoiceLoading) {
+      // Hook events: NEVER interrupt an actively playing voice or incoming call!
       const playInWebView = Boolean(serverGrantedVoice && state.soundEnabled && !state.dndEnabled && !state.hookSoundEnabled);
       speakLine(state.line, state.mood, playInWebView ? state.voiceKey : '', playInWebView);
-    } else if (state.line !== prevLine && !isVoicePlaying && !isVoiceLoading) {
+    } else if (state.line !== prevLine && !isVoicePlaying && !isVoiceLoading && !callOverlayOpen) {
       speakLine(state.line, state.mood, '', false);
     } else if (!isVoicePlaying && !isVoiceLoading) {
       renderMoodBase(state.mood);

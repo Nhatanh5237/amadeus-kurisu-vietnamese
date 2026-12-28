@@ -17,7 +17,7 @@ import wave
 
 VALID_SPEAKERS = ("kurisu", "amadeus", "phone")
 DEFAULT_SPACE_URL = "https://starrydark-kurisu-qwen3-tts.hf.space"
-MAX_TEXT_CHARACTERS = 200
+MAX_TEXT_CHARACTERS = 280
 MAX_AUDIO_BYTES = 650 * 1024  # Safe headroom below Antigravity's 1 MiB MCP CallToolResult cap
 
 # Exact text normalization used by starryark/makise-kurisu-tts (space/app.py)
