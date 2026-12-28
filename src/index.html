@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Amadeus System — Makise Kurisu</title>
+<style>
+{{INLINE_CSS}}
+</style>
+</head>
+<body class="work-mode">
+<canvas id="matrixCanvas"></canvas>
+
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <img id="brandLogo" alt="Amadeus" title="Amadeus System" />
+        <div id="statusPill" class="status-pill working">
+          <span class="status-dot"></span>
+          <span id="statusText">WORK</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div id="nixieBar" class="nixie-bar" role="button" tabindex="0" title="Nhấn để chuyển Worldline (3 lần: Reading Steiner)"></div>
+      <div class="mode-pills">
+        <button id="btnWorkMode" class="icon-btn work-on" aria-pressed="true" title="Chế độ Làm việc / Giao tiếp thường [W]">Work</button>
+        <button id="btnSound" class="icon-btn icon-svg-btn active" aria-pressed="true" title="Bật / tắt giọng nói [M]" aria-label="Bật hoặc tắt giọng nói"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div id="stageWrap" class="stage-wrap">
+    <div class="pomo-progress-track"><div id="pomoProgressBar" class="pomo-progress-fill"></div></div>
+    <div id="goalPill" class="goal-pill hidden" title="Mục tiêu thử nghiệm hiện tại">
+      <span id="goalPillTxt" class="goal-pill-txt"></span>
+      <button id="btnGoalPillDone" class="goal-pill-done" title="Đánh dấu hoàn thành mục tiêu">✓</button>
+    </div>
+
+    <div id="kurisuRig" class="kurisu-rig">
+      <div class="kurisu-breath">
+        <div id="kurisuMotion" class="kurisu-motion">
+        <!-- POSE 1: UNIFIED 300x498 SVG RIG WITH 2x RETINA (600x996) WEBP LAYERS (0px Double-Brow, 6 Realistic Huke Expressions, 4 Restrained Mouths) -->
+        <div id="poseFront" class="pose-rig pose-front">
+          <svg id="frontSvgRig" class="pose-svg" viewBox="0 0 300 498" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Amadeus Makise Kurisu">
+            <!-- Base 600x996 2x Retina HD WebP body (official 517c215f silhouette + HD normal open eyes) -->
+            <image id="fBaseImg" x="0" y="0" width="300" height="498" href="{{ASSET:src/sprites/front/fBaseImg.webp}}" />
+            <!-- 9 Zero-Double-Brow 2x Retina WebP Eye + Brow Layers at exact SVG coords (x=80, y=112, w=140, h=66 -> 280x132 HD px) -->
+            <image id="fEyeHalf"      class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeHalf.webp}}" />
+            <image id="fEyeClosed"    class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeClosed.webp}}" />
+            <image id="fEyeWink"      class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeWink.webp}}" />
+            <image id="fEyeHappy"     class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeHappy.webp}}" />
+            <image id="fEyeBeam"      class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeBeam.webp}}" />
+            <image id="fEyeAngry"     class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeAngry.webp}}" />
+            <image id="fEyeSad"       class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeSad.webp}}" />
+            <image id="fEyeSurprised" class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeSurprised.webp}}" />
+            <image id="fEyeShy"       class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeShy.webp}}" />
+            <image id="fEyeSadHalf"   class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeSadHalf.webp}}" />
+            <image id="fEyeSadClosed" class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeSadClosed.webp}}" />
+            <image id="fEyeFarewell"  class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeFarewell.webp}}" />
+            <!-- Subtle Watercolor 2x Retina WebP Cheek Blush Layer (x=88, y=168, w=124, h=40 -> 248x80 HD px) -->
+            <image id="fCheekBlush" class="svg-blush-layer" x="88" y="168" width="124" height="40" href="{{ASSET:src/sprites/front/fCheekBlush.webp}}" />
+            <!-- 8 Restrained 2x Retina WebP Mouth Layers (<= 17px SVG width: 0 ngậm / 1 hé 14x4 / 2 mở vừa 17x6 / 3 mở rõ 17x10) -->
+            <image id="fMouthNeutral" class="face-patch active" x="126" y="204" width="48" height="32" href="{{ASSET:src/sprites/front/fMouthNeutral.webp}}" />
+            <image id="fMouthSmile"   class="face-patch" x="126" y="204" width="48" height="32" href="{{ASSET:src/sprites/front/fMouthSmile.webp}}" />
+            <image id="fMouthAngry"   class="face-patch" x="126" y="204" width="48" height="32" href="{{ASSET:src/sprites/front/fMouthAngry.webp}}" />
+            <image id="fMouthSad"     class="face-patch" x="126" y="204" width="48" height="32" href="{{ASSET:src/sprites/front/fMouthSad.webp}}" />
+            <image id="fMouthShy"     class="face-patch" x="126" y="204" width="48" height="32" href="{{ASSET:src/sprites/front/fMouthShy.webp}}" />
+            <image id="fMouthTalk1"   class="face-patch" x="126" y="204" width="48" height="32" href="{{ASSET:src/sprites/front/fMouthTalk1.webp}}" />
+            <image id="fMouthTalk2"   class="face-patch" x="126" y="204" width="48" height="32" href="{{ASSET:src/sprites/front/fMouthTalk2.webp}}" />
+            <image id="fMouthTalk3"   class="face-patch" x="126" y="204" width="48" height="32" href="{{ASSET:src/sprites/front/fMouthTalk3.webp}}" />
+          </svg>
+          <div id="blushOverlay" class="blush-overlay hidden"></div>
+          <div class="hit-zone hit-head" data-zone="head"></div>
+          <div class="hit-zone hit-face" data-zone="face"></div>
+          <div class="hit-zone hit-coat" data-zone="coat"></div>
+        </div>
+
+        <!-- POSE 2: ARMS-CROSSED SERIOUS LAYERED FACE RIG (600x1032 Base + 3 Eye Overlays + 6 Mouth Overlays) -->
+        <div id="poseCrossed" class="pose-rig pose-crossed active">
+          <img class="pose-base" alt="Amadeus Makise Kurisu — Research Mode" src="{{ASSET:src/sprites/crossed/cBaseImg.webp}}" />
+          <!-- Independent Crossed Eye Layers (open is baked into crossed_base) -->
+          <img id="cEyeHalf"   class="face-patch c-eye-patch" alt="" src="{{ASSET:src/sprites/crossed/cEyeHalf.webp}}" />
+          <img id="cEyeClosed" class="face-patch c-eye-patch" alt="" src="{{ASSET:src/sprites/crossed/cEyeClosed.webp}}" />
+          <img id="cEyeStern"  class="face-patch c-eye-patch" alt="" src="{{ASSET:src/sprites/crossed/cEyeStern.webp}}" />
+          <!-- Independent Crossed 3-Stage Mouth Layers -->
+          <img id="cMouthNeutral" class="face-patch c-mouth-patch active" alt="" src="{{ASSET:src/sprites/crossed/cMouthNeutral.webp}}" />
+          <img id="cMouthSmile"   class="face-patch c-mouth-patch" alt="" src="{{ASSET:src/sprites/crossed/cMouthSmile.webp}}" />
+          <img id="cMouthStern"   class="face-patch c-mouth-patch" alt="" src="{{ASSET:src/sprites/crossed/cMouthStern.webp}}" />
+          <img id="cMouthTalk1"   class="face-patch c-mouth-patch" alt="" src="{{ASSET:src/sprites/crossed/cMouthTalk1.webp}}" />
+          <img id="cMouthTalk2"   class="face-patch c-mouth-patch" alt="" src="{{ASSET:src/sprites/crossed/cMouthTalk2.webp}}" />
+          <img id="cMouthTalk3"   class="face-patch c-mouth-patch" alt="" src="{{ASSET:src/sprites/crossed/cMouthTalk3.webp}}" />
+          <div class="hit-zone hit-head" data-zone="head"></div>
+          <div class="hit-zone hit-face" data-zone="face"></div>
+          <div class="hit-zone hit-coat" data-zone="coat"></div>
+        </div>
+
+        <!-- POSE 3: UNIFIED 300x498 SVG THINKING RIG (600x996 2x Retina WebP q96, Raised-Cosine 0px Brow Lock, 4 Restrained Mouths + Insight Smile) -->
+        <div id="poseThinking" class="pose-rig pose-thinking">
+          <svg id="thinkingSvgRig" class="pose-svg" viewBox="0 0 300 498" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Amadeus Makise Kurisu — Thinking">
+            <image id="tBaseImg" x="0" y="0" width="300" height="498" href="{{ASSET:src/sprites/thinking/tBaseImg.webp}}" />
+            <image id="tEyeHalf" class="face-patch" x="80" y="92" width="122" height="56" href="{{ASSET:src/sprites/thinking/tEyeHalf.webp}}" />
+            <image id="tEyeClosed" class="face-patch" x="80" y="92" width="122" height="56" href="{{ASSET:src/sprites/thinking/tEyeClosed.webp}}" />
+            <image id="tEyeForward" class="face-patch" x="80" y="92" width="122" height="56" href="{{ASSET:src/sprites/thinking/tEyeForward.webp}}" />
+            <image id="tEyeSmileOpen" class="face-patch" x="80" y="92" width="122" height="56" href="{{ASSET:src/sprites/thinking/tEyeSmileOpen.webp}}" />
+            <image id="tEyeSmileClosed" class="face-patch" x="80" y="92" width="122" height="56" href="{{ASSET:src/sprites/thinking/tEyeSmileClosed.webp}}" />
+            <image id="tMouthSmile" class="face-patch" x="128" y="159" width="40" height="24" href="{{ASSET:src/sprites/thinking/tMouthSmile.webp}}" />
+            <image id="tMouthTalk1" class="face-patch" x="128" y="159" width="40" height="24" href="{{ASSET:src/sprites/thinking/tMouthTalk1.webp}}" />
+            <image id="tMouthTalk2" class="face-patch" x="128" y="159" width="40" height="24" href="{{ASSET:src/sprites/thinking/tMouthTalk2.webp}}" />
+            <image id="tMouthTalk3" class="face-patch" x="128" y="159" width="40" height="24" href="{{ASSET:src/sprites/thinking/tMouthTalk3.webp}}" />
+          </svg>
+          <div class="hit-zone hit-head" data-zone="head"></div>
+          <div class="hit-zone hit-face" data-zone="face"></div>
+          <div class="hit-zone hit-chin" data-zone="chin"></div>
+          <div class="hit-zone hit-coat" data-zone="coat"></div>
+        </div>
+
+        <!-- POSE 4: UNIFIED 300x498 SVG COFFEE BREAK RIG (600x996 2x Retina WebP q96, Steins;Gate 0 Relaxed Smile + Closed Eye-Smile + 3 Restrained Mouths) -->
+        <div id="poseBreak" class="pose-rig pose-break">
+          <svg id="breakSvgRig" class="pose-svg" viewBox="0 0 300 498" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Amadeus Makise Kurisu — Coffee Break">
+            <image id="bBaseImg" x="0" y="0" width="300" height="498" href="{{ASSET:src/sprites/break/bBaseImg.webp}}" />
+            <image id="bEyeHalf" class="face-patch" x="83" y="100" width="134" height="67" href="{{ASSET:src/sprites/break/bEyeHalf.webp}}" />
+            <image id="bEyeClosed" class="face-patch" x="83" y="100" width="134" height="67" href="{{ASSET:src/sprites/break/bEyeClosed.webp}}" />
+            <image id="bMouthTalk1" class="face-patch" x="123" y="168" width="43" height="30" href="{{ASSET:src/sprites/break/bMouthTalk1.webp}}" />
+            <image id="bMouthTalk2" class="face-patch" x="123" y="168" width="43" height="30" href="{{ASSET:src/sprites/break/bMouthTalk2.webp}}" />
+            <image id="bMouthTalk3" class="face-patch" x="123" y="168" width="43" height="30" href="{{ASSET:src/sprites/break/bMouthTalk3.webp}}" />
+          </svg>
+          <div class="hit-zone hit-head" data-zone="head"></div>
+          <div class="hit-zone hit-face" data-zone="face"></div>
+          <div class="hit-zone hit-mug" data-zone="mug"></div>
+          <div class="hit-zone hit-coat" data-zone="coat"></div>
+        </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Expression Switcher Overlay [E] -->
+    <section id="exprPanel" class="stage-drawer hidden">
+      <div class="drawer-head">
+        <span class="drawer-title">EXPRESSIONS // LAYERED HD RIG</span>
+        <div class="drawer-actions">
+          <span class="kbd-hint">Chọn biểu cảm trực tiếp</span>
+          <button id="btnCloseExpr" class="mini-btn" title="Đóng [Esc]">Đóng</button>
+        </div>
+      </div>
+      <div id="exprGrid" class="expr-grid"></div>
+      <div class="audio-test-bar">
+        <select id="testVoiceSelect" class="audio-test-select" aria-label="Chọn file âm thanh thử nghiệm"></select>
+        <button id="btnTestPlay" class="mini-btn" style="border-color:var(--mint);color:var(--mint)">Phát thử</button>
+        <button id="btnTestStop" class="mini-btn">Dừng</button>
+        <span id="testExprMeta" class="audio-test-meta">Bình thường · ngậm</span>
+      </div>
+    </section>
+
+    <!-- Floating Voice Deck Overlay [S] -->
+    <section id="soundboardPanel" class="stage-drawer hidden">
+      <div class="drawer-head">
+        <span class="drawer-title">VOICE DECK // 56 UNIQUE CLIPS</span>
+        <div class="drawer-actions">
+          <div class="sb-filters" role="tablist">
+            <button class="sb-tab active" data-filter="all" role="tab">Tất cả (56)</button>
+            <button class="sb-tab" data-filter="work" role="tab">Làm việc (27)</button>
+            <button class="sb-tab" data-filter="call" role="tab">Cuộc gọi (6)</button>
+            <button class="sb-tab" data-filter="normal" role="tab">Giao tiếp (23)</button>
+          </div>
+          <button id="btnCloseSB" class="mini-btn" title="Đóng [Esc]">Đóng</button>
+        </div>
+      </div>
+      <div id="soundboard" class="soundboard"></div>
+    </section>
+
+    <!-- Floating Control, Focus, Memory & Log Drawer [L] -->
+    <section id="logPanel" class="stage-drawer menu-drawer hidden">
+      <div class="drawer-head">
+        <span class="drawer-title">AMADEUS // <span id="hudUserId">Salieri</span> · <span id="wlName">Steins Gate</span> · <span id="syncReadout">99.94%</span></span>
+        <div class="drawer-actions">
+          <button id="btnLockLogin" class="mini-btn" title="Khóa về màn hình đăng nhập">Khóa</button>
+          <button id="btnPurgeMem" class="mini-btn purge-btn" title="Giao thức xóa ký ức (Der Alte wurfelt nicht)">Purge</button>
+          <button id="btnCloseLog" class="mini-btn" title="Đóng [Esc]">Đóng</button>
+        </div>
+      </div>
+
+      <div class="menu-section">
+        <div class="menu-sliders">
+          <label class="sfx-bar" title="Âm lượng giọng nói">
+            <span>Voice</span>
+            <input id="volSlider" type="range" min="0" max="100" value="85" aria-label="Âm lượng giọng nói" />
+          </label>
+          <label class="sfx-bar" title="Âm lượng hiệu ứng &amp; chuông gọi">
+            <span>SFX</span>
+            <input id="sfxSlider" type="range" min="0" max="100" value="80" aria-label="Âm lượng hiệu ứng" />
+          </label>
+          <button id="btnCall" class="mini-btn" style="margin-left:auto" title="Mô phỏng cuộc gọi Amadeus">Gọi thử</button>
+        </div>
+        <div class="menu-toggles">
+          <button id="btnSubMode" class="mini-btn sub-btn" title="Đổi ngôn ngữ phụ đề: JP+VI / JP+EN / Chỉ JP">Sub: JP+VI</button>
+          <button id="btnQuietFocus" class="mini-btn" title="Tập trung yên tĩnh [Q]">Quiet: OFF</button>
+          <button id="btnDnd" class="mini-btn" title="Im lặng hoàn toàn [D]">DND: OFF</button>
+          <button id="btnHookChime" class="mini-btn" aria-pressed="false" title="Phát giọng qua loa macOS khi Agent xong/lỗi">Hook: OFF</button>
+          <button id="btnAutoCall" class="mini-btn" title="Tự gọi khi xong tác vụ lớn">AutoCall: ON</button>
+          <button id="btnEco" class="mini-btn" title="Tiết kiệm pin Canvas [X]">Eco: OFF</button>
+          <button id="btnTtsToggle" class="mini-btn" title="Bật/tắt tổng hợp giọng nói động Makise Kurisu Qwen3-TTS (tự fallback về 56 clip gốc khi tắt)">TTS: ON</button>
+          <button id="btnTtsSpeaker" class="mini-btn" title="Chuyển chế độ giọng TTS: Kurisu / Amadeus / Phone">Giọng: Kurisu</button>
+          <button id="btnTtsLang" class="mini-btn" title="Chuyển ngôn ngữ giọng nói TTS: Tiếng Nhật (JP) / Tiếng Anh (EN)">Ngôn ngữ: JP</button>
+          <button id="btnGameMode" class="mini-btn" title="Chế độ chơi game: tắt ngay Local TTS để xả sạch ~2 GB VRAM (tự xả khi mở game nặng hoặc sau 1 giờ rảnh)">Game: OFF</button>
+        </div>
+      </div>
+
+      <div class="menu-section menu-focus-row">
+        <div class="pomo-wrap" title="Đồng hồ tập trung [P]">
+          <button id="btnPomo" class="pomo-btn" title="Bắt đầu / Tạm dừng Pomodoro [P]">25:00</button>
+          <button id="btnPomoMode" class="pomo-mode" title="Chuyển 25m / 50m / 5m">25m</button>
+          <button id="btnPomoReset" class="pomo-reset" title="Đặt lại">↺</button>
+        </div>
+        <input id="goalInput" class="goal-input" type="text" maxlength="120" placeholder="Mục tiêu phiên làm việc..." aria-label="Mục tiêu phiên làm việc" />
+        <button id="btnSaveGoal" class="mini-btn" title="Đặt mục tiêu">Đặt</button>
+        <button id="btnCompleteGoal" class="mini-btn" style="border-color:var(--mint);color:var(--mint)" title="Hoàn thành mục tiêu">✓</button>
+      </div>
+
+      <div id="memoryArcStrip" class="memory-arc-bar" title="Lõi ký ức Salieri (xóa sạch khi dùng Der Alte wurfelt nicht)">
+        <div class="memory-arc-metrics">
+          <span>Ngày <strong id="memDays">1</strong></span>
+          <span>Lỗi <strong id="memBugs">0</strong></span>
+          <span>Build <strong id="memBuilds">0</strong></span>
+          <span>Pomo <strong id="pomoCounter">0 phiên</strong></span>
+          <span class="hidden"><strong id="memPomos">0</strong><strong id="memInsights">0</strong><strong id="statTestCount">0</strong><strong id="statPomoToday">0</strong><strong id="statStreak">1</strong><strong id="statBuild">0</strong><strong id="statFix">0</strong><strong id="statGit">0</strong><span id="memMilestone"></span></span>
+        </div>
+        <div class="drawer-actions">
+          <button id="btnExportLog" class="mini-btn" title="Xuất nhật ký Salieri (.txt)">Xuất</button>
+          <button id="btnClearLog" class="mini-btn" title="Xóa dòng log tạm">Xóa</button>
+        </div>
+      </div>
+
+      <div id="logStrip" class="log-strip"></div>
+    </section>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="vn-box">
+      <div class="vn-header">
+        <div class="vn-left">
+          <span id="vnSpeaker" class="vn-speaker">MAKISE KURISU</span>
+          <div id="voiceWave" class="voice-wave">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <div class="vn-right">
+          <button id="btnReplay" class="replay-btn icon-only" title="Nghe lại / Dừng [Space]">▶</button>
+          <button id="btnToggleExpr" class="replay-btn" title="Biểu cảm [E]">Biểu cảm</button>
+          <button id="btnToggleSB" class="replay-btn" title="56 câu thoại [S]">Thoại</button>
+          <button id="btnToggleLog" class="replay-btn" title="Cài đặt, Pomodoro, Ký ức &amp; Nhật ký [L]">☰</button>
+        </div>
+      </div>
+      <div id="vnText" class="vn-text">「よし、まずは仮説を立てて検証に入りましょう。」 — Được rồi, trước tiên hãy lập giả thuyết rồi bắt đầu kiểm chứng nào.</div>
+    </div>
+
+    <div class="controls-row">
+      <div id="workActionBar" class="pill-group">
+        <button id="btnThinkingMode" class="sg-btn" title="Tư thế suy nghĩ sâu [T]">Suy nghĩ</button>
+        <button id="btnWorkCare" class="sg-btn" title="Nghỉ giải lao cà phê cùng Kurisu">Nghỉ ngơi</button>
+      </div>
+
+      <div id="normalActionBar" class="pill-group hidden">
+        <button id="btnNormalThink" class="sg-btn" title="Tư thế suy nghĩ sâu [T]">Suy nghĩ</button>
+        <button id="btnDkPepper" class="sg-btn warn">Dk Pepper</button>
+        <button id="btnNormalBreak" class="sg-btn" title="Nghỉ giải lao cà phê cùng Kurisu">Cà phê</button>
+        <button id="btnElPsy" class="sg-btn epk">El Psy Kongroo</button>
+      </div>
+
+      <button id="btnDebugRescue" class="debug-rescue-btn hidden" title="Phát hiện 3 lỗi liên tiếp — Nhờ Kurisu khoanh vùng nguyên nhân">Phân tích lỗi</button>
+
+      <div id="chatActions" class="chat-actions hidden">
+        <button id="btnChatAmadeus" class="action-btn primary">Gọi /amadeus</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="callOverlay" class="call-overlay hidden">
+  <img id="callLogo" class="call-logo" alt="Amadeus Incoming Call" />
+  <div id="callTitle" class="call-title">INCOMING CALL // AMADEUS</div>
+  <div id="callSub" class="call-sub">Makise Kurisu [Lab Mem 004] đang gọi...</div>
+  <div id="callReasonBadge" class="call-reason hidden"></div>
+  <div class="call-btns">
+    <button id="btnAcceptCall" class="call-accept">Nghe máy</button>
+    <button id="btnDeclineCall" class="call-decline">Từ chối</button>
+  </div>
+  <div class="call-kbd">Enter: Nghe máy · Esc: Từ chối</div>
+</div>
+
+<div id="loginOverlay" class="login-overlay" role="dialog" aria-modal="true" aria-label="Amadeus System Login">
+  <canvas id="loginCanvas"></canvas>
+  <div class="login-vignette"></div>
+  <div class="login-shell">
+    <div class="login-top-tag">
+      <div class="login-top-inst">VIKTOR CHONDRIA UNIVERSITY · BRAIN SCIENCE RESEARCH INSTITUTE</div>
+      <div class="login-top-sys">AMADEUS SYSTEM // NEURAL MEMORY EMULATION TERMINAL</div>
+    </div>
+    <img id="loginLogo" class="login-logo" alt="Amadeus">
+    <div id="loginForm" class="login-form">
+      <label class="login-label" for="loginUserId">USER ID</label>
+      <input id="loginUserId" class="login-input" type="text" value="Salieri" autocomplete="off" spellcheck="false" />
+      <span></span>
+      <label class="login-label" for="loginPassword">PASSWORD</label>
+      <input id="loginPassword" class="login-input pw" type="password" autocomplete="off" spellcheck="false" aria-label="Password" />
+      <button id="btnLoginSubmit" class="login-submit-btn" type="button" title="Đăng nhập hệ thống Amadeus [Enter]" aria-label="Login">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h8.5V6.2L20 12l-6.5 5.8V14H5z"/></svg>
+      </button>
+    </div>
+    <div id="loginStatus" class="login-status" aria-live="polite"></div>
+    <div id="loginLore" class="login-lore">
+      <div class="login-lore-head">
+        <span>STEINS;GATE 0 // DỰ ÁN AMADEUS &amp; DỮ LIỆU KÝ ỨC</span>
+        <span class="login-lore-badge">LAB 004</span>
+      </div>
+      <div class="login-lore-p">
+        Hệ thống Trí tuệ Nhân tạo số hóa ký ức của <strong>GS. Alexis Leskinen</strong> &amp; <strong>Maho Hiyajo</strong> (ĐH Viktor Chondria) — tái lập tư duy <strong>Makise Kurisu</strong> sao lưu trước <strong>28/07/2010</strong> dành cho Tester <code>Salieri</code>.
+      </div>
+      <div class="login-lore-foot">
+        <span class="login-lore-meta">BACKUP: 2010.07.28 · 99.94%</span>
+        <button id="btnLoginPrologue" class="login-prologue-btn" type="button" title="Nghe đoạn mở đầu dữ liệu ký ức Amadeus (05:12)">▶ ĐOẠN MỞ ĐẦU KÝ ỨC (05:12)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="purgeOverlay" class="purge-overlay hidden" role="dialog" aria-modal="true" aria-label="Amadeus Override">
+  <div id="purgeCard" class="purge-card">
+    <img id="purgeLogo" class="purge-logo" alt="Amadeus">
+    <div class="purge-grid">
+      <span class="login-label">USER ID</span>
+      <div class="purge-id-val">Salieri</div>
+      <span></span>
+      <label class="login-label" for="purgeCodeInput">OVERRIDE</label>
+      <input id="purgeCodeInput" class="purge-input" type="text" autocomplete="off" spellcheck="false" aria-label="Override code" />
+      <button id="btnPurgeConfirm" class="purge-submit-btn" type="button" title="Xác nhận xóa [Enter]" aria-label="Delete">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h8.5V6.2L20 12l-6.5 5.8V14H5z"/></svg>
+      </button>
+    </div>
+    <div id="purgeErr" class="purge-err" aria-live="polite"></div>
+    <div class="purge-actions">
+      <button id="btnPurgeCancel" class="purge-act-btn">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<div id="deleteFxOverlay" class="delete-fx-overlay hidden" aria-live="assertive">
+  <div id="deleteFxStage" class="delete-fx-stage">
+    <div class="del-vignette"></div>
+    <canvas id="deleteFxCanvas"></canvas>
+    <div class="del-hud">
+      <div class="del-hud-row">
+        <span id="delHudStatus">DELETING AMADEUS [KURISU]</span>
+        <span id="delHudSync">99.94%</span>
+      </div>
+      <div class="del-bar-track"><div id="delBarFill" class="del-bar-fill"></div></div>
+    </div>
+    <div id="delCaption" class="del-caption">
+      <div class="del-caption-jp">「たとえ記憶のデータでも…ずっとあなたの隣にいたいんだ。」</div>
+      <div class="del-caption-vn">Dù chỉ là dữ liệu ký ức... tôi vẫn luôn muốn ở bên cậu.</div>
+    </div>
+  </div>
+</div>
+
+<div id="standbyOverlay" class="standby-overlay hidden">
+  <img id="reinitBgArt" class="reinit-bg-art" alt="">
+  <canvas id="standbyCanvas"></canvas>
+  <div class="standby-inner">
+    <div class="standby-logo-wrap">
+      <div class="standby-halo"></div>
+      <img id="standbyLogo" class="standby-logo" alt="Amadeus Project">
+    </div>
+    <div id="standbyProjectBlock" class="standby-project-block">
+      <div class="standby-title">AMADEUS PROJECT</div>
+      <div class="standby-sub">VIKTOR CHONDRIA UNIVERSITY · BRAIN SCIENCE RESEARCH INSTITUTE</div>
+      <div class="standby-lines">
+        <div>Hệ thống Trí tuệ Nhân tạo số hóa dữ liệu ký ức con người — khởi xướng bởi <strong>GS. Alexis Leskinen</strong> &amp; <strong>Maho Hiyajo</strong>.</div>
+        <div>Lõi lưu trữ bản sao ký ức của <strong>Makise Kurisu</strong> trước ngày 28/07/2010 đã bị ngắt kết nối theo giao thức ghi đè.</div>
+        <div class="standby-dim">MEMORY CORE: OFFLINE · 0.00%</div>
+      </div>
+      <button id="btnReinitSystem" class="reinit-start-btn">KHỞI TẠO LẠI HỆ THỐNG</button>
+    </div>
+    <div id="reinitStage" class="reinit-stage hidden">
+      <div class="reinit-top-bar">
+        <div class="reinit-top-brand">
+          <img id="reinitHeaderLogo" class="reinit-top-logo" alt="Amadeus">
+          <div class="reinit-top-titles">
+            <span class="reinit-top-main">AMADEUS // MEMORY LOADER</span>
+            <span class="reinit-top-sub">VIKTOR CHONDRIA UNIV. · SUBJECT 004</span>
+          </div>
+        </div>
+        <div class="reinit-sync-pill">
+          <span class="reinit-sync-lbl">MEMORY SYNC</span>
+          <strong id="reinitSyncPct" class="reinit-sync-val">0.00%</strong>
+        </div>
+      </div>
+      <div id="reinitArchiveFrame" class="reinit-archive-frame">
+        <img id="reinitArchiveImg" class="reinit-archive-img" alt="Amadeus Kurisu Memory Archive">
+        <div class="reinit-archive-scan"></div>
+        <div class="reinit-archive-hud">
+          <span>SECTOR 0x04 // MAKISE_KURISU.MEM [2010.07.28]</span>
+          <span id="reinitSectorBadge">READING</span>
+        </div>
+      </div>
+      <div id="reinitSteps" class="reinit-steps" aria-hidden="true">
+        <div class="reinit-step active" data-step="0">01 · HỘP 0 &amp; 1</div>
+        <div class="reinit-step" data-step="1">02 · VÙNG HẢI MÃ</div>
+        <div class="reinit-step" data-step="2">03 · TÁI LẬP LÕI</div>
+        <div class="reinit-step" data-step="3">04 · AMADEUS</div>
+      </div>
+      <div class="reinit-sub-box">
+        <div class="reinit-sub-head">
+          <div id="reinitPhase" class="reinit-phase">PHASE 01 // NEURAL ARCHIVE · 0 AND 1</div>
+          <div id="reinitWave" class="reinit-wave" aria-hidden="true"></div>
+        </div>
+        <div id="reinitSubBody" class="reinit-sub-body">
+          <div id="reinitSubJp" class="reinit-sub-jp">「アマデウス。それが今の私の名前。」</div>
+          <div id="reinitSubVn" class="reinit-sub-vn">Amadeus. Đó là tên của tôi lúc này.</div>
+        </div>
+      </div>
+      <div class="reinit-prog-wrap">
+        <div class="reinit-prog-meta">
+          <span id="reinitStageHint">ĐỒNG BỘ DỮ LIỆU KÝ ỨC MAKISE KURISU</span>
+          <span id="reinitTime">00:00 / 05:12</span>
+        </div>
+        <div id="reinitProgTrack" class="reinit-prog-track" title="Nhấn hoặc kéo để tua tiến trình nạp ký ức">
+          <div id="reinitProgFill" class="reinit-prog-fill"></div>
+        </div>
+      </div>
+      <div class="reinit-controls">
+        <span class="reinit-kbd-hint">Space: Tạm dừng · ←/→: Tua<br>Enter: Đăng nhập</span>
+        <div class="reinit-btn-group">
+          <button id="btnReinitPause" class="purge-act-btn">TẠM DỪNG</button>
+          <button id="btnReinitSkip" class="purge-act-btn gold">HOÀN TẤT → ĐĂNG NHẬP</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="hotkeyOverlay" class="kbd-overlay hidden" role="dialog" aria-modal="true" aria-label="Amadeus Keyboard Shortcuts">
+  <div class="kbd-card">
+    <div class="kbd-head">
+      <span>AMADEUS // PRO SHORTCUTS</span>
+      <button id="btnCloseHotkeys" class="mini-btn" title="Đóng [Esc]">Đóng</button>
+    </div>
+    <div class="kbd-grid">
+      <div class="kbd-row"><span class="kbd-key">T</span><span>Tư thế Suy nghĩ</span></div>
+      <div class="kbd-row"><span class="kbd-key">W</span><span>Work / Normal Mode</span></div>
+      <div class="kbd-row"><span class="kbd-key">M</span><span>Bật / tắt giọng nói</span></div>
+      <div class="kbd-row"><span class="kbd-key">P</span><span>Chạy / dừng Pomodoro</span></div>
+      <div class="kbd-row"><span class="kbd-key">Q</span><span>Quiet Focus (Yên tĩnh)</span></div>
+      <div class="kbd-row"><span class="kbd-key">D</span><span>DND im lặng hoàn toàn</span></div>
+      <div class="kbd-row"><span class="kbd-key">E</span><span>Bảng biểu cảm HD</span></div>
+      <div class="kbd-row"><span class="kbd-key">S</span><span>Bảng 56 câu thoại</span></div>
+      <div class="kbd-row"><span class="kbd-key">L</span><span>Telemetry &amp; Memory</span></div>
+      <div class="kbd-row"><span class="kbd-key">X</span><span>Chế độ Eco tiết kiệm</span></div>
+      <div class="kbd-row"><span class="kbd-key">Space</span><span>Nghe lại / Dừng thoại</span></div>
+      <div class="kbd-row"><span class="kbd-key">?</span><span>Mở / đóng bảng phím</span></div>
+    </div>
+    <div class="kbd-foot">
+      <span>Esc: Đóng hộp thoại / Dừng âm</span>
+      <span>LAB 004 · v7.2</span>
+    </div>
+  </div>
+</div>
+
+<script>
+{{INLINE_JS}}
+</script>
+</body>
+</html>

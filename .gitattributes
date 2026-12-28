@@ -1,0 +1,9 @@
+# Enforce consistent LF line endings so SHA-256 build parity (scripts/build.py --check)
+# succeeds identically on macOS, Linux, and Windows.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.webp binary
+*.jpg binary
+*.m4a binary
+*.mp3 binary
