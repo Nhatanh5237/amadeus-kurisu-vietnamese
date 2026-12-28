@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 import wave
 
-VALID_SPEAKERS = ("kurisu", "amadeus", "amadeus_anime", "phone")
+VALID_SPEAKERS = ("kurisu", "amadeus", "phone")
 DEFAULT_SPACE_URL = "https://starrydark-kurisu-qwen3-tts.hf.space"
 MAX_TEXT_CHARACTERS = 200
 MAX_AUDIO_BYTES = 650 * 1024  # Safe headroom below Antigravity's 1 MiB MCP CallToolResult cap
@@ -149,7 +149,10 @@ class HfSpaceBackend(BaseTTSBackend):
                         break
 
         if not audio_url:
-            raise RuntimeError(f"HF Space synthesis failed ({cur_event}): {err_detail or 'no audio URL returned'}")
+            hint = ""
+            if cur_event == "error" and (not err_detail or err_detail == "null"):
+                hint = " (likely HF ZeroGPU anonymous IP quota exceeded — set HF_TOKEN in tts_service/.env or env, or use -Backend local / custom_http)"
+            raise RuntimeError(f"HF Space synthesis failed ({cur_event}): {err_detail or 'no audio URL returned'}{hint}")
 
         dl_req = urllib.request.Request(audio_url, headers=self._headers(), method="GET")
         with urllib.request.urlopen(dl_req, timeout=self.timeout) as resp:

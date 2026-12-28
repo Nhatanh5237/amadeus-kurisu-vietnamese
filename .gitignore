@@ -2,6 +2,7 @@
 .data/
 tts_cache/
 tts_service/.cache/
+tts_service/.env
 amadeus_state.json
 *.pid
 *.lock

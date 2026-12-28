@@ -33,7 +33,7 @@ except ImportError:
 
 APP_URI = "ui://amadeus/app.html"
 SERVER_INFO = {"name": "amadeus", "version": "7.0.0"}
-VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "amadeus_anime", "phone")
+VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "phone")
 DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
 TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "22"))
 TTS_MAX_RAW_BYTES = 700 * 1024

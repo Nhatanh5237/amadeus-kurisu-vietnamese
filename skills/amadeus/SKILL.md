@@ -62,7 +62,7 @@ If the `steins-gate_amadeus` MCP server tools (`amadeus_react` or
    played if the local TTS service is offline) so Kurisu's live 2× Retina WebP
    Face Rig, Japanese voice, restrained 4-stage lip-sync, and subtitle box
    update smoothly in the active Side Pane without opening a second pane.
-   Optionally pass `speaker` (`kurisu`, `amadeus`, `amadeus_anime`, or `phone`;
+   Optionally pass `speaker` (`kurisu`, `amadeus`, or `phone`;
    omit to follow the user's selected speaker in the UI).
 2. **Autonomous Incoming Call on Important / Long Tasks:** Whenever you finish
    a major, multi-step, or time-consuming engineering/research task (e.g., full

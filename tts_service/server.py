@@ -152,7 +152,25 @@ def make_handler(backend, cache: DiskCache):
     return TTSHandler
 
 
+def _load_dotenv(env_path: pathlib.Path) -> None:
+    if not env_path.is_file():
+        return
+    try:
+        for raw in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k and k not in os.environ:
+                os.environ[k] = v
+    except OSError:
+        pass
+
+
 def main() -> None:
+    _load_dotenv(pathlib.Path(__file__).resolve().parent / ".env")
     parser = argparse.ArgumentParser(description="Amadeus Kurisu TTS Microservice")
     parser.add_argument("--host", default=os.environ.get("TTS_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("TTS_PORT", "8765")))
