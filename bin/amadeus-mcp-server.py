@@ -41,7 +41,7 @@ except ImportError:
 APP_URI = "ui://amadeus/app.html"
 SERVER_INFO = {"name": "amadeus", "version": "7.2.0"}
 VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "phone")
-VALID_TTS_LANGUAGES = ("Japanese", "English", "Auto")
+VALID_TTS_LANGUAGES = ("Japanese", "English", "Vietnamese", "Auto")
 DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
 TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "60"))
 TTS_AUTOSTART = os.environ.get("AMADEUS_TTS_AUTOSTART", "1").strip().lower() not in ("0", "false", "no")
@@ -295,8 +295,12 @@ def ensure_tts_service_running(plugin_root: pathlib.Path | None, data_dir: pathl
             child_env.setdefault("TTS_MODEL_ID", str(local_model))
             child_env.setdefault("HF_HOME", str(tts_base / "hf_cache"))
             child_env.setdefault("TORCH_HOME", str(tts_base / "torch_cache"))
+            child_env.setdefault("XDG_CACHE_HOME", str(tts_base / "cache"))
             child_env.setdefault("TMP", str(tts_base / "tmp"))
             child_env.setdefault("TEMP", str(tts_base / "tmp"))
+            vi_ref = tts_base / "vi_ref" / "kurisu_ref.wav"
+            if vi_ref.is_file():
+                child_env.setdefault("TTS_VI_REF_AUDIO", str(vi_ref))
             child_env["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
         popen_kwargs: dict = {
             "stdin": subprocess.DEVNULL,
@@ -776,6 +780,10 @@ def build_tools_list() -> list:
                         "type": "string",
                         "description": "Optional short English sentence (<= 160 chars) for live Makise Kurisu Qwen3-TTS synthesis when English voice mode is active.",
                     },
+                    "viText": {
+                        "type": "string",
+                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live VieNeu-TTS v3 Turbo ONNX (CPU · 0 MB VRAM) synthesis when Vietnamese voice mode is active.",
+                    },
                     "ttsText": {
                         "type": "string",
                         "description": "Optional explicit TTS text override (used with ttsLanguage).",
@@ -783,7 +791,7 @@ def build_tools_list() -> list:
                     "ttsLanguage": {
                         "type": "string",
                         "enum": list(VALID_TTS_LANGUAGES),
-                        "description": "Optional Qwen3-TTS language override: Japanese, English, or Auto.",
+                        "description": "Optional TTS language override: Japanese, English, Vietnamese, or Auto.",
                     },
                     "speaker": {
                         "type": "string",
@@ -852,6 +860,10 @@ def build_tools_list() -> list:
                         "type": "string",
                         "description": "Optional short English sentence (<= 160 chars) for live Makise Kurisu Qwen3-TTS synthesis when English voice mode is active.",
                     },
+                    "viText": {
+                        "type": "string",
+                        "description": "Optional short Vietnamese sentence (<= 180 chars) for live VieNeu-TTS v3 Turbo ONNX (CPU · 0 MB VRAM) synthesis when Vietnamese voice mode is active.",
+                    },
                     "ttsText": {
                         "type": "string",
                         "description": "Optional explicit TTS text override (used with ttsLanguage).",
@@ -859,7 +871,7 @@ def build_tools_list() -> list:
                     "ttsLanguage": {
                         "type": "string",
                         "enum": list(VALID_TTS_LANGUAGES),
-                        "description": "Optional Qwen3-TTS language override: Japanese, English, or Auto (defaults to the user's selected UI language).",
+                        "description": "Optional TTS language override: Japanese, English, Vietnamese, or Auto (defaults to the user's selected UI language).",
                     },
                     "speaker": {
                         "type": "string",
@@ -954,6 +966,12 @@ def handle_tool_call(
         global _TTS_SEQ, _BG_TTS_THREADS
         jp_text = str(args.get("jpText") or "").strip()[:200]
         en_text = str(args.get("enText") or "").strip()[:200]
+        vi_text = str(args.get("viText") or "").strip()[:200]
+        msg_raw = str(args.get("message") or "").strip()
+        if not vi_text and msg_raw:
+            # Strip optional leading Japanese quote 「...」 — so Vietnamese TTS reads clean Vietnamese
+            vi_fallback = re.sub(r"^\s*「[^」]+」\s*[—\-–:]\s*", "", msg_raw).strip()
+            vi_text = vi_fallback[:200]
         explicit_tts = str(args.get("ttsText") or "").strip()[:200]
         req_lang = str(args.get("ttsLanguage") or "").strip()
         req_speaker = str(args.get("speaker") or "").strip().lower()
@@ -964,6 +982,8 @@ def handle_tool_call(
         eff_lang = req_lang if req_lang in VALID_TTS_LANGUAGES else pref_lang
         if explicit_tts:
             spoken_text = explicit_tts
+        elif eff_lang == "Vietnamese" and vi_text:
+            spoken_text = vi_text
         elif eff_lang == "English" and en_text:
             spoken_text = en_text
         elif eff_lang == "Japanese" and jp_text:
@@ -973,7 +993,7 @@ def handle_tool_call(
             if not req_lang:
                 eff_lang = "English"
         else:
-            spoken_text = jp_text or en_text
+            spoken_text = jp_text or en_text or vi_text
 
         eff_speaker = req_speaker if req_speaker in VALID_TTS_SPEAKERS else (
             "phone" if trigger_call else str(pre_state.get("ttsSpeaker") or "kurisu")
@@ -1142,7 +1162,7 @@ def handle_tool_call(
             _BG_TTS_THREADS.append(bg)
 
         call_note = " [INCOMING CALL TRIGGERED]" if trigger_call else ""
-        lang_tag = "EN" if eff_lang == "English" else ("JP" if eff_lang == "Japanese" else eff_lang)
+        lang_tag = {"English": "EN", "Japanese": "JP", "Vietnamese": "VI"}.get(eff_lang, eff_lang)
         if cached_tts is not None:
             tts_note = f" [TTS_CACHE:{eff_speaker}/{lang_tag}]"
         elif async_tts_pending:

@@ -57,17 +57,17 @@ If the `steins-gate_amadeus` MCP server tools (`amadeus_react` or
    `sad`, `surprised`, `shy`, `beam`, `wink`, `focused`, `proud`, `stern`,
    `thinking`, `thinking_insight`, `break_rest`, or legacy aliases), a short
    punchy `message` (1 sentence in the user's language), matching **`jpText`**
-   (1 natural Japanese sentence, ≤ 70 chars) and/or **`enText`** (1 natural
-   English sentence, ≤ 140 chars — Viktor Chondria / Makise Kurisu style,
-   automatically chosen when the user switches the Side Pane toggle to
-   **`Ngôn ngữ: EN`**, or explicitly via `ttsLanguage: "English"`), and a
-   fallback **`voice`** clip (from the 56 built-in clips below, automatically
-   played if dynamic TTS is offline or Game Mode is active) so Kurisu's live
-   2× Retina WebP Face Rig (Front, Arms-Crossed, Hand-on-Chin Thinking, or
-   Coffee Break), voice, restrained 4-stage lip-sync, and subtitle box update
-   smoothly in the active Side Pane without opening a second pane. Optionally
-   pass `speaker` (`kurisu`, `amadeus`, or `phone`; omit to follow the user's
-   selected speaker in the UI).
+   (1 natural Japanese sentence, ≤ 70 chars), **`enText`** (1 natural English
+   sentence, ≤ 140 chars), and/or **`viText`** (1 natural Vietnamese sentence,
+   ≤ 180 chars — automatically spoken via local VieNeu-TTS v3 Turbo ONNX when
+   the user switches the Side Pane toggle to **`Ngôn ngữ: VI`**, or falls back
+   to `message` if omitted), plus a fallback **`voice`** clip (from the 56
+   built-in clips below, automatically played if dynamic TTS is offline or Game
+   Mode is active) so Kurisu's live 2× Retina WebP Face Rig (Front,
+   Arms-Crossed, Hand-on-Chin Thinking, or Coffee Break), voice, restrained
+   4-stage lip-sync, and subtitle box update smoothly in the active Side Pane
+   without opening a second pane. Optionally pass `speaker` (`kurisu`,
+   `amadeus`, or `phone`; omit to follow the user's selected speaker in the UI).
 2. **Autonomous Incoming Call on Important / Long Tasks:** Whenever you finish
    a major, multi-step, or time-consuming engineering/research task (e.g., full
    build/refactor, debugging session, deployment, or long analysis), call

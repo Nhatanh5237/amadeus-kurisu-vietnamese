@@ -980,8 +980,9 @@
     const btnLang = document.getElementById('btnTtsLang');
     if (btnLang) {
       const lang = String(state.ttsLanguage || 'Japanese');
-      btnLang.textContent = lang === 'English' ? 'Ngôn ngữ: EN' : 'Ngôn ngữ: JP';
-      btnLang.classList.toggle('on', lang === 'English');
+      const langLbl = lang === 'Vietnamese' ? 'Ngôn ngữ: VI' : (lang === 'English' ? 'Ngôn ngữ: EN' : 'Ngôn ngữ: JP');
+      btnLang.textContent = langLbl;
+      btnLang.classList.toggle('on', lang === 'English' || lang === 'Vietnamese');
     }
     const btnGame = document.getElementById('btnGameMode');
     if (btnGame) {

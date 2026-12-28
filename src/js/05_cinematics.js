@@ -1329,13 +1329,15 @@
     });
   }
 
+  const TTS_LANG_ORDER = ['Japanese', 'English', 'Vietnamese'];
   const btnTtsLangEl = document.getElementById('btnTtsLang');
   if (btnTtsLangEl) {
     btnTtsLangEl.addEventListener('click', async () => {
-      const next = (String(state.ttsLanguage || 'Japanese') === 'English') ? 'Japanese' : 'English';
+      const idx = TTS_LANG_ORDER.indexOf(String(state.ttsLanguage || 'Japanese'));
+      const next = TTS_LANG_ORDER[(idx + 1) % TTS_LANG_ORDER.length];
       state.ttsLanguage = next;
       updateSettingsControlsUI();
-      spawnCenterFx(next === 'English' ? 'TTS: ENGLISH' : 'TTS: JAPANESE');
+      spawnCenterFx(next === 'Vietnamese' ? 'TTS: TIẾNG VIỆT' : (next === 'English' ? 'TTS: ENGLISH' : 'TTS: JAPANESE'));
       const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, ttsLanguage: next });
       if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
     });

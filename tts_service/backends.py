@@ -22,6 +22,7 @@ MAX_AUDIO_BYTES = 650 * 1024  # Safe headroom below Antigravity's 1 MiB MCP Call
 
 # Exact text normalization used by starryark/makise-kurisu-tts (space/app.py)
 _JA_CHAR = r"[\u3000-\u303f\u3040-\u30ff\u4e00-\u9fff\uff00-\uffef…―〜]"
+_VI_CHAR = re.compile(r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]", re.IGNORECASE)
 _SPACE_NEAR_JA = re.compile(rf"(?<={_JA_CHAR})[ \u3000]+|[ \u3000]+(?={_JA_CHAR})")
 _TAG_SPACE = re.compile(r"\s*(\[[a-z_]+\])\s*")
 
@@ -226,13 +227,19 @@ class LocalQwen3Backend(BaseTTSBackend):
         self._model = None
         self._load_lock = threading.Lock()
         self._gpu_lock = threading.Lock()
+        self._vieneu = None
+        self._vieneu_lock = threading.Lock()
+        self._vieneu_ref_audio = (
+            os.environ.get("TTS_VI_REF_AUDIO", "").strip()
+            or (r"E:\amadeus-tts\vi_ref\kurisu_ref.wav" if pathlib.Path(r"E:\amadeus-tts\vi_ref\kurisu_ref.wav").is_file() else "")
+        )
         self._synthesizing = False
         self.quant_mode = "unloaded"
         self.last_unload_reason = ""
 
     @property
     def is_loaded(self) -> bool:
-        return self._model is not None
+        return self._model is not None or self._vieneu is not None
 
     @property
     def is_busy(self) -> bool:
@@ -240,12 +247,19 @@ class LocalQwen3Backend(BaseTTSBackend):
 
     def unload(self, reason: str = "manual") -> bool:
         """Release model weights and CUDA cache from GPU VRAM safely when idle."""
+        unloaded_any = False
+        with self._vieneu_lock:
+            if self._vieneu is not None:
+                self._vieneu = None
+                unloaded_any = True
         with self._load_lock:
             with self._gpu_lock:
                 self.last_unload_reason = reason
                 if self._model is None:
                     self.quant_mode = "unloaded"
-                    return False
+                    if unloaded_any:
+                        gc.collect()
+                    return unloaded_any
                 model_ref = self._model
                 self._model = None
                 self.quant_mode = "unloaded"
@@ -353,13 +367,72 @@ class LocalQwen3Backend(BaseTTSBackend):
         except Exception as exc:
             print(f"[Amadeus TTS] Local warmup failed: {exc}", flush=True)
 
+    def _ensure_vieneu_loaded(self):
+        if self._vieneu is not None:
+            return
+        with self._vieneu_lock:
+            if self._vieneu is not None:
+                return
+            from vieneu import Vieneu
+
+            self._vieneu = Vieneu(mode="v3turbo", device="cpu", backend="onnx", precision="fp32")
+            print("[Amadeus TTS] VieNeu-TTS v3 Turbo ONNX (CPU · 0 MB VRAM) ready for Vietnamese", flush=True)
+
+    def _synthesize_vietnamese(self, text: str, speaker: str = "kurisu") -> tuple[bytes, str]:
+        import numpy as np
+        import soundfile as sf
+
+        self._ensure_vieneu_loaded()
+        spk = normalize_speaker(speaker)
+        ref_path = pathlib.Path(self._vieneu_ref_audio) if self._vieneu_ref_audio else None
+
+        with self._vieneu_lock:
+            self._synthesizing = True
+            try:
+                if spk == "kurisu" and ref_path is not None and ref_path.is_file():
+                    wav = self._vieneu.infer(text=text, ref_audio=str(ref_path), denoise=False)
+                elif spk == "phone":
+                    wav = self._vieneu.infer(text=text, voice="Thùy Dung")
+                else:
+                    # 'amadeus' or fallback when ref_audio absent -> natural Northern female Vietnamese voice
+                    wav = self._vieneu.infer(text=text, voice="Trúc Ly")
+                sr = int(getattr(self._vieneu, "sample_rate", 48000))
+            finally:
+                self._synthesizing = False
+
+        arr = np.asarray(wav, dtype=np.float32)
+        if arr.ndim > 1:
+            arr = arr.mean(axis=1)
+        # Resample 48 kHz -> 24 kHz cleanly so WAV fits comfortably under the 650 KB MCP transport cap
+        if sr > 24000:
+            try:
+                import soxr
+
+                arr = soxr.resample(arr, sr, 24000).astype(np.float32)
+                sr = 24000
+            except Exception:
+                arr = arr[::2]
+                sr = sr // 2
+        buf = io.BytesIO()
+        sf.write(buf, arr, sr, format="WAV", subtype="PCM_16")
+        return shrink_wav_if_needed(buf.getvalue(), "audio/wav")
+
     def synthesize(self, text: str, speaker: str = "kurisu", language: str = "Japanese") -> tuple[bytes, str]:
         import soundfile as sf
 
-        self._ensure_loaded()
         lang = language
         if lang == "Auto":
-            lang = "Japanese" if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", text) else "English"
+            if _VI_CHAR.search(text):
+                lang = "Vietnamese"
+            elif re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", text):
+                lang = "Japanese"
+            else:
+                lang = "English"
+
+        if lang == "Vietnamese":
+            return self._synthesize_vietnamese(text=text, speaker=speaker)
+
+        self._ensure_loaded()
         max_new_tokens = min(512, 64 + 4 * len(text))
         with self._gpu_lock:
             self._synthesizing = True
