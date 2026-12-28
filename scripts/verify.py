@@ -78,12 +78,20 @@ def check_app_and_assets(ve_cfg: dict) -> None:
     )
     assert len(disk_voices) == 56, f"Expected 56 unique voices, found {len(disk_voices)}"
 
-    # Verify English subtitle parity for all 44 voices in modular src/js/01_config.js
+    # Verify English subtitle parity for all 56 voices in modular src/js/01_config.js
     cfg_js = (REPO / "src" / "js" / "01_config.js").read_text(encoding="utf-8")
     m_en = re.search(r"const VOICE_LINES_EN = \{([\s\S]*?)\};", cfg_js)
     assert m_en, "Missing VOICE_LINES_EN inside src/js/01_config.js"
     en_keys = set(re.findall(r"^\s*([a-z0-9_]+)\s*:", m_en.group(1), re.M))
     assert en_keys == disk_voices, f"VOICE_LINES_EN mismatch: missing={disk_voices - en_keys}, extra={en_keys - disk_voices}"
+
+    # Guard against re-inlining the 05:12 Prologue or duplicate PNG logo into the HTML bundle
+    assert "{{B64:assets/amadeus-prologue.m4a}}" not in cfg_js, "Prologue must load lazily via MCP get_prologue, not inline B64"
+    assert not (REPO / "src" / "sprites" / "ui" / "brandLogo.png").exists(), "Duplicate brandLogo.png should not exist; reuse AMADEUS_OFFICIAL_LOGO"
+    assert size_bytes < int(6.5 * 1024 * 1024), (
+        f"amadeus-app.html exceeded lean target 6.5 MiB ({size_bytes / (1024 * 1024):.2f} MiB). "
+        "Keep heavy media lazy-loaded via MCP."
+    )
 
     for key, meta in ve_cfg["voices"].items():
         fp = REPO / meta["file"]
@@ -106,7 +114,7 @@ def check_app_and_assets(ve_cfg: dict) -> None:
     print(f"[OK] App & Assets: amadeus-app.html = {size_bytes / (1024 * 1024):.2f} MiB (< 10 MiB), 56/56 voices matched")
 
 
-def check_docs_and_licenses() -> None:
+def check_docs_and_licenses(plugin_ver: str) -> None:
     md_files = [
         "README.md",
         "README.en.md",
@@ -115,7 +123,29 @@ def check_docs_and_licenses() -> None:
         "NOTICE.md",
         "CHANGELOG.md",
         "docs/SCIENTIFIC_ARCHITECTURE.md",
+        "skills/amadeus/SKILL.md",
     ]
+
+    # Guard living docs (excluding historical CHANGELOG.md) against stale metrics & version drift
+    stale_patterns = [
+        r"\b44\s*(?:giọng|voices|thoại|tệp|câu|unique|total|_Clips|/44)\b",
+        r"\b7\.1[\s_]MiB\b",
+        r"\b8\.22[\s_]MiB\b",
+        r"\b12[.,]16[\s_]MiB\b",
+    ]
+    living_docs = [
+        "README.md",
+        "README.en.md",
+        "CONTRIBUTING.md",
+        "docs/SCIENTIFIC_ARCHITECTURE.md",
+        "skills/amadeus/SKILL.md",
+    ]
+    for rel in living_docs:
+        txt = (REPO / rel).read_text(encoding="utf-8")
+        assert f"v{plugin_ver}" in txt, f"{rel} missing current release version v{plugin_ver}"
+        for pat in stale_patterns:
+            m = re.search(pat, txt, re.I)
+            assert not m, f"{rel} contains stale metric '{m.group(0)}' (pattern={pat})"
 
     headings: dict[str, set[str]] = {}
     for rel in md_files:
@@ -174,9 +204,9 @@ def check_docs_and_licenses() -> None:
 
 
 def main() -> int:
-    ve_cfg, _ = check_python_and_json()
+    ve_cfg, plugin_ver = check_python_and_json()
     check_app_and_assets(ve_cfg)
-    check_docs_and_licenses()
+    check_docs_and_licenses(plugin_ver)
     print("[PASS] All Amadeus repository verification checks succeeded.")
     return 0
 

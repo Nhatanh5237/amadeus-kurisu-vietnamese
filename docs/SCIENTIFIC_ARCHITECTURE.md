@@ -2,14 +2,14 @@
 
 # Kiến trúc Khoa học: Âm thanh, Điểm ảnh & Tương tác
 
-**Tài liệu Đặc tả Kỹ thuật Chuyên sâu — Amadeus Kurisu (*Steins;Gate 0*) v7.0.0**
+**Tài liệu Đặc tả Kỹ thuật Chuyên sâu — Amadeus Kurisu (*Steins;Gate 0*) v7.2.0**
 
 [![Quay lại README](https://img.shields.io/badge/←_Quay_lại-README.md-4cc2ff?style=flat-square)](../README.md)
 [![Contributing](https://img.shields.io/badge/Kỹ_thuật-CONTRIBUTING.md-4ade94?style=flat-square)](../CONTRIBUTING.md)
 [![Code of Conduct](https://img.shields.io/badge/Nguyên_tác-CODE__OF__CONDUCT.md-93a4b8?style=flat-square)](../CODE_OF_CONDUCT.md)
 [![Content License](https://img.shields.io/badge/Docs_License-CC_BY--NC_4.0-ffd280?style=flat-square)](../LICENSE-CONTENT)
-[![Runtime Spec](https://img.shields.io/badge/MCP_App-SEP--1865_%2F_7.1_MiB-f08c2e?style=flat-square)](../assets/amadeus-app.html)
-[![Audio DSP](https://img.shields.io/badge/Web_Audio-44_Clips_%2B_5%3A12_Prologue-ffd280?style=flat-square)](#chương-i--kiến-trúc-âm-thanh--xử-lý-tín-hiệu-số-dsp)
+[![Runtime Spec](https://img.shields.io/badge/MCP_App-SEP--1865_%2F_3.57_MiB-f08c2e?style=flat-square)](../assets/amadeus-app.html)
+[![Audio DSP](https://img.shields.io/badge/Web_Audio-56_Clips_%2B_Lazy_5%3A12_Prologue-ffd280?style=flat-square)](#chương-i--kiến-trúc-âm-thanh--xử-lý-tín-hiệu-số-dsp)
 [![Retina Rig](https://img.shields.io/badge/SVG_Space-300×498_at_2x_WebP-4ade94?style=flat-square)](#chương-ii--hình-học-điểm-ảnh--hệ-tọa-độ-retina-2)
 
 [Tổng quan hệ thống](#tổng-quan-kiến-trúc-đa-tầng) · [Chương I: Âm thanh & DSP](#chương-i--kiến-trúc-âm-thanh--xử-lý-tín-hiệu-số-dsp) · [Chương II: Điểm ảnh Retina 2×](#chương-ii--hình-học-điểm-ảnh--hệ-tọa-độ-retina-2) · [Chương III: Tương tác & FSM](#chương-iii--mô-hình-tương-tác-sinh-học-hành-vi--máy-trạng-thái-fsm) · [Chương IV: Tài nguyên & Kiểm định](#chương-iv--hồ-sơ-tài-nguyên-bảo-mật-sandbox--kiểm-định-định-lượng)
@@ -36,11 +36,11 @@ flowchart TB
     HIST["Viktor Chondria Log Ring Buffer (max 120 interactionHistory entries)"]
   end
 
-  subgraph UI["3. Tầng Trình diễn Self-Contained WebView (assets/amadeus-app.html · 7.1 MiB)"]
+  subgraph UI["3. Tầng Trình diễn Self-Contained WebView (assets/amadeus-app.html · 3.57 MiB)"]
     LG["Auth Gate: LoginOverlay (#loginOverlay) + OverridePrompt (#purgeOverlay)"]
-    RIG["Visual Rig: Unified 300x498 SVG (22 WebP 2x layers) + Crossed 600x1032 Pose"]
-    DSP["Audio DSP: ReplayGain (-18.5 dBFS) + AnalyserNode (fftSize 512) + EMA/Schmitt-Trigger"]
-    MEM["Memory Loader: Lazy Blob URL Streaming (05:12 AAC-LC) + 4-Stage Pipeline"]
+    RIG["Visual Rig: 4 Retina 2x Poses (48 WebP layers · 300x498 SVG + Crossed)"]
+    DSP["Audio DSP: 56 Clips ReplayGain (-18.5 dBFS) + AnalyserNode (fftSize 512) + EMA/Schmitt"]
+    MEM["Memory Loader: On-Demand MCP get_prologue -> Blob URL Streaming (05:12 Stereo)"]
   end
 
   HK -->|"Cập nhật sự kiện & hook afplay (macOS)"| FL
@@ -108,8 +108,8 @@ $$g_{\text{raw}} = \operatorname{clip}\left(\frac{0.119}{\text{RMS}},\, 0.78,\, 
 
 | Luồng âm thanh | Dung lượng đóng gói | Cơ chế nạp & Giải phóng RAM | Giới hạn bộ nhớ |
 | :--- | :---: | :--- | :--- |
-| **44 tệp thoại `.m4a` độc nhất** | `2.064.106` bytes (Base64) | Giải mã `AudioBuffer` theo yêu cầu + hàng đợi **LRU `Map`** (truy cập lại sẽ đẩy lên cuối) | `MAX_DECODED_AUDIO_CACHE = 10` clip (~`10–14 MB` PCM thay vì ~`60 MB` nếu giữ cả `44` clip) |
-| **Prologue `05:12` (`amadeus-prologue.m4a`)** | `2.636.311` bytes (AAC-LC) | Giải mã lười `atob -> Uint8Array -> Blob('audio/mp4') -> URL.createObjectURL` gắn vào `HTMLAudioElement` | ~`2,6 MB` nén + giải mã luồng theo khung thời gian thực (tránh ~`120 MB` PCM); tự `URL.revokeObjectURL()` ngay khi dừng |
+| **56 tệp thoại `.m4a` độc nhất** *(48 kbps · 32 kHz mono AAC-LC)* | `2.302.326` bytes Base64 (`1.725.941` B đĩa) | Giải mã `AudioBuffer` theo yêu cầu + hàng đợi **LRU `Map`** (truy cập lại sẽ đẩy lên cuối) | `MAX_DECODED_AUDIO_CACHE = 10` clip (~`10–14 MB` PCM thay vì ~`75 MB` nếu giữ cả `56` clip) |
+| **Prologue stereo `05:12` (`amadeus-prologue.m4a`)** | **`0` B trong HTML** (`2.636.311` B stereo trên đĩa) | Tải lười theo yêu cầu qua **MCP `amadeus_sync(action="get_prologue")`** → giải mã `atob -> Blob('audio/mp4') -> URL.createObjectURL` vào `HTMLAudioElement` | `0 B` khi không mở Prologue; ~`2,5 MB` nén + giải mã luồng theo khung thời gian thực (tránh ~`120 MB` PCM); tự `URL.revokeObjectURL()` ngay khi dừng |
 | **Hiệu ứng tổng hợp UI (`SFX`)** | `0` bytes (tổng hợp hàm) | `OscillatorNode` (`sine` / `triangle` / `square` / `sawtooth`) qua nhánh gain `sfxVolume` độc lập | Tự hủy node ngay khi `onended` & theo dõi qua `activeSfxNodes` / `activeSfxGains` |
 
 ---
@@ -226,7 +226,7 @@ Với $I_{\text{lid}} \in \{\text{fEyeHalf}, \text{fEyeClosed}, \text{fEyeBeam}\
 | `bMouthTalk1..3` | `123, 168 · 43×30` | `86×60 px` | `1.634 – 2.874 B` | `3` khẩu hình nói tiết chế khớp nền da cầm ly cà phê |
 | `AMADEUS_OFFICIAL_LOGO` & `REINIT_ARCHIVE_IMG` | Nhúng Base64 | `284×195` & `1000×563 px` | `22.576 B` & `105.472 B` | Logo chính thức & CG màn hình nứt nạp ký ức |
 
-*Quy tắc hài hòa cơ mặt Duchenne & Chuyển đổi ẩn trong chớp mắt (`v7.1.0`):* Trên cả hai khung SVG `300×498` (`front` và `thinking`), hàm `transitionEyesNatural()` ẩn toàn bộ pha thay đổi độ nghiêng lông mày (cau ↔ giãn) vào bên trong một nhịp chớp mắt `46–84ms`. Miệng cười `tMouthSmile` chỉ bao giờ đi cùng cặp `tEyeSmileOpen` / `tEyeSmileClosed` (lông mày thả lỏng), và chu kỳ chớp mắt khi đang cười đi thẳng `smileOpen → smileClosed (145ms) → smileOpen` để không bao giờ lóe lông mày cau. Các lớp `.face-patch` giữ cứng `transition: none;`, còn khung tư thế `.pose-rig` chỉ áp dụng lắng mượt `140ms` (`poseSettle`) khi đổi tư thế.
+*Quy tắc hài hòa cơ mặt Duchenne & Chuyển đổi ẩn trong chớp mắt (`v7.2.0`):* Trên cả hai khung SVG `300×498` (`front` và `thinking`), hàm `transitionEyesNatural()` ẩn toàn bộ pha thay đổi độ nghiêng lông mày (cau ↔ giãn) vào bên trong một nhịp chớp mắt `46–84ms`. Miệng cười `tMouthSmile` chỉ bao giờ đi cùng cặp `tEyeSmileOpen` / `tEyeSmileClosed` (lông mày thả lỏng), và chu kỳ chớp mắt khi đang cười đi thẳng `smileOpen → smileClosed (145ms) → smileOpen` để không bao giờ lóe lông mày cau. Các lớp `.face-patch` giữ cứng `transition: none;`, còn khung tư thế `.pose-rig` chỉ áp dụng lắng mượt `140ms` (`poseSettle`) khi đổi tư thế.
 
 ---
 
@@ -313,12 +313,12 @@ stateDiagram-v2
 
 ### 4.1 Ngân sách Đóng gói SEP-1865 (`<= 10 MiB` Cap) & Hồ sơ RAM Thực tế
 
-Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML tự đóng gói tối đa **`10 MiB`** để bảo đảm nạp tức thì trong WebView sandbox không cần máy chủ HTTP nội bộ. Hệ thống giữ `assets/amadeus-app.html` ở mức **`7.1 MiB`** (dư địa **`~29%`** dưới ngưỡng trần) thông qua:
+Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML tự đóng gói tối đa **`10 MiB`** để bảo đảm nạp tức thì trong WebView sandbox không cần máy chủ HTTP nội bộ. Hệ thống tối ưu `assets/amadeus-app.html` từ `8.14 MiB` xuống chỉ còn **`3.57 MiB`** (`35.7%` trần, mở khóa **`6.43 MiB` / `64.3%` dư địa trống**) thông qua 4 cơ chế đồng bộ: (1) **tải lười Prologue `05:12` theo yêu cầu qua MCP `get_prologue`** (`-3.35 MiB`), (2) **chuẩn hóa `56` thoại mono sang `48 kbps` `32 kHz` AAC-LC** (`-1.07 MiB` Base64), (3) **hợp nhất logo Amadeus thành 1 WebP duy nhất** (`-0.15 MiB`) và (4) **nén gọn CSS/HTML/JSON xác định trong `scripts/build.py`**:
 
 | Nhóm tài nguyên | Kích thước đóng gói | Chiến lược giải mã & Thu hồi | Tác động RAM đo thực tế |
 | :--- | :---: | :--- | :--- |
-| **`assets/amadeus-app.html`** *(tổng HTML)* | `7.1 MiB` | `100%` self-contained (`data:audio/mp4`, `data:image/webp`, zero network CDN) | WebView `+~92 MB` (`JS Heap 6,0 – 8,0 MB`) |
-| **Gói cài đặt runtime hoàn chỉnh** | `12.16 MiB` | Sao chép đồng bộ sang `~/.gemini/config/plugins/steins-gate` qua `install.sh` / `install.ps1` | Đã gồm Python MCP Server + Hooks + `44` giọng + Prologue |
+| **`assets/amadeus-app.html`** *(tổng HTML)* | **`3.57 MiB`** (`3.742.990 B`) | `2.20 MiB` (`56` thoại) + `1.07 MiB` (`50` ảnh WebP) + `0.30 MiB` mã & cấu hình; **`0 B`** Prologue inline | WebView `+~92 MB` (`JS Heap 6,0 – 8,0 MB`) |
+| **Gói cài đặt runtime hoàn chỉnh** | **`8.29 MiB`** (`8.692.590 B`) | Sao chép đồng bộ sang `~/.gemini/config/plugins/steins-gate` qua `install.sh` / `install.ps1` | Đã gồm Python MCP Server + Hooks + `56` giọng + Prologue stereo `05:12` (`2.51 MiB`) |
 | **`amadeus-mcp-server.py`** *(stdio)* | `< 35 KB` | `json` + `fcntl` chuẩn Python `3.9+` (`zero-dependency`) | `~15 MB` nghỉ · `~46 MB` hoạt động (`+0,09 MB` sau `100` poll) |
 | **`amadeus-hook.py`** *(lifecycle)* | `< 25 KB` | Tiến trình ngắn hạn theo sự kiện Agent/Git rồi thoát hẳn | `0 MB` nền (chỉ bật `~16 MB` trong `~0,2s`) |
 
@@ -338,7 +338,7 @@ Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML t
 - **Tiêu chí nghiệm thu điểm ảnh `0px` (`Retina @2x Rig Audit`):**
   - **`0px` lỗi lông mày kép & đứt nét:** `12` lớp mắt `280×132 px` (`9` chuẩn Huke + `3` chia tay nội suy Cosine trên `y ∈ [56, 62]`) và `8` lớp miệng `96×64 px` (`<= 17px` trong SVG) dùng chung `viewBox="0 0 300 498"`.
   - **`0` bóng ma hoán đổi khung:** `.face-patch` khóa `transition: none;` cùng trạng thái `active` đơn lớp.
-  - **Đóng gói mô-đun & kiểm định tự động (`v7.2.0`):** Mã nguồn được quản lý tại `src/` (`49` lớp đồ họa + `56` tệp thoại `.m4a`) và biên dịch xác định qua `python3 scripts/build.py` (`8.22 MiB < 10 MiB`), xác minh tự động bằng `python3 scripts/verify.py` (CI `.github/workflows/verify.yml`) và kiểm thử hồi quy hình ảnh/JS Chrome `@2x` qua `python3 scripts/visual_test.py`.
+  - **Đóng gói mô-đun & kiểm định tự động (`v7.2.0`):** Mã nguồn được quản lý tại `src/` (`48` lớp đồ họa WebP trên `4` tư thế + `2` ảnh UI/CG + `56` tệp thoại `.m4a` `48 kbps` `32 kHz` mono AAC-LC) và biên dịch xác định qua `python3 scripts/build.py` (**`3.57 MiB`** `< 10 MiB`, cảnh báo sớm ở `6.5 MiB`), xác minh tự động bằng `python3 scripts/verify.py` (CI `.github/workflows/verify.yml`) và kiểm thử hồi quy hình ảnh/JS Chrome `@2x` qua `python3 scripts/visual_test.py`.
 
 ---
 
@@ -349,26 +349,26 @@ So sánh mức chiếm dụng RAM giải mã âm thanh ước tính giữa cách
 ```mermaid
 xychart-beta
   title "Audio Decode RAM Strategy (MB)"
-  x-axis ["44 Clips (All PCM)", "44 Clips (LRU 10)", "05:12 Prologue (PCM)", "05:12 Prologue (Blob URL)"]
+  x-axis ["56 Clips (All PCM)", "56 Clips (LRU 10)", "05:12 Prologue (PCM)", "05:12 Prologue (MCP+Blob)"]
   y-axis "Estimated RAM (MB)" 0 --> 130
-  bar [60, 12, 120, 2.64]
+  bar [75, 12, 120, 2.51]
 ```
 
 ---
 
 ### 4.5 Bảng Truy vết Hàm (`Symbol-to-File Traceability Matrix`)
 
-Bảng ánh xạ trực tiếp các hàm và hằng số lõi đã đề cập trong 4 chương trên tới các mô-đun nguồn (`v7.1.0`):
+Bảng ánh xạ trực tiếp các hàm và hằng số lõi đã đề cập trong 4 chương trên tới các mô-đun nguồn (`v7.2.0`):
 
 | Ký hiệu / Hàm lõi | Tệp nguồn | Chức năng thực thi |
 | :--- | :--- | :--- |
-| `VOICE_EXPRESSION_CONFIG` / `VOICE_LINES_EN` | [src/js/01_config.js](../src/js/01_config.js) | Tọa độ SVG `300×498`, `44` ánh xạ biểu cảm & phụ đề song ngữ JP/VI/EN |
+| `VOICE_EXPRESSION_CONFIG` / `VOICE_LINES_EN` | [src/js/01_config.js](../src/js/01_config.js) | Tọa độ SVG `300×498`, `56` ánh xạ biểu cảm & phụ đề song ngữ JP/VI/EN |
 | `computeClipNormGain()` / `decodeVoiceBuffer()` | [src/js/02_audio.js](../src/js/02_audio.js) | ReplayGain `-18.5 dBFS`, giải mã lười & hàng đợi LRU (`MAX = 10` clip) |
 | `quantizeMouthLevel()` / `playVoiceClip()` | [src/js/02_audio.js](../src/js/02_audio.js) | Schmitt-Trigger 4 nấc, ramp `6ms/12ms` chống click & vòng lặp EMA |
 | `transitionEyesNatural()` / `scheduleThinkingLifeCycle()` | [src/js/03_rig.js](../src/js/03_rig.js) | Chuyển lông mày ẩn trong chớp mắt, nụ cười Duchenne & nhịp suy nghĩ 4 pha |
 | `smoothNixieShift()` / `pickNonRepeatingVoice()` | [src/js/03_rig.js](../src/js/03_rig.js) | Lật ống Nixie theo luồng việc & chọn giọng chống lặp LRU-6 |
 | `triggerVoicedReaction()` / `enterOrCycleThinking()` | [src/js/04_ui.js](../src/js/04_ui.js) | Tương tác vùng chạm, Quiet Focus & chu trình suy luận cằm/mặt |
-| `normalizePurgeCode()` / `executeMemoryPurge()` / `startReinitPrologue()` | [src/js/05_cinematics.js](../src/js/05_cinematics.js) | Xác thực NFKD, xóa ký ức Salieri, chia tay `6` nhịp & nạp `05:12` qua Blob URL |
-| `rollover_memory_profile()` / `stop_prior_afplay()` | [bin/amadeus-mcp-server.py](../bin/amadeus-mcp-server.py) | Lưu/xóa hồ sơ ký ức Salieri, khóa đơn-khách `flock` & dọn `afplay` |
+| `normalizePurgeCode()` / `executeMemoryPurge()` / `startReinitPrologue()` | [src/js/05_cinematics.js](../src/js/05_cinematics.js) | Xác thực NFKD, xóa ký ức Salieri, chia tay `6` nhịp & tải lười `05:12` qua MCP `get_prologue` + Blob URL |
+| `handle_tool_call("get_prologue")` / `rollover_memory_profile()` / `stop_prior_afplay()` | [bin/amadeus-mcp-server.py](../bin/amadeus-mcp-server.py) | Phát lười Prologue `05:12`, lưu/xóa ký ức Salieri, khóa đơn-khách `flock` & dọn `afplay` |
 | `pick_non_repeating()` / `main()` | [hooks/amadeus-hook.py](../hooks/amadeus-hook.py) | Đồng bộ Thinking Pose, Workflow Nixie Divergence, LRU-6 & Quiet Focus |
 | `render_bundle()` / `run_dom_assertions()` | [scripts/build.py](../scripts/build.py), [scripts/visual_test.py](../scripts/visual_test.py) | Biên dịch mô-đun `src/` → `amadeus-app.html` & kiểm thử Chrome `@2x` tự động |

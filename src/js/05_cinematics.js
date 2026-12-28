@@ -277,10 +277,14 @@
   const btnReinitPause = document.getElementById('btnReinitPause');
   const btnReinitSkip = document.getElementById('btnReinitSkip');
 
-  // Apply crisp official transparent Steins;Gate 0 Amadeus logo across Login, Standby, Re-Init Header & Override!
+  // Apply single crisp official transparent Steins;Gate 0 Amadeus WebP logo across Topbar, Call, Login, Standby, Re-Init Header & Override!
   const officialLogoSrc = (typeof AMADEUS_OFFICIAL_LOGO === 'string' && AMADEUS_OFFICIAL_LOGO.startsWith('data:'))
     ? AMADEUS_OFFICIAL_LOGO
-    : ((document.getElementById('brandLogo') || {}).src || '');
+    : '';
+  const brandLogoEl = document.getElementById('brandLogo');
+  const callLogoEl = document.getElementById('callLogo');
+  if (brandLogoEl && officialLogoSrc) brandLogoEl.src = officialLogoSrc;
+  if (callLogoEl && officialLogoSrc) callLogoEl.src = officialLogoSrc;
   if (loginLogoEl && officialLogoSrc) loginLogoEl.src = officialLogoSrc;
   if (purgeLogoEl && officialLogoSrc) purgeLogoEl.src = officialLogoSrc;
   if (standbyLogoEl && officialLogoSrc) standbyLogoEl.src = officialLogoSrc;
@@ -311,6 +315,8 @@
   let reinitBlobUrl = null;
   let reinitPendingSeekSec = null;
   let reinitVirtualSec = 0;
+  let reinitVirtualTimer = 0;
+  let reinitVirtualPaused = false;
   let reinitThunderDone = false;
   let reinitSubIdx = -1;
 
@@ -669,7 +675,7 @@
       const H = standbyCanvas.height;
       ctx.clearRect(0, 0, W, H);
 
-      const curT = (reinitPlaying && reinitAudioEl) ? (reinitAudioEl.currentTime || 0) : 0;
+      const curT = reinitPlaying ? Math.max((reinitAudioEl && reinitAudioEl.currentTime) || 0, reinitVirtualSec || 0) : 0;
       const warmMix = reinitPlaying ? Math.max(0, Math.min(1, (curT - 85) / 60)) : 0.25;
 
       // Subtle lightning shimmer on the 4:00 thunderclap cue
@@ -716,7 +722,8 @@
       }
 
       // Update 20-bar neural visualizer smoothly inside subtitle header when prologue is actively playing
-      if (reinitPlaying && reinitAudioEl && !reinitAudioEl.paused && reinitWaveBars.length) {
+      const prologueActive = reinitPlaying && ((reinitAudioEl && !reinitAudioEl.paused) || (reinitVirtualTimer && !reinitVirtualPaused));
+      if (prologueActive && reinitWaveBars.length) {
         const phaseT = performance.now() * 0.0055;
         for (let i = 0; i < reinitWaveBars.length; i++) {
           const centerWeight = 1 - Math.abs(i - 9.5) / 11.5;
@@ -734,6 +741,11 @@
   }
 
   function stopReinitAudio(revokeBlob = true) {
+    if (reinitVirtualTimer) {
+      clearInterval(reinitVirtualTimer);
+      reinitVirtualTimer = 0;
+    }
+    reinitVirtualPaused = false;
     if (reinitAudioEl) {
       try { reinitAudioEl.pause(); reinitAudioEl.currentTime = 0; reinitAudioEl.src = ''; } catch (_e) {}
       reinitAudioEl = null;
@@ -798,14 +810,14 @@
   }
 
   function updateReinitProgressUI() {
-    if (!reinitAudioEl) {
+    if (!reinitAudioEl && !reinitVirtualTimer && !reinitPlaying) {
       setReinitStepActive(0);
       return;
     }
     const cur = (reinitPendingSeekSec !== null)
       ? reinitPendingSeekSec
-      : Math.max(reinitAudioEl.currentTime || 0, reinitVirtualSec || 0);
-    const dur = (isFinite(reinitAudioEl.duration) && reinitAudioEl.duration > 1) ? reinitAudioEl.duration : 312.3;
+      : Math.max((reinitAudioEl && reinitAudioEl.currentTime) || 0, reinitVirtualSec || 0);
+    const dur = (reinitAudioEl && isFinite(reinitAudioEl.duration) && reinitAudioEl.duration > 1) ? reinitAudioEl.duration : 312.3;
     const frac = Math.max(0, Math.min(1, cur / dur));
     if (reinitProgFill) reinitProgFill.style.width = (frac * 100).toFixed(2) + '%';
     if (reinitSyncPctEl) reinitSyncPctEl.textContent = (frac * 99.94).toFixed(2) + '%';
@@ -897,37 +909,76 @@
     reinitSubIdx = -1;
     startStandbyCanvas();
 
-    // Lazy decode Base64 -> Blob URL (streams at ~2.5 MB RAM instead of 120 MB uncompressed PCM!)
+    // On-demand lazy prologue stream: fetched once via MCP get_prologue (or HTTP fallback)
+    // so the 05:12 stereo track uses 0 bytes inside assets/amadeus-app.html and ~2.5 MB RAM when active.
+    let prologueSrcUrl = '';
+    let prologueOwnedBlob = false;
     try {
-      if (PROLOGUE_AUDIO_B64 && !PROLOGUE_AUDIO_B64.startsWith('__')) {
-        const bin = atob(PROLOGUE_AUDIO_B64);
+      if (!cachedPrologueB64 && isEmbedded && hostReady && hostCaps.serverTools) {
+        if (reinitPhaseEl) reinitPhaseEl.textContent = 'LOADING // STREAMING NEURAL ARCHIVE VIA MCP...';
+        const res = await callServer('amadeus_sync', { action: 'get_prologue', clientId: CLIENT_ID });
+        if (res && typeof res._prologueB64 === 'string' && res._prologueB64.length > 1000) {
+          cachedPrologueB64 = res._prologueB64;
+        }
+      }
+      if (!reinitPlaying) return;
+      if (cachedPrologueB64) {
+        const bin = atob(cachedPrologueB64);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         const blob = new Blob([bytes], { type: 'audio/mp4' });
-        reinitBlobUrl = URL.createObjectURL(blob);
-        const audio = new Audio(reinitBlobUrl);
-        audio.preload = 'auto';
-        audio.volume = Math.max(0.25, effectiveVol());
-        reinitAudioEl = audio;
-        audio.addEventListener('timeupdate', () => {
-          if (audio.currentTime > 0 && reinitPendingSeekSec === null) reinitVirtualSec = audio.currentTime;
-          updateReinitProgressUI();
-        });
-        audio.addEventListener('loadedmetadata', () => {
-          if (reinitPendingSeekSec !== null) {
-            const target = reinitPendingSeekSec;
-            reinitPendingSeekSec = null;
-            try { audio.currentTime = target; } catch (_e) {}
+        prologueSrcUrl = URL.createObjectURL(blob);
+        prologueOwnedBlob = true;
+      } else if (window.location && window.location.protocol !== 'file:') {
+        try {
+          const resp = await fetch('amadeus-prologue.m4a');
+          if (resp.ok) {
+            const blob = await resp.blob();
+            prologueSrcUrl = URL.createObjectURL(blob);
+            prologueOwnedBlob = true;
           }
-          updateReinitProgressUI();
-        });
-        audio.addEventListener('ended', () => { finishReinitSequence(); });
-        updateReinitProgressUI();
-        audio.play().catch(() => {});
-      } else {
-        updateReinitProgressUI();
+        } catch (_fe) {}
       }
-    } catch (_e) {
+    } catch (_e) {}
+
+    if (!reinitPlaying) {
+      if (prologueOwnedBlob && prologueSrcUrl) { try { URL.revokeObjectURL(prologueSrcUrl); } catch (_e) {} }
+      return;
+    }
+
+    if (prologueSrcUrl) {
+      reinitBlobUrl = prologueOwnedBlob ? prologueSrcUrl : null;
+      const audio = new Audio(prologueSrcUrl);
+      audio.preload = 'auto';
+      audio.volume = Math.max(0.25, effectiveVol());
+      reinitAudioEl = audio;
+      audio.addEventListener('timeupdate', () => {
+        if (audio.currentTime > 0 && reinitPendingSeekSec === null) reinitVirtualSec = audio.currentTime;
+        updateReinitProgressUI();
+      });
+      audio.addEventListener('loadedmetadata', () => {
+        if (reinitPendingSeekSec !== null) {
+          const target = reinitPendingSeekSec;
+          reinitPendingSeekSec = null;
+          try { audio.currentTime = target; } catch (_e) {}
+        }
+        updateReinitProgressUI();
+      });
+      audio.addEventListener('ended', () => { finishReinitSequence(); });
+      updateReinitProgressUI();
+      audio.play().catch(() => {});
+    } else {
+      // Standalone file:// fallback (no MCP host): run synchronized 4-stage visual + bilingual subtitle timeline
+      reinitVirtualPaused = false;
+      reinitVirtualTimer = setInterval(() => {
+        if (!reinitPlaying || reinitVirtualPaused) return;
+        reinitVirtualSec += 0.25;
+        if (reinitVirtualSec >= 312.3) {
+          finishReinitSequence();
+          return;
+        }
+        updateReinitProgressUI();
+      }, 250);
       updateReinitProgressUI();
     }
   }
@@ -987,23 +1038,27 @@
   if (btnReinitSkip) btnReinitSkip.addEventListener('click', () => finishReinitSequence());
   if (btnReinitPause) {
     btnReinitPause.addEventListener('click', () => {
-      if (!reinitAudioEl) return;
-      if (reinitAudioEl.paused) {
-        reinitAudioEl.play().catch(() => {});
-        btnReinitPause.textContent = 'TẠM DỪNG';
-      } else {
-        reinitAudioEl.pause();
-        btnReinitPause.textContent = 'TIẾP TỤC';
+      if (reinitAudioEl) {
+        if (reinitAudioEl.paused) {
+          reinitAudioEl.play().catch(() => {});
+          btnReinitPause.textContent = 'TẠM DỪNG';
+        } else {
+          reinitAudioEl.pause();
+          btnReinitPause.textContent = 'TIẾP TỤC';
+        }
+      } else if (reinitVirtualTimer) {
+        reinitVirtualPaused = !reinitVirtualPaused;
+        btnReinitPause.textContent = reinitVirtualPaused ? 'TIẾP TỤC' : 'TẠM DỪNG';
       }
     });
   }
   if (reinitProgTrack) {
     let scrubbing = false;
     const scrubAtClientX = (clientX) => {
-      if (!reinitAudioEl) return;
+      if (!reinitAudioEl && !reinitVirtualTimer && !reinitPlaying) return;
       const rect = reinitProgTrack.getBoundingClientRect();
       const frac = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-      const dur = (isFinite(reinitAudioEl.duration) && reinitAudioEl.duration > 1) ? reinitAudioEl.duration : 312.3;
+      const dur = (reinitAudioEl && isFinite(reinitAudioEl.duration) && reinitAudioEl.duration > 1) ? reinitAudioEl.duration : 312.3;
       seekReinitAudio(frac * dur);
     };
     reinitProgTrack.addEventListener('pointerdown', (e) => {
@@ -1494,10 +1549,12 @@
           if (btnReinitPause) btnReinitPause.click();
         } else if (e.key === 'ArrowRight') {
           e.preventDefault();
-          if (reinitAudioEl) seekReinitAudio((reinitAudioEl.currentTime || 0) + 10);
+          const baseT = reinitAudioEl ? (reinitAudioEl.currentTime || 0) : (reinitVirtualSec || 0);
+          seekReinitAudio(baseT + 10);
         } else if (e.key === 'ArrowLeft') {
           e.preventDefault();
-          if (reinitAudioEl) seekReinitAudio((reinitAudioEl.currentTime || 0) - 10);
+          const baseT = reinitAudioEl ? (reinitAudioEl.currentTime || 0) : (reinitVirtualSec || 0);
+          seekReinitAudio(baseT - 10);
         } else if (e.key === 'Enter' || e.key === 'Escape') {
           e.preventDefault();
           finishReinitSequence();
@@ -1671,6 +1728,9 @@
       stopVoice(false, true);
       if (reinitAudioEl && !reinitAudioEl.paused) {
         reinitAudioEl.pause();
+        if (btnReinitPause) btnReinitPause.textContent = 'TIẾP TỤC';
+      } else if (reinitVirtualTimer && !reinitVirtualPaused) {
+        reinitVirtualPaused = true;
         if (btnReinitPause) btnReinitPause.textContent = 'TIẾP TỤC';
       }
     }

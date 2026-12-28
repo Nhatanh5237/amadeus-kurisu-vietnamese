@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Automated Headless Chrome @2x Visual Regression & Live JS Self-Test for Amadeus Kurisu (v7.1.0).
+"""Automated Headless Chrome @2x Visual Regression & Live JS Self-Test for Amadeus Kurisu (v7.2.0).
 
 Zero external Python dependencies (uses Pillow optionally if installed to build a
-multi-panel contact sheet). Renders deterministic screenshots at both narrow (380x680)
+multi-panel contact sheet). Renders deterministic screenshots at both narrow (360x680)
 and wide (520x680) side-pane viewports, asserts zero uncaught JS errors, verifies
-44/44 voice bindings, unified 300x498 SVG Thinking Rig (eyeBox height=56),
-subtitle modes (JP+VI / JP+EN / JP), Quiet Focus, Hotkey modal, and Memory Purge.
+56/56 voice bindings, deduplicated Amadeus WebP logos, unified 300x498 SVG Thinking & Break Rigs,
+subtitle modes (JP+VI / JP+EN / JP), Quiet Focus, Hotkey modal, offline Prologue fallback, and Memory Purge.
 
 Usage:
   python3 scripts/visual_test.py
@@ -96,6 +96,20 @@ window.addEventListener('load', () => {
       const hasMemoryArc = reportText.includes('Memory Arc');
       const noHorizontalOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
 
+      const brandLogo = document.getElementById('brandLogo');
+      const callLogo = document.getElementById('callLogo');
+      const logosOk = Boolean(brandLogo && brandLogo.src.startsWith('data:image/webp') && callLogo && callLogo.src.startsWith('data:image/webp'));
+
+      // Test offline Prologue fallback & seek (MCP lazy prologue gracefully degrades on file://)
+      await rig.startReinitIntro();
+      rig.seekReinit(150);
+      const pState = rig.getPurgeState();
+      const reinitFallbackOk = pState.reinitPlaying === true && pState.reinitCurrentTime >= 149;
+      await rig.finishReinit();
+      rig.submitLogin('salieri');
+      await new Promise((r) => setTimeout(r, 900));
+      rig.stopAndClose();
+
       // Test invalid & valid purge code handling (local)
       const badPurge = await rig.submitPurgeCode('wrong code');
       const goodPurge = await rig.submitPurgeCode('Der Alte würfelt nicht');
@@ -104,6 +118,8 @@ window.addEventListener('load', () => {
       const out = {
         errors: window.__vtErrors,
         voiceCount: stInsight.voiceCount,
+        logosOk,
+        reinitFallbackOk,
         insightPose: stInsight.pose,
         insightEyes: stInsight.eyes,
         insightMouth: stInsight.mouth,
@@ -273,6 +289,7 @@ def main() -> int:
         print("  Runtime probe:", json.dumps(rep, ensure_ascii=False))
         assert rep.get("errors") == [], f"Uncaught JS errors: {rep.get('errors')}"
         assert rep.get("voiceCount") == 56, f"Expected 56 voices, got {rep.get('voiceCount')}"
+        assert rep.get("logosOk") and rep.get("reinitFallbackOk"), f"Logo dedup or offline Prologue fallback failed: {rep}"
         assert rep.get("breakPoseOk") and rep.get("goalSet") and rep.get("rescueShown") and rep.get("circadianSet"), f"v7.2 feature assertion failed: {rep}"
         assert rep.get("insightPose") == "thinking" and rep.get("insightEyes") == "smileOpen" and rep.get("insightMouth") == "smile", f"Bad thinking_insight rig: {rep}"
         assert rep.get("tEyeHeight") == 56, f"Expected tEyeHeight=56, got {rep.get('tEyeHeight')}"

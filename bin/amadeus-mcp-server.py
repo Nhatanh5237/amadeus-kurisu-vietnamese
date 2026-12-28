@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from contextlib import contextmanager
 import datetime
 import json
@@ -240,7 +241,7 @@ def default_state() -> dict:
         "lastAgentVoiceAt": 0.0,
         "updatedAt": now,
         "log": [
-            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v7.1 Retina HD [Lab 004]"}
+            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v7.2 Retina HD [Lab 004]"}
         ],
     }
 
@@ -375,7 +376,7 @@ def build_tools_list() -> list:
                     "voice": {
                         "type": "string",
                         "enum": VOICE_ENUM,
-                        "description": "Optional Japanese voice clip (44 unique clips) to queue.",
+                        "description": "Optional Japanese voice clip (56 unique clips) to queue.",
                     },
                     "workMode": {
                         "type": "boolean",
@@ -429,7 +430,7 @@ def build_tools_list() -> list:
                     "voice": {
                         "type": "string",
                         "enum": VOICE_ENUM,
-                        "description": "Optional unique Japanese voice clip (44 total) to play alongside Kurisu's reaction.",
+                        "description": "Optional unique Japanese voice clip (56 total) to play alongside Kurisu's reaction.",
                     },
                     "workMode": {
                         "type": "boolean",
@@ -464,7 +465,8 @@ def build_tools_list() -> list:
                         "enum": [
                             "poll", "interact", "settings", "pomodoro_complete",
                             "clear_log", "trigger_call", "resolve_call", "stop_audio",
-                            "purge_memory", "reinit_system",
+                            "purge_memory", "reinit_system", "set_goal", "complete_goal",
+                            "dismiss_rescue", "get_prologue",
                         ],
                     },
                     "clientId": {"type": "string"},
@@ -499,7 +501,12 @@ def build_tools_list() -> list:
     ]
 
 
-def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
+def handle_tool_call(
+    name: str,
+    args: dict,
+    state_path: pathlib.Path,
+    plugin_root: pathlib.Path | None = None,
+) -> dict:
     args = args if isinstance(args, dict) else {}
     data_dir = state_path.parent
     now = time.time()
@@ -589,6 +596,27 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
         client_id = str(args.get("clientId") or "").strip()[:48]
         is_active_view = bool(args.get("isActiveView", True))
         has_focus = bool(args.get("hasFocus", False))
+
+        if action == "get_prologue":
+            root = plugin_root or pathlib.Path(__file__).resolve().parent.parent
+            p_path = root / "assets" / "amadeus-prologue.m4a"
+            if not p_path.is_file():
+                return {
+                    "content": [{"type": "text", "text": "missing"}],
+                    "structuredContent": {
+                        "_prologueB64": "",
+                        "_prologueError": "Prologue audio asset not found",
+                    },
+                }
+            b64_data = base64.b64encode(p_path.read_bytes()).decode("ascii")
+            return {
+                "content": [{"type": "text", "text": "ok"}],
+                "structuredContent": {
+                    "_prologueB64": b64_data,
+                    "_prologueMime": "audio/mp4",
+                    "_prologueBytes": p_path.stat().st_size,
+                },
+            }
 
         if action == "poll":
             with state_lock(data_dir):
@@ -987,7 +1015,7 @@ def main() -> None:
         elif method == "tools/call":
             t_name = str(params.get("name") or "")
             t_args = params.get("arguments") or {}
-            res = handle_tool_call(t_name, t_args, state_path)
+            res = handle_tool_call(t_name, t_args, state_path, plugin_root)
             send_result(req_id, res)
         elif method == "resources/list":
             send_result(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency deterministic bundler for Amadeus Kurisu — Steins;Gate 0 (v7.1.0).
+"""Zero-dependency deterministic bundler for Amadeus Kurisu — Steins;Gate 0 (v7.2.0).
 
 Compiles modular sources under src/ (index.html, styles.css, js/*.js, sprites/*)
 together with assets/voice-expressions.json and assets/voices/*.m4a into the
@@ -25,7 +25,7 @@ SRC_DIR = REPO / "src"
 OUT_HTML = REPO / "assets" / "amadeus-app.html"
 VOICE_CFG_PATH = REPO / "assets" / "voice-expressions.json"
 
-WARN_HTML_BYTES = int(9.2 * 1024 * 1024)
+WARN_HTML_BYTES = int(6.5 * 1024 * 1024)
 MAX_HTML_BYTES = 10 * 1024 * 1024  # 10 MiB SEP-1865 hard ceiling
 
 MIME_MAP = {
@@ -71,9 +71,17 @@ def expand_asset_tokens(text: str) -> str:
     return text
 
 
+def minify_css(css: str) -> str:
+    """Safe, deterministic CSS comment & whitespace trimmer (zero behavior change)."""
+    css = re.sub(r"/\*[\s\S]*?\*/", "", css)
+    lines = [ln.strip() for ln in css.splitlines() if ln.strip()]
+    return "\n".join(lines)
+
+
 def render_bundle() -> str:
     tpl = (SRC_DIR / "index.html").read_text(encoding="utf-8")
-    css = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
+    tpl = re.sub(r"<!--[\s\S]*?-->", "", tpl)
+    css = minify_css((SRC_DIR / "styles.css").read_text(encoding="utf-8"))
 
     js_files = sorted((SRC_DIR / "js").glob("*.js"))
     if not js_files:
@@ -82,7 +90,7 @@ def render_bundle() -> str:
 
     ve_cfg = json.loads(VOICE_CFG_PATH.read_text(encoding="utf-8"))
     voice_b64_json = build_voice_b64_json(ve_cfg)
-    ve_cfg_json = json.dumps(ve_cfg, ensure_ascii=False)
+    ve_cfg_json = json.dumps(ve_cfg, ensure_ascii=False, separators=(",", ":"))
 
     js = js.replace("{{VOICE_B64_JSON}}", voice_b64_json)
     js = js.replace("{{VOICE_EXPRESSION_CONFIG_JSON}}", ve_cfg_json)

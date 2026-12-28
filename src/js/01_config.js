@@ -2,7 +2,8 @@
   const VOICE_B64 = {{VOICE_B64_JSON}};
 
   const REINIT_ARCHIVE_IMG = "{{ASSET:assets/reinit-archive.webp}}";
-  const PROLOGUE_AUDIO_B64 = "{{B64:assets/amadeus-prologue.m4a}}";
+  // On-demand MCP cache for the 05:12 Steins;Gate 0 Prologue (loaded lazily via amadeus_sync.get_prologue)
+  let cachedPrologueB64 = "";
 
   // Synchronized bilingual cues for the 5:12 Steins;Gate 0 Amadeus Prologue audio
   const PROLOGUE_SUBTITLES = [

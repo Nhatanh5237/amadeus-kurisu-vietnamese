@@ -24,6 +24,15 @@ Tài liệu ghi nhận các mốc phát hành chính của **Amadeus Kurisu — 
   - Thu gọn thanh trên về **1 hàng siêu mảnh** (`Logo · Trạng thái · Nixie · Work · SVG Loa`), gộp `Nghe lại / Dừng` thành 1 nút `▶ / ■` và gom `Pomodoro`, `Voice/SFX`, `Call`, `Hook`, `Sub`, `Quiet`, `DND`, `Eco`, `Mục tiêu`, `Ký ức Salieri` gọn gàng vào ngăn Menu (`☰`).
   - Xóa sạch toàn bộ lớp chữ thừa đè lên sân khấu nhân vật (`stage-meta`, `stage-hint`, scanline/brackets) và thu gọn thanh nút dưới về **1 hàng duy nhất**, giúp diện tích hiển thị nhân vật **tăng `+54%` chiều cao** và đạt `0px` tràn ngang trên cả khung `360px` lẫn `520px`.
 
+### Optimized & Fixed (Giảm `-56.2%` dung lượng gói SEP-1865 & Đồng bộ tài liệu)
+
+- **Giảm dung lượng `assets/amadeus-app.html` từ `8.14 MiB` xuống `3.57 MiB` (`-56.2%`, chỉ còn `35.7%` trần `10 MiB` SEP-1865, dư địa `6.43 MiB`):**
+  - **Tải lười đoạn mở đầu stereo `05:12` theo yêu cầu qua MCP (`amadeus_sync(action="get_prologue")`)**: loại bỏ hoàn toàn `3.35 MiB` Base64 `PROLOGUE_AUDIO_B64` khỏi HTML trong khi giữ nguyên chất lượng stereo gốc `2.51 MiB` trên đĩa và thêm fallback timeline mượt khi mở độc lập qua `file://`.
+  - **Chuẩn hóa toàn bộ `56` giọng thoại mono sang `48 kbps` `32 kHz` AAC-LC**: giảm `assets/voices/*.m4a` từ `2.45 MiB` → `1.65 MiB` (`-32.8%`, `VOICE_B64` trong HTML còn `2.20 MiB`) mà vẫn giữ trọn độ rõ giọng nói tiếng Nhật.
+  - **Khử trùng lặp Logo Amadeus (`-153 KB`)**: xóa `src/sprites/ui/brandLogo.png` từng bị nhúng `2×` và tái sử dụng một bản `AMADEUS_OFFICIAL_LOGO` WebP (`22 KB`) duy nhất cho toàn bộ Topbar, Call, Login, Override, Standby & Memory Loader; kèm nén gọn CSS/HTML/JSON an toàn trong `scripts/build.py`.
+  - Tổng gói cài đặt runtime giảm còn **`8.29 MiB`** (nhẹ hơn cả `v7.0.0` `12.16 MiB` dù tăng lên `56` giọng và `4` tư thế Retina `2×`).
+- **Sửa toàn bộ số liệu tồn đọng & thêm chốt kiểm tra tự động trong `scripts/verify.py`:** Đồng bộ `56` giọng, `3.57 MiB`, `8.29 MiB`, `v7.2.0` trên toàn bộ `README.md` *(xóa dòng trùng `44 giọng`)*, `README.en.md`, `CONTRIBUTING.md`, `docs/SCIENTIFIC_ARCHITECTURE.md`, `skills/amadeus/SKILL.md` và `bin/amadeus-mcp-server.py`, đồng thời thêm kiểm tra chống lệch số liệu tài liệu & chống nhúng lại Prologue vào CI `scripts/verify.py`.
+
 ---
 
 ## `[7.1.0]` — 2026-12-28

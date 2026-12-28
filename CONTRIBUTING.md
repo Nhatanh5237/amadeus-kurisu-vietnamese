@@ -2,11 +2,11 @@
 
 # Hướng dẫn Đóng góp & Đặc tả Kỹ thuật cho Nhà phát triển
 
-**Contributing Guide & Engineering Invariants — Amadeus Kurisu (*Steins;Gate 0*) `v7.0.0`**
+**Contributing Guide & Engineering Invariants — Amadeus Kurisu (*Steins;Gate 0*) `v7.2.0`**
 
 [![README](https://img.shields.io/badge/←_Trang_chủ-README.md-4cc2ff?style=flat-square)](README.md)
 [![Scientific Spec](https://img.shields.io/badge/Đặc_tả_Khoa_học-Audio_·_Pixels_·_FSM-f08c2e?style=flat-square)](docs/SCIENTIFIC_ARCHITECTURE.md)
-[![SEP-1865](https://img.shields.io/badge/MCP_App_Cap-7.1_MiB_%2F_10_MiB-4ade94?style=flat-square)](assets/amadeus-app.html)
+[![SEP-1865](https://img.shields.io/badge/MCP_App_Cap-3.57_MiB_%2F_10_MiB-4ade94?style=flat-square)](assets/amadeus-app.html)
 [![Zero Dep](https://img.shields.io/badge/Python_3.9%2B-Zero_Dependencies-ffd280?style=flat-square)](mcp_config.json)
 [![Code of Conduct](https://img.shields.io/badge/Ứng_xử-CODE__OF__CONDUCT.md-93a4b8?style=flat-square)](CODE_OF_CONDUCT.md)
 [![Code License](https://img.shields.io/badge/Code-PolyForm_NC_1.0.0-ff5c6c?style=flat-square)](LICENSE)
@@ -29,31 +29,31 @@ Tài liệu này quy định chi tiết **ràng buộc kỹ thuật, bất biế
 
 - **Không phụ thuộc thư viện ngoài (`Zero External Dependencies`):**
   - Toàn bộ MCP Server (`bin/amadeus-mcp-server.py`) và Lifecycle Hook (`hooks/amadeus-hook.py`) phải chạy thuần bằng **thư viện chuẩn Python `3.9+`** (`json`, `fcntl`, `os`, `sys`, v.v.) — không thêm gói `pip` hay runtime `Node.js`.
-  - Giao diện `assets/amadeus-app.html` chạy trong WebView sandbox cô lập chuẩn **SEP-1865**: mọi tài nguyên (`44` tệp thoại `.m4a`, `22` lớp WebP `q96`, Prologue `05:12`, SVG) đều được nhúng nội tuyến dạng `data:` URI hoặc Base64, **tuyệt đối không gọi CDN hay font/API mạng ngoài**.
-- **Trần dung lượng SEP-1865 (`<= 10 MiB`):** File `assets/amadeus-app.html` hiện nặng **`7.1 MiB`**. Mọi PR bổ sung hình ảnh hoặc âm thanh phải bảo đảm tổng HTML tự đóng gói **vẫn nằm dưới ngưỡng `10 MiB`** và tổng gói runtime plugin (hiện `12.16 MiB`) gọn nhẹ để `install.sh` / `install.ps1` cài đặt đồng bộ sang `~/.gemini/config/plugins/steins-gate`.
+  - Giao diện `assets/amadeus-app.html` chạy trong WebView sandbox cô lập chuẩn **SEP-1865**, được biên dịch xác định từ mã nguồn mô-đun `src/` qua `python3 scripts/build.py`: toàn bộ `56` tệp thoại `.m4a` (`48 kbps` `32 kHz` mono AAC-LC) và `48` lớp WebP `q96` (`4` tư thế) + `2` ảnh UI/CG được nhúng nội tuyến, **tuyệt đối không gọi CDN hay font/API mạng ngoài**; riêng đoạn mở đầu stereo `05:12` (`assets/amadeus-prologue.m4a`) được tải lười theo yêu cầu qua MCP (`amadeus_sync(action="get_prologue")`) để giữ dung lượng HTML siêu nhẹ.
+- **Trần dung lượng SEP-1865 (`<= 10 MiB`):** File `assets/amadeus-app.html` hiện nặng **`3.57 MiB`** (`35.7%` trần, dư địa **`6.43 MiB`**; `build.py` phát cảnh báo sớm từ `6.5 MiB`). Mọi PR bổ sung hình ảnh hoặc âm thanh phải biên dịch qua `scripts/build.py`, bảo đảm tổng HTML tự đóng gói **vẫn nằm dưới ngưỡng `10 MiB`** và tổng gói runtime plugin (hiện **`8.29 MiB`**) gọn nhẹ để `install.sh` / `install.ps1` cài đặt đồng bộ sang `~/.gemini/config/plugins/steins-gate`.
 
 ### 1.2 Sơ đồ Trách nhiệm Tệp
 
 ```mermaid
 flowchart LR
-  PL["plugin.json (v7.0.0) & mcp_config.json"] --> SRV["bin/amadeus-mcp-server.py (stdio JSON-RPC + flock)"]
+  PL["plugin.json (v7.2.0) & mcp_config.json"] --> SRV["bin/amadeus-mcp-server.py (stdio JSON-RPC + flock)"]
   HKC["hooks.json (5 sự kiện, timeout 5s)"] --> HK["hooks/amadeus-hook.py (Git/Build/Error-Recovery)"]
   HK <-->|"Atomic JSON Replace (amadeus_state.json)"| SRV
-  SRV <-->|"SEP-1865 postMessage (poll 1600ms)"| UI["assets/amadeus-app.html (7.1 MiB Self-Contained)"]
-  VE["assets/voice-expressions.json (44 voices · 6 expressions)"] -.->|"Ánh xạ cấu hình"| UI
+  SRV <-->|"SEP-1865 postMessage (poll 1600ms + get_prologue)"| UI["assets/amadeus-app.html (3.57 MiB Self-Contained)"]
+  VE["assets/voice-expressions.json (56 voices · 4 poses)"] -.->|"Ánh xạ cấu hình"| UI
   UI_TH["themes/future-gadget-lab.json (Dark · Wallpapers SVG)"] --> IDE["Google Antigravity Host UI"]
   SK["skills/amadeus/SKILL.md (/amadeus persona)"] --> IDE
 ```
 
 | Thành phần | Vai trò cốt lõi | Ràng buộc khi chỉnh sửa |
 | :--- | :--- | :--- |
-| [plugin.json](plugin.json) | Khai báo tên `steins-gate`, `displayName`, `version: "7.0.0"`, `suggestedPrompts` | Giữ đồng bộ số phiên bản với `README.md`, `install.sh` và `assets/voice-expressions.json` |
+| [plugin.json](plugin.json) | Khai báo tên `steins-gate`, `displayName`, `version: "7.2.0"`, `suggestedPrompts` | Giữ đồng bộ số phiên bản với `README.md`, `install.sh` và `assets/voice-expressions.json` |
 | [mcp_config.json](mcp_config.json) | Khởi chạy `/usr/bin/python3 ${PLUGIN_ROOT}/bin/amadeus-mcp-server.py` | Giữ truyền tham số `--plugin_root` & `--data_dir`; không hardcode đường dẫn máy cá nhân |
 | [hooks.json](hooks.json) | Gắn `hooks/amadeus-hook.py` vào `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop` (`timeout: 5s`) | Mọi hook phải hoàn tất nhanh `< 5s` (thực tế `~0.2s`), tránh block phiên làm việc của Agent |
-| [bin/amadeus-mcp-server.py](bin/amadeus-mcp-server.py) | Cầu nối MCP (`open_amadeus`, `amadeus_react`, `amadeus_sync`), khóa `fcntl.flock`, `Single-Consumer Lease`, `purge_memory`, `reinit_system` | Mọi thao tác ghi `amadeus_state.json` phải đi qua khóa nguyên tử & `stop_prior_afplay()` trước khi giao tiếng cho WebView |
-| [hooks/amadeus-hook.py](hooks/amadeus-hook.py) | Theo dõi Git (`commit`/`push`), Build, phục hồi lỗi, chống lặp `turnActive` (`600s`) và Auto-Call | Tôn trọng `systemPurged: true` (im lặng tuyệt đối khi lõi đã bị xóa) và ngưỡng `lastAgentVoiceAt < 30s` |
-| [assets/amadeus-app.html](assets/amadeus-app.html) | Giao diện MCP App: `LoginOverlay`, `PurgeOverlay`, `DeletionFX`, `StandbyOverlay`, `MemoryLoader`, SVG Rig `2×`, Web Audio DSP | Bảo toàn cấu trúc 1 tệp tự đóng gói `< 10 MiB`, không làm hỏng khóa `CLIENT_ID` hay `playGen` |
-| [assets/voice-expressions.json](assets/voice-expressions.json) | Đặc tả `coordinateSystem`, `expressions` (`6` biểu cảm) và `voices` (`44` tệp `.m4a`) | Khớp 1-1 với khóa thoại trong `VOICE_EXPRESSION_CONFIG` bên trong `amadeus-app.html` |
+| [bin/amadeus-mcp-server.py](bin/amadeus-mcp-server.py) | Cầu nối MCP (`open_amadeus`, `amadeus_react`, `amadeus_sync`), khóa `fcntl.flock`, `Single-Consumer Lease`, `get_prologue`, `purge_memory`, `reinit_system` | Mọi thao tác ghi `amadeus_state.json` phải đi qua khóa nguyên tử & `stop_prior_afplay()` trước khi giao tiếng cho WebView |
+| [hooks/amadeus-hook.py](hooks/amadeus-hook.py) | Theo dõi Git (`commit`/`push`), Build, phục hồi lỗi, 3-Error Rescue, Workflow Nixie, chống lặp `turnActive` (`600s`) và Auto-Call | Tôn trọng `systemPurged: true` (im lặng tuyệt đối khi lõi đã bị xóa) và ngưỡng `lastAgentVoiceAt < 30s` |
+| [assets/amadeus-app.html](assets/amadeus-app.html) | Giao diện MCP App (`3.57 MiB`) biên dịch tự động từ `src/` qua `scripts/build.py`: `LoginOverlay`, `PurgeOverlay`, `DeletionFX`, `StandbyOverlay`, `MemoryLoader`, 4-Pose SVG Rig `2×`, Web Audio DSP | Luôn chỉnh sửa trong `src/` rồi chạy `python3 scripts/build.py`; giữ dung lượng `< 10 MiB`, không nhúng inline file Prologue `05:12` |
+| [assets/voice-expressions.json](assets/voice-expressions.json) | Đặc tả `coordinateSystem`, `expressions` (`6` biểu cảm) và `voices` (`56` tệp `.m4a`) | Khớp 1-1 với khóa thoại trong `VOICE_EXPRESSION_CONFIG` & `VOICE_LINES_EN` (`src/js/01_config.js`) |
 | [themes/future-gadget-lab.json](themes/future-gadget-lab.json) | Bảng màu Dark tương phản cao + nền `home-bg.svg`, `chat-bg.svg`, `pet-chat-column.svg` | Không hạ độ tương phản văn bản chính (`#f3f6fa` trên `#070b10` / `#121821`) |
 | [skills/amadeus/SKILL.md](skills/amadeus/SKILL.md) | Quy tắc nhập vai `/amadeus` (*Okabe `salieri`*, xóa dữ liệu, nạp lại ký ức) | Giữ nguyên quy tắc không bịa đặt kết quả kỹ thuật khi đối thoại nhập vai |
 | [install.sh](install.sh) / [install.ps1](install.ps1) / [uninstall.sh](uninstall.sh) | Sao chép đồng bộ 8 thư mục/tệp sang `~/.gemini/config/plugins/steins-gate` | Nếu thêm thư mục tài nguyên gốc mới, bắt buộc cập nhật danh sách copy ở cả `install.sh` và `install.ps1` |
@@ -70,6 +70,8 @@ Mọi chỉnh sửa hình ảnh nhân vật phải tuân thủ **nghiêm ngặt*
 | :--- | :---: | :---: | :---: | :--- |
 | **`poseFront`** | SVG `viewBox="0 0 300 498"` (`600×996 px`) | `x: 80, y: 112 · 140×66` (`280×132 px`) | `x: 88, y: 168 · 124×40` (`248×80 px`) | `x: 126, y: 204 · 48×32` (`96×64 px`)<br>**Cứng:** `13×2` (ngậm), `14×4` (hé), `17×6` (vừa), `17×10` (rõ) (`<= 17px`) |
 | **`poseCrossed`** | Container `600×1032 px` (CSS `%`) | `x: 140, y: 224 · 266×122 px` | Không bật (`work-mode`) | `x: 258, y: 382 · 82×50 px` |
+| **`poseThinking`** | SVG `viewBox="0 0 300 498"` (`600×996 px`) | `x: 80, y: 92 · 122×56` (`244×112 px`) | Không bật | `x: 128, y: 159 · 40×24` (`80×48 px`, `tMouthSmile 16.5×3.5 px`) |
+| **`poseBreak`** | SVG `viewBox="0 0 300 498"` (`600×996 px`) | `x: 83, y: 100 · 134×67` (`268×134 px`) | Không bật | `x: 123, y: 168 · 43×30` (`86×60 px`, `3` khẩu hình nói) |
 
 ### 2.2 Năm Điều Cấm Tuyệt đối Về Thị giác (`Visual Rig Guards`)
 
@@ -90,13 +92,13 @@ Mọi chỉnh sửa hình ảnh nhân vật phải tuân thủ **nghiêm ngặt*
 
 ## 3. Quy chuẩn Âm thanh, `Single-Consumer Lease` & DSP
 
-### 3.1 Kho `44` Giọng Thoại & Quy tắc Chống Trùng
+### 3.1 Kho `56` Giọng Thoại & Quy tắc Chống Trùng
 
-- Toàn bộ `44` câu thoại `.m4a` (`2.064.106` B Base64) phải **duy nhất** (`0` tệp trùng nội dung) và được khai báo đầy đủ trong `voices` của [assets/voice-expressions.json](assets/voice-expressions.json):
-  - **Nhóm Làm việc & Phòng Lab (`21` clip):** `morning_greeting`, `work_hypothesis`, `work_calculating`, `many_tasks`, `build_success`, `save_reminder`, `found_bug`, `error`, `error_resolved`, `focus`, `work_deadline`, `slacking`, `new_message`, `meeting_soon`, `timer_done`, `hydrate_rest`, `work_break`, `late_night`, `encouragement`, `work_praise`, `work_wrapup`.
+- Toàn bộ `56` câu thoại `.m4a` (`48 kbps` `32 kHz` mono AAC-LC, `1.725.941` B đĩa / `2.302.326` B Base64) phải **duy nhất** (`0` tệp trùng nội dung) và được khai báo đầy đủ trong `voices` của [assets/voice-expressions.json](assets/voice-expressions.json) cùng phụ đề Anh trong `VOICE_LINES_EN`:
+  - **Nhóm Làm việc, Kỹ thuật & Phòng Lab (`27` clip):** `morning_greeting`, `work_hypothesis`, `work_calculating`, `many_tasks`, `build_success`, `save_reminder`, `found_bug`, `error`, `error_resolved`, `focus`, `work_deadline`, `slacking`, `new_message`, `meeting_soon`, `timer_done`, `hydrate_rest`, `work_break`, `late_night`, `encouragement`, `work_praise`, `work_wrapup`, `git_push_done`, `test_passed_all`, `deep_debug`, `refactor_clean`, `coffee_break`, `welcome_back`.
   - **Nhóm Cuộc gọi tự động (`6` clip):** `call_accept_done`, `call_accept_yahoo`, `call_accept_praise`, `call_decline_cut`, `call_decline_busy`, `call_decline_cruel`.
-  - **Nhóm Cốt truyện & Tương tác (`17` clip):** `system_boot`, `hello`, `waiting`, `done`, `headpat`, `dont_stare`, `assistant`, `christina_only`, `genius_girl`, `dkpepper`, `nullpo`, `time_leap`, `cup_noodle`, `thank_you`, `stay_beside`, `reward`, `el_psy_kongroo`.
-  - **Đoạn mở đầu dài (`1` clip):** `assets/amadeus-prologue.m4a` (`05:12`, `2.636.311` B AAC-LC), đồng bộ phụ đề song ngữ Nhật – Việt và **chỉ nạp qua Blob URL streaming** (`URL.createObjectURL`), bắt buộc gọi `URL.revokeObjectURL()` khi dừng.
+  - **Nhóm Cốt truyện & Tương tác (`23` clip):** `system_boot`, `hello`, `waiting`, `done`, `headpat`, `dont_stare`, `assistant`, `christina_only`, `genius_girl`, `dkpepper`, `nullpo`, `time_leap`, `cup_noodle`, `thank_you`, `stay_beside`, `reward`, `el_psy_kongroo`, `salieri_check`, `maho_mention`, `channeler_slip`, `streak_milestone`, `memory_question`, `amadeus_goodnight`.
+  - **Đoạn mở đầu dài (`1` clip stereo):** `assets/amadeus-prologue.m4a` (`05:12`, `2.636.311` B stereo AAC-LC), **không nhúng vào HTML** mà nạp lười theo yêu cầu qua MCP `amadeus_sync(action="get_prologue")` rồi phát luồng bằng **Blob URL streaming** (`URL.createObjectURL`), bắt buộc gọi `URL.revokeObjectURL()` khi dừng.
 
 ### 3.2 Tham số Bất biến Web Audio DSP & Phân xử Khóa
 
@@ -108,7 +110,7 @@ Mọi PR chạm tới nhánh phát âm thanh trong `assets/amadeus-app.html` ho�
 | **Chống nổ tách (`De-Clicking`)** | Mở âm `6ms` (`linearRampToValueAtTime(..., startAt + 0.006)`); cắt giọng cũ `12ms`; `stopSfx()` `10ms` | Triệt tiêu xung DC *click/pop* khi người dùng bấm đổi thoại liên tục |
 | **Bộ đếm thế hệ (`Race Guards`)** | Tăng `playGen` / `sfxGen` trong `stopVoice()` / `stopSfx()`, kiểm tra `gen !== playGen` sau `decodeAudioData` | Ngăn `Promise` giải mã chậm phát đè lên câu thoại mới |
 | **Khẩu hình DSP** | `AnalyserNode(fftSize = 512, smoothing = 0.72)` tap trước gain người dùng; `α_up = 0.54`, `α_down = 0.27`; Schmitt-Trigger (`0.016/0.011`, `0.048/0.035`, `0.132(0.128)/0.098`); bước `±1` (`42ms / 66ms`) | Giữ lip-sync nhạy ngay cả khi người dùng hạ âm lượng Voice nhỏ, mượt không rung giật |
-| **LRU Audio Cache** | `MAX_DECODED_AUDIO_CACHE = 10` (`AudioBuffer`) | Giữ RAM JS Heap ở mức `6,0 – 8,0 MB` dù bấm nghe cả `44` giọng |
+| **LRU Audio Cache** | `MAX_DECODED_AUDIO_CACHE = 10` (`AudioBuffer`) | Giữ RAM JS Heap ở mức `6,0 – 8,0 MB` dù bấm nghe cả `56` giọng |
 | **Single-Consumer Lease** | Khóa `fcntl.flock` trên `amadeus_state.json`: `activeClientId`, `activeClientSeenAt <= 4.0s`, `claimedVoiceNonce`, `claimedCallNonce`, `stop_prior_afplay()` | Bảo đảm khi mở cả `aux_pane` lẫn `global` sidebar + macOS Hook, **chỉ 1 nguồn duy nhất phát tiếng** |
 
 ---
@@ -154,11 +156,13 @@ chmod +x install.sh && ./install.sh
 
 Hãy chạy bộ kiểm định tự động và kiểm tra đủ **4 bước** sau trên nhánh của bạn (sử dụng mẫu [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)):
 
-1. **Chạy kiểm định tự động toàn kho (`scripts/verify.py`):**
+1. **Biên dịch & chạy kiểm định tự động toàn kho (`scripts/build.py` + `scripts/verify.py`):**
    ```bash
+   python3 scripts/build.py
    python3 scripts/verify.py
+   python3 scripts/visual_test.py
    ```
-   *(Lệnh trên tự động kiểm `py_compile` cho server/hook, `json.load` toàn bộ 5 cấu hình, trần `< 10 MiB` cho `assets/amadeus-app.html`, khớp đủ `44/44` khóa giọng thoại giữa `voice-expressions.json` & HTML, đồng bộ `install.sh` ↔ `install.ps1`, kiểm tra link/anchor Markdown và tính hợp lệ giấy phép.)*
+   *(Bộ lệnh trên tự động biên dịch `src/ → assets/amadeus-app.html`, kiểm `py_compile`, `json.load` toàn bộ 5 cấu hình, SHA-256 build parity, trần `< 10 MiB`, khớp đủ `56/56` khóa giọng thoại JP/EN giữa `voice-expressions.json` & HTML, chống lệch số liệu tài liệu, đồng bộ `install.sh` ↔ `install.ps1`, link/anchor Markdown, giấy phép và hồi quy hình ảnh/JS trực tiếp bằng Chrome `@2x`.)*
 2. **Kiểm tra thủ công sau khi cài runtime:**
    - Chạy `./install.sh` (hoặc `.\install.ps1`), làm mới MCP Servers và kiểm tra kích thước `assets/amadeus-app.html`.
 3. **Kiểm định trực quan Retina `@2x` trên các kích thước khung:**
