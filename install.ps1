@@ -5,7 +5,7 @@ $RepoDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $TargetDir = Join-Path $env:USERPROFILE ".gemini\config\plugins\steins-gate"
 
 $PythonCmd = $null
-foreach ($candidate in @("python", "python3", "py")) {
+foreach ($candidate in @("py", "python", "python3")) {
     if (Get-Command $candidate -ErrorAction SilentlyContinue) {
         $PythonCmd = $candidate
         break
@@ -18,7 +18,7 @@ if (-not $PythonCmd) {
 
 New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 
-$Items = @("plugin.json", "mcp_config.json", "hooks.json", "assets", "bin", "hooks", "skills", "themes")
+$Items = @("plugin.json", "mcp_config.json", "hooks.json", "assets", "bin", "hooks", "skills", "themes", "tts_service")
 foreach ($item in $Items) {
     $src = Join-Path $RepoDir $item
     $dst = Join-Path $TargetDir $item
@@ -28,14 +28,28 @@ foreach ($item in $Items) {
     }
 }
 
-# Automatically rewrite /usr/bin/python3 to detected Windows Python command in installed config files
-foreach ($cfgName in @("mcp_config.json", "hooks.json")) {
-    $cfgPath = Join-Path $TargetDir $cfgName
-    if (Test-Path $cfgPath) {
-        $content = Get-Content -Raw -Encoding UTF8 $cfgPath
-        $updated = $content.Replace("/usr/bin/python3", $PythonCmd)
-        Set-Content -Path $cfgPath -Value $updated -Encoding UTF8 -NoNewline
+# Configure Windows UTF-8 Python launcher cleanly in mcp_config.json and hooks.json
+$mcpPath = Join-Path $TargetDir "mcp_config.json"
+if (Test-Path $mcpPath) {
+    $mcpCfg = Get-Content -Raw -Encoding UTF8 $mcpPath | ConvertFrom-Json
+    $srv = $mcpCfg.mcpServers.amadeus
+    if ($PythonCmd -eq "py") {
+        $srv.command = "py"
+        $srv.args = @("-3", "-X", "utf8") + @($srv.args | Where-Object { $_ -notin @("-3", "-X", "utf8") })
+    } else {
+        $srv.command = $PythonCmd
+        $srv.args = @("-X", "utf8") + @($srv.args | Where-Object { $_ -notin @("-X", "utf8") })
     }
+    $srv | Add-Member -NotePropertyName "env" -NotePropertyValue ([ordered]@{ PYTHONUTF8 = "1"; PYTHONIOENCODING = "utf-8" }) -Force
+    $mcpCfg | ConvertTo-Json -Depth 10 | Set-Content -Path $mcpPath -Encoding UTF8
+}
+
+$hooksPath = Join-Path $TargetDir "hooks.json"
+if (Test-Path $hooksPath) {
+    $hookCmd = if ($PythonCmd -eq "py") { "py -3 -X utf8 hooks\\amadeus-hook.py" } else { "$PythonCmd -X utf8 hooks\\amadeus-hook.py" }
+    $content = Get-Content -Raw -Encoding UTF8 $hooksPath
+    $updated = $content.Replace("/usr/bin/python3 ./hooks/amadeus-hook.py", $hookCmd).Replace("/usr/bin/python ./hooks/amadeus-hook.py", $hookCmd)
+    Set-Content -Path $hooksPath -Value $updated -Encoding UTF8 -NoNewline
 }
 
 Write-Host "Installed Amadeus Kurisu plugin v7.0.0 to: $TargetDir (Python: $PythonCmd)" -ForegroundColor Green

@@ -19,6 +19,11 @@ try:
 except ImportError:  # Windows fallback
     fcntl = None
 
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
+
 LONG_TASK_SECONDS = 45
 IMPORTANT_TOOL_THRESHOLD = 5
 IMPORTANT_EDIT_THRESHOLD = 3
@@ -46,16 +51,42 @@ GIT_COMMIT_KEYWORDS = ("git commit", "git push", "git merge", "git checkout -b",
 @contextmanager
 def state_lock(data_dir: pathlib.Path):
     data_dir.mkdir(parents=True, exist_ok=True)
-    if fcntl is None:
-        yield
-        return
     lock_path = data_dir / "amadeus_hook.lock"
-    with open(lock_path, "w", encoding="utf-8") as fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    if fcntl is not None:
+        with open(lock_path, "w", encoding="utf-8") as fh:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        return
+    if msvcrt is not None:
+        with open(lock_path, "a+b") as fh:
+            fh.seek(0, os.SEEK_END)
+            if fh.tell() == 0:
+                fh.write(b"0")
+                fh.flush()
+            locked = False
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline:
+                try:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    time.sleep(0.01)
+            try:
+                yield
+            finally:
+                if locked:
+                    try:
+                        fh.seek(0)
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                    except OSError:
+                        pass
+        return
+    yield
 
 
 def today_str() -> str:
@@ -328,7 +359,9 @@ def main() -> None:
         tool_name = str(tool_call.get("name") or "")
         err = payload.get("error")
 
-        if "amadeus" in tool_name.lower():
+        if "amadeus" in tool_name.lower() or (
+            tool_call and "amadeus" in json.dumps(tool_call, ensure_ascii=False).lower()
+        ):
             print("{}")
             return
 
@@ -609,6 +642,9 @@ def main() -> None:
                 state["taskMetrics"] = default_task_metrics()
 
             if voice_to_trigger:
+                state["ttsAudioId"] = ""
+                state["ttsMime"] = ""
+                state["ttsText"] = ""
                 state["voiceKey"] = voice_to_trigger
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now

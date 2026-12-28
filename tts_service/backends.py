@@ -1,0 +1,244 @@
+"""Pluggable Makise Kurisu Qwen3-TTS backends (zero-dependency HF Space, Remote HTTP, Local CUDA)."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import struct
+import urllib.error
+import urllib.parse
+import urllib.request
+import wave
+
+VALID_SPEAKERS = ("kurisu", "amadeus", "amadeus_anime", "phone")
+DEFAULT_SPACE_URL = "https://starrydark-kurisu-qwen3-tts.hf.space"
+MAX_TEXT_CHARACTERS = 200
+MAX_AUDIO_BYTES = 650 * 1024  # Safe headroom below Antigravity's 1 MiB MCP CallToolResult cap
+
+# Exact text normalization used by starryark/makise-kurisu-tts (space/app.py)
+_JA_CHAR = r"[\u3000-\u303f\u3040-\u30ff\u4e00-\u9fff\uff00-\uffef…―〜]"
+_SPACE_NEAR_JA = re.compile(rf"(?<={_JA_CHAR})[ \u3000]+|[ \u3000]+(?={_JA_CHAR})")
+_TAG_SPACE = re.compile(r"\s*(\[[a-z_]+\])\s*")
+
+
+def normalize_tts_text(text: str) -> str:
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("TTS text cannot be empty.")
+    cleaned = _SPACE_NEAR_JA.sub("", text.strip())
+    cleaned = _TAG_SPACE.sub(r"\1", cleaned)
+    if len(cleaned) > MAX_TEXT_CHARACTERS:
+        # Trim cleanly at sentence punctuation if possible
+        cut = cleaned[:MAX_TEXT_CHARACTERS]
+        for sep in ("。", "！", "？", "!", "?", "、", ","):
+            idx = cut.rfind(sep)
+            if idx >= MAX_TEXT_CHARACTERS // 2:
+                cut = cut[: idx + 1]
+                break
+        cleaned = cut
+    return cleaned
+
+
+def normalize_speaker(speaker: str | None) -> str:
+    s = str(speaker or "kurisu").strip().lower()
+    return s if s in VALID_SPEAKERS else "kurisu"
+
+
+def shrink_wav_if_needed(raw_bytes: bytes, mime: str) -> tuple[bytes, str]:
+    """Ensure WAV payload fits comfortably inside MCP App base64 transport (< 650 KB raw)."""
+    if mime != "audio/wav" or len(raw_bytes) <= MAX_AUDIO_BYTES:
+        return raw_bytes, mime
+    try:
+        with wave.open(io.BytesIO(raw_bytes), "rb") as r:
+            nch = r.getnchannels()
+            sw = r.getsampwidth()
+            sr = r.getframerate()
+            frames = r.readframes(r.getnframes())
+        if sw != 2:
+            return raw_bytes, mime
+        total_samples = len(frames) // 2
+        samples = struct.unpack(f"<{total_samples}h", frames)
+        if nch > 1:
+            mono = [samples[i] for i in range(0, total_samples, nch)]
+        else:
+            mono = list(samples)
+        # Decimate by 2x if sample rate >= 20kHz (e.g. 24kHz -> 12kHz) to halve size cleanly
+        if sr >= 20000:
+            mono = mono[::2]
+            sr = sr // 2
+        out_buf = io.BytesIO()
+        with wave.open(out_buf, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(sr)
+            w.writeframes(struct.pack(f"<{len(mono)}h", *mono))
+        compact = out_buf.getvalue()
+        return compact, "audio/wav"
+    except Exception:
+        return raw_bytes, mime
+
+
+class BaseTTSBackend:
+    name = "base"
+
+    def synthesize(self, text: str, speaker: str = "kurisu", language: str = "Japanese") -> tuple[bytes, str]:
+        raise NotImplementedError
+
+
+class HfSpaceBackend(BaseTTSBackend):
+    """Zero-dependency client for starrydark/Kurisu_Qwen3_TTS Hugging Face Space (Gradio HTTP API)."""
+
+    name = "hf_space"
+
+    def __init__(self, space_url: str | None = None, hf_token: str | None = None, timeout: float = 45.0):
+        self.space_url = (space_url or os.environ.get("TTS_SPACE_URL") or DEFAULT_SPACE_URL).rstrip("/")
+        self.hf_token = (hf_token or os.environ.get("HF_TOKEN") or "").strip() or None
+        self.timeout = timeout
+
+    def _headers(self, content_type: str | None = None) -> dict[str, str]:
+        h = {"User-Agent": "Amadeus-Kurisu-TTS-Client/1.0"}
+        if content_type:
+            h["Content-Type"] = content_type
+        if self.hf_token:
+            h["Authorization"] = f"Bearer {self.hf_token}"
+        return h
+
+    def synthesize(self, text: str, speaker: str = "kurisu", language: str = "Japanese") -> tuple[bytes, str]:
+        payload = json.dumps({"data": [text, speaker, language]}, ensure_ascii=False).encode("utf-8")
+        call_url = f"{self.space_url}/gradio_api/call/generate_speech"
+
+        req = urllib.request.Request(call_url, data=payload, headers=self._headers("application/json"), method="POST")
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            init_data = json.loads(resp.read().decode("utf-8"))
+
+        event_id = init_data.get("event_id")
+        if not event_id:
+            raise RuntimeError(f"HF Space did not return event_id: {init_data}")
+
+        sse_url = f"{call_url}/{urllib.parse.quote(str(event_id))}"
+        sse_req = urllib.request.Request(sse_url, headers=self._headers(), method="GET")
+        cur_event = ""
+        audio_url = ""
+        err_detail = ""
+
+        with urllib.request.urlopen(sse_req, timeout=self.timeout) as resp:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="replace").strip()
+                if not line:
+                    continue
+                if line.startswith("event:"):
+                    cur_event = line[6:].strip()
+                elif line.startswith("data:"):
+                    data_str = line[5:].strip()
+                    if cur_event == "error":
+                        err_detail = data_str
+                        break
+                    if cur_event == "complete":
+                        parsed = json.loads(data_str)
+                        if isinstance(parsed, list) and parsed:
+                            audio_obj = parsed[0]
+                            if isinstance(audio_obj, dict):
+                                audio_url = str(audio_obj.get("url") or "")
+                                if not audio_url and audio_obj.get("path"):
+                                    audio_url = f"{self.space_url}/gradio_api/file={audio_obj['path']}"
+                            elif isinstance(audio_obj, str):
+                                audio_url = audio_obj
+                            if not audio_url and len(parsed) > 1:
+                                err_detail = str(parsed[1])
+                        break
+
+        if not audio_url:
+            raise RuntimeError(f"HF Space synthesis failed ({cur_event}): {err_detail or 'no audio URL returned'}")
+
+        dl_req = urllib.request.Request(audio_url, headers=self._headers(), method="GET")
+        with urllib.request.urlopen(dl_req, timeout=self.timeout) as resp:
+            audio_bytes = resp.read()
+            ctype = (resp.headers.get("Content-Type") or "audio/wav").split(";")[0].strip().lower()
+
+        if not audio_bytes:
+            raise RuntimeError("HF Space returned empty audio bytes.")
+        return shrink_wav_if_needed(audio_bytes, ctype or "audio/wav")
+
+
+class CustomHttpBackend(BaseTTSBackend):
+    """Forward synthesis to a remote GPU server (e.g. Google Colab / Kaggle T4 tunnel or future Vietnamese TTS)."""
+
+    name = "custom_http"
+
+    def __init__(self, remote_url: str | None = None, timeout: float = 30.0):
+        self.remote_url = (remote_url or os.environ.get("TTS_REMOTE_URL") or "").strip()
+        if not self.remote_url:
+            raise RuntimeError("TTS_REMOTE_URL must be set when TTS_BACKEND=custom_http.")
+        self.timeout = timeout
+
+    def synthesize(self, text: str, speaker: str = "kurisu", language: str = "Japanese") -> tuple[bytes, str]:
+        payload = json.dumps({"text": text, "speaker": speaker, "language": language}, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            self.remote_url,
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "Amadeus-Kurisu-TTS-Client/1.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            audio_bytes = resp.read()
+            ctype = (resp.headers.get("Content-Type") or "audio/wav").split(";")[0].strip().lower()
+        return shrink_wav_if_needed(audio_bytes, ctype or "audio/wav")
+
+
+class LocalQwen3Backend(BaseTTSBackend):
+    """Local PyTorch Qwen3-TTS backend (supports GTX 1650 float16 + device_map=auto, or Ampere+ bfloat16)."""
+
+    name = "local"
+
+    def __init__(self, model_id: str | None = None):
+        self.model_id = (model_id or os.environ.get("TTS_MODEL_ID") or "starrydark/Makise_Kurisu_Qwen3_TTS").strip()
+        self._model = None
+
+    def _ensure_loaded(self):
+        if self._model is not None:
+            return
+        import torch
+        from qwen_tts import Qwen3TTSModel
+
+        use_cuda = torch.cuda.is_available()
+        if use_cuda:
+            major, _ = torch.cuda.get_device_capability(0)
+            dtype = torch.bfloat16 if major >= 8 else torch.float16
+            device_map = os.environ.get("TTS_DEVICE_MAP", "auto")
+        else:
+            dtype = torch.float32
+            device_map = "cpu"
+
+        self._model = Qwen3TTSModel.from_pretrained(
+            self.model_id,
+            device_map=device_map,
+            dtype=dtype,
+        )
+
+    def synthesize(self, text: str, speaker: str = "kurisu", language: str = "Japanese") -> tuple[bytes, str]:
+        import soundfile as sf
+
+        self._ensure_loaded()
+        max_new_tokens = min(512, 64 + 4 * len(text))
+        wavs, sr = self._model.generate_custom_voice(
+            text=text,
+            speaker=speaker,
+            language=language,
+            non_streaming_mode=True,
+            max_new_tokens=max_new_tokens,
+        )
+        buf = io.BytesIO()
+        sf.write(buf, wavs[0], sr, format="WAV", subtype="PCM_16")
+        return shrink_wav_if_needed(buf.getvalue(), "audio/wav")
+
+
+def create_backend(name: str | None = None) -> BaseTTSBackend:
+    choice = (name or os.environ.get("TTS_BACKEND") or "hf_space").strip().lower()
+    if choice == "hf_space":
+        return HfSpaceBackend()
+    if choice == "custom_http":
+        return CustomHttpBackend()
+    if choice == "local":
+        return LocalQwen3Backend()
+    raise ValueError(f"Unsupported TTS_BACKEND: {choice!r} (choose hf_space, custom_http, or local)")

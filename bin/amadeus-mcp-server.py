@@ -4,25 +4,41 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from contextlib import contextmanager
 import datetime
+import hashlib
 import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 import unicodedata
+import urllib.error
+import urllib.request
 
 try:
     import fcntl
 except ImportError:  # Windows fallback
     fcntl = None
 
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
+
 APP_URI = "ui://amadeus/app.html"
 SERVER_INFO = {"name": "amadeus", "version": "7.0.0"}
+VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "amadeus_anime", "phone")
+DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
+TTS_TIMEOUT_SEC = float(os.environ.get("AMADEUS_TTS_TIMEOUT", "22"))
+TTS_MAX_RAW_BYTES = 700 * 1024
+TTS_CACHE_LIMIT = 32
+_AUDIO_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{8,40}$")
 
 WORLDLINES = {
     "1.048596": "Steins Gate",
@@ -62,16 +78,129 @@ VALID_VOICES = {""} | set(VOICE_ENUM)
 def state_lock(data_dir: pathlib.Path):
     """Cross-process exclusive lock shared with hooks/amadeus-hook.py."""
     data_dir.mkdir(parents=True, exist_ok=True)
-    if fcntl is None:
-        yield
-        return
     lock_path = data_dir / "amadeus_hook.lock"
-    with open(lock_path, "w", encoding="utf-8") as fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+    if fcntl is not None:
+        with open(lock_path, "w", encoding="utf-8") as fh:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        return
+    if msvcrt is not None:
+        with open(lock_path, "a+b") as fh:
+            fh.seek(0, os.SEEK_END)
+            if fh.tell() == 0:
+                fh.write(b"0")
+                fh.flush()
+            locked = False
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline:
+                try:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    time.sleep(0.01)
+            try:
+                yield
+            finally:
+                if locked:
+                    try:
+                        fh.seek(0)
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                    except OSError:
+                        pass
+        return
+    yield
+
+
+def synthesize_dynamic_tts(
+    data_dir: pathlib.Path,
+    jp_text: str,
+    speaker: str = "kurisu",
+    language: str = "Japanese",
+    tts_url: str = DEFAULT_TTS_URL,
+) -> tuple[str, str] | None:
+    """Request dynamic Kurisu TTS from local microservice; returns (audio_id, mime) or None on fallback."""
+    text = str(jp_text or "").strip()[:200]
+    if not text:
+        return None
+    spk = str(speaker or "kurisu").strip().lower()
+    if spk not in VALID_TTS_SPEAKERS:
+        spk = "kurisu"
+    cache_dir = data_dir / "tts_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    audio_id = hashlib.sha256(f"{spk}|{language}|{text}".encode("utf-8")).hexdigest()[:24]
+
+    # Fast hit from PLUGIN_DATA/tts_cache
+    for ext, mime in ((".wav", "audio/wav"), (".mp3", "audio/mpeg"), (".ogg", "audio/ogg")):
+        p = cache_dir / f"{audio_id}{ext}"
+        if p.is_file() and 0 < p.stat().st_size <= TTS_MAX_RAW_BYTES:
+            try:
+                os.utime(p, None)
+            except OSError:
+                pass
+            return audio_id, mime
+
+    try:
+        payload = json.dumps({"text": text, "speaker": spk, "language": language}, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            tts_url,
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "Amadeus-MCP/7.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=TTS_TIMEOUT_SEC) as resp:
+            if resp.status != 200:
+                return None
+            raw = resp.read()
+            mime = (resp.headers.get("Content-Type") or "audio/wav").split(";")[0].strip().lower()
+    except Exception:
+        return None
+
+    if not raw or len(raw) > TTS_MAX_RAW_BYTES:
+        return None
+
+    ext = ".mp3" if "mpeg" in mime else (".ogg" if "ogg" in mime else ".wav")
+    target = cache_dir / f"{audio_id}{ext}"
+    tmp = cache_dir / f".{audio_id}.tmp"
+    try:
+        tmp.write_bytes(raw)
+        os.replace(tmp, target)
+    except OSError:
         try:
-            yield
-        finally:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return None
+
+    # Evict oldest cached files beyond TTS_CACHE_LIMIT
+    try:
+        files = [f for f in cache_dir.iterdir() if f.is_file() and not f.name.startswith(".")]
+        if len(files) > TTS_CACHE_LIMIT:
+            files.sort(key=lambda f: f.stat().st_mtime)
+            for old in files[: len(files) - TTS_CACHE_LIMIT]:
+                old.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return audio_id, mime
+
+
+def load_tts_audio_b64(data_dir: pathlib.Path, audio_id: str) -> tuple[str, str] | None:
+    aid = str(audio_id or "").strip()
+    if not _AUDIO_ID_RE.match(aid):
+        return None
+    cache_dir = data_dir / "tts_cache"
+    for ext, mime in ((".wav", "audio/wav"), (".mp3", "audio/mpeg"), (".ogg", "audio/ogg")):
+        p = cache_dir / f"{aid}{ext}"
+        if p.is_file() and 0 < p.stat().st_size <= TTS_MAX_RAW_BYTES:
+            try:
+                return mime, base64.b64encode(p.read_bytes()).decode("ascii")
+            except OSError:
+                return None
+    return None
 
 
 def today_str() -> str:
@@ -171,6 +300,11 @@ def default_state() -> dict:
         "hookSoundEnabled": False,
         "dndEnabled": False,
         "ecoMode": False,
+        "ttsEnabled": True,
+        "ttsSpeaker": "kurisu",
+        "ttsAudioId": "",
+        "ttsMime": "",
+        "ttsText": "",
         "systemPurged": False,
         "recentVoices": [],
         "interactionHistory": [
@@ -219,6 +353,9 @@ def load_state(state_path: pathlib.Path) -> dict:
     st["autoCallEnabled"] = bool(st.get("autoCallEnabled", True))
     st["dndEnabled"] = bool(st.get("dndEnabled", False))
     st["ecoMode"] = bool(st.get("ecoMode", False))
+    st["ttsEnabled"] = bool(st.get("ttsEnabled", True))
+    if str(st.get("ttsSpeaker") or "").lower() not in VALID_TTS_SPEAKERS:
+        st["ttsSpeaker"] = "kurisu"
     st["dailyStats"] = rollover_daily_stats(st.get("dailyStats"))
     if not isinstance(st.get("recentVoices"), list):
         st["recentVoices"] = []
@@ -318,7 +455,16 @@ def build_tools_list() -> list:
                     "voice": {
                         "type": "string",
                         "enum": VOICE_ENUM,
-                        "description": "Optional Japanese voice clip (44 unique clips) to queue.",
+                        "description": "Optional Japanese voice clip (44 unique clips) to queue (also used as fallback when dynamic TTS is offline).",
+                    },
+                    "jpText": {
+                        "type": "string",
+                        "description": "Optional short Japanese sentence (<= 90 chars) for live Makise Kurisu Qwen3-TTS synthesis.",
+                    },
+                    "speaker": {
+                        "type": "string",
+                        "enum": list(VALID_TTS_SPEAKERS),
+                        "description": "Optional Qwen3-TTS voice profile override: kurisu, amadeus, amadeus_anime, or phone.",
                     },
                     "workMode": {
                         "type": "boolean",
@@ -372,7 +518,16 @@ def build_tools_list() -> list:
                     "voice": {
                         "type": "string",
                         "enum": VOICE_ENUM,
-                        "description": "Optional unique Japanese voice clip (44 total) to play alongside Kurisu's reaction.",
+                        "description": "Optional unique Japanese voice clip (44 total) to play alongside Kurisu's reaction (also used as automatic fallback when dynamic TTS is offline).",
+                    },
+                    "jpText": {
+                        "type": "string",
+                        "description": "Optional short Japanese sentence (<= 90 chars) for live Makise Kurisu Qwen3-TTS synthesis. Automatically falls back to 'voice' if TTS service is unavailable.",
+                    },
+                    "speaker": {
+                        "type": "string",
+                        "enum": list(VALID_TTS_SPEAKERS),
+                        "description": "Optional Qwen3-TTS voice profile override: kurisu, amadeus, amadeus_anime, or phone (auto-uses 'phone' when incomingCall is true).",
                     },
                     "workMode": {
                         "type": "boolean",
@@ -407,9 +562,12 @@ def build_tools_list() -> list:
                         "enum": [
                             "poll", "interact", "settings", "pomodoro_complete",
                             "clear_log", "trigger_call", "resolve_call", "stop_audio",
-                            "purge_memory", "reinit_system",
+                            "purge_memory", "reinit_system", "get_tts_audio",
                         ],
                     },
+                    "ttsAudioId": {"type": "string"},
+                    "ttsEnabled": {"type": "boolean"},
+                    "ttsSpeaker": {"type": "string"},
                     "clientId": {"type": "string"},
                     "isActiveView": {"type": "boolean"},
                     "hasFocus": {"type": "boolean"},
@@ -445,6 +603,19 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
     now = time.time()
 
     if name in ("open_amadeus", "amadeus_react"):
+        jp_text = str(args.get("jpText") or "").strip()[:200]
+        req_speaker = str(args.get("speaker") or "").strip().lower()
+        trigger_call = bool(args.get("incomingCall"))
+
+        # Check TTS preference & run network synthesis OUTSIDE state_lock so hooks/polls never block!
+        pre_state = load_state(state_path)
+        tts_result = None
+        eff_speaker = req_speaker if req_speaker in VALID_TTS_SPEAKERS else (
+            "phone" if trigger_call else str(pre_state.get("ttsSpeaker") or "kurisu")
+        )
+        if jp_text and not pre_state.get("systemPurged") and bool(pre_state.get("ttsEnabled", True)) and not trigger_call:
+            tts_result = synthesize_dynamic_tts(data_dir, jp_text, eff_speaker, language="Japanese")
+
         with state_lock(data_dir):
             state = load_state(state_path)
             if state.get("systemPurged"):
@@ -457,7 +628,6 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
             worldline = args.get("worldline")
             voice = args.get("voice")
             work_mode = args.get("workMode")
-            trigger_call = bool(args.get("incomingCall"))
             call_reason = str(args.get("callReason") or "").strip()[:140]
             elapsed_sec = int(args.get("elapsedSec") or 0)
             changed = False
@@ -491,8 +661,26 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     "createdAt": now,
                 }
                 changed = True
+            elif tts_result is not None:
+                tts_id, tts_mime = tts_result
+                stop_prior_afplay(data_dir)
+                state["ttsAudioId"] = tts_id
+                state["ttsMime"] = tts_mime
+                state["ttsText"] = jp_text
+                if isinstance(voice, str) and voice in VALID_VOICES and voice:
+                    state["voiceKey"] = voice
+                state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
+                state["lastVoiceAt"] = now
+                state["lastAgentVoiceAt"] = now
+                tm = state.get("taskMetrics")
+                if isinstance(tm, dict):
+                    tm["agentSpokeInTurn"] = True
+                changed = True
             elif isinstance(voice, str) and voice in VALID_VOICES and voice:
                 stop_prior_afplay(data_dir)
+                state["ttsAudioId"] = ""
+                state["ttsMime"] = ""
+                state["ttsText"] = ""
                 state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
@@ -508,17 +696,18 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                 state["updatedAt"] = now
                 state["lastEvent"] = "AutoCall" if trigger_call else ("AgentReact" if name == "amadeus_react" else "Open")
                 log = state.get("log") if isinstance(state.get("log"), list) else []
-                ev_tag = "CALL" if trigger_call else "AMADEUS"
+                ev_tag = "CALL" if trigger_call else ("TTS" if tts_result else "AMADEUS")
                 log_msg = (call_reason or state["line"])[:72]
                 log.append({"t": now, "ev": ev_tag, "msg": log_msg})
                 state["log"] = log[-24:]
-                append_interaction_history(state, ev_tag, state["mood"], call_reason or state["line"], voice or "", now)
+                append_interaction_history(state, ev_tag, state["mood"], call_reason or state["line"], f"tts:{eff_speaker}" if tts_result else (voice or ""), now)
                 save_state(state_path, state)
             elif not state_path.exists():
                 save_state(state_path, state)
 
         call_note = " [INCOMING CALL TRIGGERED]" if trigger_call else ""
-        summary = f"Amadeus Kurisu [{state['mood']}] (WL {state['worldline']}){call_note}: {state['line']}"
+        tts_note = f" [TTS:{eff_speaker}]" if tts_result else (" [TTS_FALLBACK]" if jp_text else "")
+        summary = f"Amadeus Kurisu [{state['mood']}] (WL {state['worldline']}){call_note}{tts_note}: {state['line']}"
         return {
             "content": [{"type": "text", "text": summary}],
             "structuredContent": state,
@@ -529,6 +718,20 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
         client_id = str(args.get("clientId") or "").strip()[:48]
         is_active_view = bool(args.get("isActiveView", True))
         has_focus = bool(args.get("hasFocus", False))
+
+        if action == "get_tts_audio":
+            aid = str(args.get("ttsAudioId") or "")
+            loaded = load_tts_audio_b64(data_dir, aid)
+            if loaded is None:
+                return {
+                    "content": [{"type": "text", "text": "missing"}],
+                    "structuredContent": {"ttsAudioId": aid, "ttsMime": "", "ttsB64": ""},
+                }
+            mime, b64 = loaded
+            return {
+                "content": [{"type": "text", "text": "ok"}],
+                "structuredContent": {"ttsAudioId": aid, "ttsMime": mime, "ttsB64": b64},
+            }
 
         if action == "poll":
             with state_lock(data_dir):
@@ -700,6 +903,9 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                     state["worldline"] = wl
                     state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
                 vk_used = ""
+                state["ttsAudioId"] = ""
+                state["ttsMime"] = ""
+                state["ttsText"] = ""
                 if isinstance(args.get("voiceKey"), str) and args["voiceKey"] in VALID_VOICES:
                     state["voiceKey"] = args["voiceKey"]
                     vk_used = args["voiceKey"]
@@ -733,6 +939,10 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
                         stop_prior_afplay(data_dir)
                 if isinstance(args.get("ecoMode"), bool):
                     state["ecoMode"] = args["ecoMode"]
+                if isinstance(args.get("ttsEnabled"), bool):
+                    state["ttsEnabled"] = args["ttsEnabled"]
+                if isinstance(args.get("ttsSpeaker"), str) and args["ttsSpeaker"].strip().lower() in VALID_TTS_SPEAKERS:
+                    state["ttsSpeaker"] = args["ttsSpeaker"].strip().lower()
                 if isinstance(args.get("volume"), (int, float)):
                     state["volume"] = max(0.0, min(1.0, round(float(args["volume"]), 2)))
                     if state["volume"] <= 0.005:

@@ -55,10 +55,15 @@ If the `steins-gate_amadeus` MCP server tools (`amadeus_react` or
 
 1. Call `amadeus_react` with a matching `mood` (`normal`, `happy`, `angry`,
    `sad`, `surprised`, `shy`, `beam`, `wink`, `focused`, `proud`, `stern`, or
-   legacy aliases), a short punchy `message` (1 sentence), and a matching
-   `voice` clip so Kurisu's live 2× Retina WebP Face Rig, Japanese voice,
-   restrained 4-stage lip-sync, and subtitle box update smoothly in the active
-   Side Pane without opening a second pane.
+   legacy aliases), a short punchy `message` (1 sentence in the user's
+   language), a matching **`jpText`** (1 natural Japanese sentence in Makise
+   Kurisu's voice, ≤ 70 characters, for live Qwen3-TTS synthesis), and a
+   fallback **`voice`** clip (from the 44 built-in clips below, automatically
+   played if the local TTS service is offline) so Kurisu's live 2× Retina WebP
+   Face Rig, Japanese voice, restrained 4-stage lip-sync, and subtitle box
+   update smoothly in the active Side Pane without opening a second pane.
+   Optionally pass `speaker` (`kurisu`, `amadeus`, `amadeus_anime`, or `phone`;
+   omit to follow the user's selected speaker in the UI).
 2. **Autonomous Incoming Call on Important / Long Tasks:** Whenever you finish
    a major, multi-step, or time-consuming engineering/research task (e.g., full
    build/refactor, debugging session, deployment, or long analysis), call

@@ -1573,6 +1573,8 @@
         <div class="drawer-actions">
           <button id="btnDnd" class="mini-btn" title="Im lặng thông minh (tắt âm thanh, giữ nguyên khẩu hình &amp; phụ đề) [D]">DND: OFF</button>
           <button id="btnEco" class="mini-btn" title="Chế độ tiết kiệm pin (giảm vẽ nền Canvas) [X]">Eco: OFF</button>
+          <button id="btnTtsToggle" class="mini-btn" title="Bật/tắt tổng hợp giọng nói động Makise Kurisu Qwen3-TTS (tự fallback về 44 clip gốc khi tắt)">TTS: ON</button>
+          <button id="btnTtsSpeaker" class="mini-btn" title="Chuyển chế độ giọng TTS: Kurisu / Amadeus / Anime / Phone">Giọng: Kurisu</button>
           <button id="btnAutoCall" class="mini-btn" title="Tự động gọi khi hoàn thành việc quan trọng / tốn nhiều thời gian">AutoCall: ON</button>
           <button id="btnExportLog" class="mini-btn" title="Xuất nhật ký tương tác thử nghiệm (Tester: salieri)">Xuất</button>
           <button id="btnLockLogin" class="mini-btn" title="Khóa màn hình về giao diện đăng nhập Amadeus">Khóa</button>
@@ -2340,7 +2342,28 @@
     }
   }
 
-  async function decodeVoiceBuffer(ctx, key) {
+  const dynamicTtsCache = new Map();
+  const MAX_DYNAMIC_TTS_CACHE = 8;
+
+  async function fetchDynamicTtsAudio(audioId) {
+    if (!audioId || !hostReady || !hostCaps.serverTools) return null;
+    if (dynamicTtsCache.has(audioId)) {
+      const hit = dynamicTtsCache.get(audioId);
+      dynamicTtsCache.delete(audioId);
+      dynamicTtsCache.set(audioId, hit);
+      return hit;
+    }
+    const res = await callServer('amadeus_sync', { action: 'get_tts_audio', ttsAudioId: audioId, clientId: CLIENT_ID });
+    if (!res || !res.ttsB64) return null;
+    const entry = { b64: String(res.ttsB64), mime: String(res.ttsMime || 'audio/wav') };
+    dynamicTtsCache.set(audioId, entry);
+    while (dynamicTtsCache.size > MAX_DYNAMIC_TTS_CACHE) {
+      dynamicTtsCache.delete(dynamicTtsCache.keys().next().value);
+    }
+    return entry;
+  }
+
+  async function decodeVoiceBuffer(ctx, key, overrideB64 = null) {
     if (decodedCache.has(key)) {
       const existing = decodedCache.get(key);
       decodedCache.delete(key);
@@ -2348,7 +2371,9 @@
       return existing;
     }
     if (!decodeInflight[key]) {
-      const ab = b64ToArrayBuffer(VOICE_B64[key]);
+      const b64Str = overrideB64 || VOICE_B64[key];
+      if (!b64Str) throw new Error('Missing audio payload for ' + key);
+      const ab = b64ToArrayBuffer(b64Str);
       decodeInflight[key] = ctx.decodeAudioData(ab).then((buf) => {
         const entry = { buffer: buf, normGain: computeClipNormGain(buf) };
         decodedCache.set(key, entry);
@@ -2525,12 +2550,30 @@
     }
   }
 
-  async function playVoiceClip(key, delayMs = 0, keepSfx = false) {
-    if (!state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005 || !key || !VOICE_B64[key]) return false;
-    state.voiceKey = key;
+  async function playVoiceClip(key, delayMs = 0, keepSfx = false, dynamicTts = null) {
+    const wantDynamic = Boolean(dynamicTts && dynamicTts.audioId);
+    if (!state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
+    if (!wantDynamic && (!key || !VOICE_B64[key])) return false;
+    if (key) state.voiceKey = key;
     clearAfterSpeechSmile();
     stopVoice(keepSfx, false);
     const myGen = playGen;
+
+    let activeCacheKey = key;
+    let activeB64 = key ? VOICE_B64[key] : '';
+    let activeMime = 'audio/mp4';
+
+    if (wantDynamic) {
+      const fetched = await fetchDynamicTtsAudio(dynamicTts.audioId);
+      if (myGen !== playGen || !state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
+      if (fetched && fetched.b64) {
+        activeCacheKey = 'tts:' + dynamicTts.audioId;
+        activeB64 = fetched.b64;
+        activeMime = fetched.mime || dynamicTts.mime || 'audio/wav';
+      } else if (!activeB64) {
+        return false;
+      }
+    }
 
     if (delayMs > 0) {
       await new Promise((r) => {
@@ -2555,7 +2598,7 @@
 
     if (ctx && ctx.state === 'running') {
       try {
-        const decoded = await decodeVoiceBuffer(ctx, key);
+        const decoded = await decodeVoiceBuffer(ctx, activeCacheKey, activeB64);
         if (myGen !== playGen || !state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
         stopActiveVoiceNodes();
 
@@ -2651,7 +2694,7 @@
     try {
       if (myGen !== playGen || !state.soundEnabled || state.dndEnabled || effectiveVol() <= 0.005) return false;
       stopActiveVoiceNodes();
-      const aud = new Audio('data:audio/mp4;base64,' + VOICE_B64[key]);
+      const aud = new Audio(`data:${activeMime};base64,` + activeB64);
       aud.loop = false;
       aud.volume = effectiveVol();
       currentFallbackAudio = aud;
@@ -2724,6 +2767,11 @@
     autoCallEnabled: true,
     dndEnabled: false,
     ecoMode: false,
+    ttsEnabled: true,
+    ttsSpeaker: 'kurisu',
+    ttsAudioId: '',
+    ttsMime: '',
+    ttsText: '',
     interactions: 0,
     testSessionCount: 0,
     interactionHistory: [],
@@ -3057,7 +3105,7 @@
     }, 95);
   }
 
-  function speakLine(text, mood, voiceKey = '', allowPlayVoice = true, voiceDelayMs = 0, keepSfx = false) {
+  function speakLine(text, mood, voiceKey = '', allowPlayVoice = true, voiceDelayMs = 0, keepSfx = false, dynamicTts = null) {
     speakSeq += 1;
     const mySpeakSeq = speakSeq;
     state.mood = mood || state.mood;
@@ -3074,12 +3122,13 @@
     updateExprPickerHighlight();
     vnText.textContent = '';
 
+    const hasDyn = Boolean(dynamicTts && dynamicTts.audioId);
     const shouldTryRealVoice = Boolean(
-      allowPlayVoice && voiceKey && VOICE_B64[voiceKey]
+      allowPlayVoice && (hasDyn || (voiceKey && VOICE_B64[voiceKey]))
       && state.soundEnabled && !state.dndEnabled && effectiveVol() > 0.005
     );
     if (shouldTryRealVoice) {
-      playVoiceClip(voiceKey, voiceDelayMs, keepSfx).then((started) => {
+      playVoiceClip(voiceKey, voiceDelayMs, keepSfx, hasDyn ? dynamicTts : null).then((started) => {
         // If autoplay blocked audio before first gesture, animate visual lip-sync cleanly instead of freezing mouth!
         if (!started && isTyping && mySpeakSeq === speakSeq && !isVoicePlaying) {
           startSimulatedLipSync(spec, mySpeakSeq);
@@ -3240,6 +3289,18 @@
     if (btnDnd) { btnDnd.textContent = state.dndEnabled ? 'DND: ON' : 'DND: OFF'; btnDnd.classList.toggle('dnd-on', !!state.dndEnabled); }
     const btnEco = document.getElementById('btnEco');
     if (btnEco) { btnEco.textContent = state.ecoMode ? 'Eco: ON' : 'Eco: OFF'; btnEco.classList.toggle('on', !!state.ecoMode); }
+    const btnTts = document.getElementById('btnTtsToggle');
+    if (btnTts) {
+      const on = state.ttsEnabled !== false;
+      btnTts.textContent = on ? 'TTS: ON' : 'TTS: OFF';
+      btnTts.classList.toggle('on', on);
+    }
+    const btnSpk = document.getElementById('btnTtsSpeaker');
+    if (btnSpk) {
+      const spkLabels = { kurisu: 'Kurisu', amadeus: 'Amadeus', amadeus_anime: 'Anime', phone: 'Phone' };
+      const spk = String(state.ttsSpeaker || 'kurisu');
+      btnSpk.textContent = 'Giọng: ' + (spkLabels[spk] || 'Kurisu');
+    }
     volSlider.value = String(Math.round(effectiveVol() * 100));
     if (sfxSlider) sfxSlider.value = String(Math.round(effectiveSfxVol() * 100));
     const ds = state.dailyStats || {};
@@ -3336,7 +3397,7 @@
     if (!fromToolResult && !hasFreshCall && Date.now() < localInteractLockUntil && incomingNonce <= lastPlayedVoiceNonce) return;
 
     const prevLine = state.line;
-    const hasFreshVoiceEvent = incomingNonce > lastPlayedVoiceNonce && Boolean(sc.voiceKey);
+    const hasFreshVoiceEvent = incomingNonce > lastPlayedVoiceNonce && Boolean(sc.voiceKey || sc.ttsAudioId);
 
     // When embedded inside Antigravity, route tool-result audio/call claims through the atomic server lease
     // so Side Pane + Sidebar can NEVER both play the same open_amadeus/amadeus_react voice simultaneously!
@@ -3383,14 +3444,16 @@
       return;
     }
 
-    const hasValidVoice = Boolean(state.voiceKey && VOICE_B64[state.voiceKey]);
+    const hasDynamicTts = Boolean(state.ttsAudioId);
+    const hasValidVoice = Boolean(hasDynamicTts || (state.voiceKey && VOICE_B64[state.voiceKey]));
     const isAgentToolVoice = hasFreshVoiceEvent && hasValidVoice && (fromToolResult || sc.lastEvent === 'AgentReact' || sc.lastEvent === 'Open');
     const isHookVoice = hasFreshVoiceEvent && hasValidVoice && (sc.lastEvent === 'PostToolUse' || sc.lastEvent === 'Stop' || sc.lastEvent === 'SessionStart' || sc.lastEvent === 'PreInvocation');
 
     if (isAgentToolVoice && isVisible) {
       // Agent tool calls (amadeus_react / open_amadeus): play only if this pane owns the single-consumer voice lease
       const canPlay = Boolean(serverGrantedVoice && state.soundEnabled && !state.dndEnabled);
-      speakLine(state.line, state.mood, canPlay ? state.voiceKey : '', canPlay);
+      const dynObj = (canPlay && hasDynamicTts) ? { audioId: state.ttsAudioId, mime: state.ttsMime || 'audio/wav' } : null;
+      speakLine(state.line, state.mood, canPlay ? state.voiceKey : '', canPlay, 0, false, dynObj);
     } else if (isHookVoice && isVisible) {
       // Hook events: single-consumer lease guarantees at most ONE open pane speaks; Hook: ON uses afplay + visual lip-sync
       const playInWebView = Boolean(serverGrantedVoice && state.soundEnabled && !state.dndEnabled && !state.hookSoundEnabled);
@@ -3925,8 +3988,9 @@
     if (nowMs - lastClickAt < 180) return;
     lastClickAt = nowMs;
     const key = state.voiceKey && VOICE_B64[state.voiceKey] ? state.voiceKey : 'work_hypothesis';
+    const dynObj = state.ttsAudioId ? { audioId: state.ttsAudioId, mime: state.ttsMime || 'audio/wav' } : null;
     triggerMotion();
-    playVoiceClip(key);
+    playVoiceClip(key, 0, false, dynObj);
   }
   document.getElementById('btnReplay').addEventListener('click', replayCurrentVoice);
 
@@ -5153,6 +5217,31 @@
   }
   const btnEcoEl = document.getElementById('btnEco');
   if (btnEcoEl) btnEcoEl.addEventListener('click', toggleEcoMode);
+
+  const btnTtsToggleEl = document.getElementById('btnTtsToggle');
+  if (btnTtsToggleEl) {
+    btnTtsToggleEl.addEventListener('click', async () => {
+      state.ttsEnabled = (state.ttsEnabled === false);
+      updateSettingsControlsUI();
+      spawnCenterFx(state.ttsEnabled ? 'TTS LIVE ON' : 'TTS FALLBACK');
+      const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, ttsEnabled: state.ttsEnabled });
+      if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
+    });
+  }
+
+  const TTS_SPEAKER_ORDER = ['kurisu', 'amadeus', 'amadeus_anime', 'phone'];
+  const btnTtsSpeakerEl = document.getElementById('btnTtsSpeaker');
+  if (btnTtsSpeakerEl) {
+    btnTtsSpeakerEl.addEventListener('click', async () => {
+      const idx = TTS_SPEAKER_ORDER.indexOf(String(state.ttsSpeaker || 'kurisu'));
+      const next = TTS_SPEAKER_ORDER[(idx + 1) % TTS_SPEAKER_ORDER.length];
+      state.ttsSpeaker = next;
+      updateSettingsControlsUI();
+      spawnCenterFx('VOICE: ' + next.toUpperCase());
+      const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, ttsSpeaker: next });
+      if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
+    });
+  }
 
   let sfxSaveTimer = null;
   if (sfxSlider) {

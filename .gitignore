@@ -1,5 +1,7 @@
 # Runtime plugin state & locks
 .data/
+tts_cache/
+tts_service/.cache/
 amadeus_state.json
 *.pid
 *.lock
