@@ -401,11 +401,16 @@ class LocalQwen3Backend(BaseTTSBackend):
                     self._quantize_linear_4bit(m.model.talker.model.layers)
                     m.model.to("cuda:0")
                     if hasattr(m.model, "speech_tokenizer") and m.model.speech_tokenizer is not None:
-                        m.model.speech_tokenizer.model.to("cuda:0")
+                        # Keep speech_tokenizer audio decoder in fp32 on pre-Ampere GPUs (e.g. GTX 1650 Turing)
+                        # to completely eliminate fp16 high-frequency crackle/raspiness (+~330 MiB VRAM).
+                        if major < 8:
+                            m.model.speech_tokenizer.model.float().to("cuda:0")
+                        else:
+                            m.model.speech_tokenizer.model.to("cuda:0")
                         m.model.speech_tokenizer.device = torch.device("cuda:0")
                     m.device = torch.device("cuda:0")
                     self._model = m
-                    self.quant_mode = "cuda_4bit_nf4"
+                    self.quant_mode = "cuda_4bit_nf4_fp32dec" if major < 8 else "cuda_4bit_nf4"
                     self._release_cuda_cache()
                     return
                 except Exception:
