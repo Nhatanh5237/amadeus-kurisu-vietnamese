@@ -16,10 +16,14 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 import urllib.error
 import urllib.request
+
+_STDOUT_LOCK = threading.Lock()
+_INPROC_LOCK = threading.Lock()
 
 try:
     import fcntl
@@ -76,44 +80,45 @@ VALID_VOICES = {""} | set(VOICE_ENUM)
 
 @contextmanager
 def state_lock(data_dir: pathlib.Path):
-    """Cross-process exclusive lock shared with hooks/amadeus-hook.py."""
+    """Cross-process + in-process exclusive lock shared with hooks/amadeus-hook.py."""
     data_dir.mkdir(parents=True, exist_ok=True)
     lock_path = data_dir / "amadeus_hook.lock"
-    if fcntl is not None:
-        with open(lock_path, "w", encoding="utf-8") as fh:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-        return
-    if msvcrt is not None:
-        with open(lock_path, "a+b") as fh:
-            fh.seek(0, os.SEEK_END)
-            if fh.tell() == 0:
-                fh.write(b"0")
-                fh.flush()
-            locked = False
-            deadline = time.monotonic() + 2.0
-            while time.monotonic() < deadline:
+    with _INPROC_LOCK:
+        if fcntl is not None:
+            with open(lock_path, "w", encoding="utf-8") as fh:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
                 try:
-                    fh.seek(0)
-                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-                    locked = True
-                    break
-                except OSError:
-                    time.sleep(0.01)
-            try:
-                yield
-            finally:
-                if locked:
+                    yield
+                finally:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            return
+        if msvcrt is not None:
+            with open(lock_path, "a+b") as fh:
+                fh.seek(0, os.SEEK_END)
+                if fh.tell() == 0:
+                    fh.write(b"0")
+                    fh.flush()
+                locked = False
+                deadline = time.monotonic() + 2.0
+                while time.monotonic() < deadline:
                     try:
                         fh.seek(0)
-                        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                        locked = True
+                        break
                     except OSError:
-                        pass
-        return
-    yield
+                        time.sleep(0.01)
+                try:
+                    yield
+                finally:
+                    if locked:
+                        try:
+                            fh.seek(0)
+                            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                        except OSError:
+                            pass
+            return
+        yield
 
 
 def synthesize_dynamic_tts(
@@ -431,8 +436,10 @@ def stop_prior_afplay(data_dir: pathlib.Path) -> None:
 
 
 def send_msg(obj: dict) -> None:
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    line = json.dumps(obj, ensure_ascii=False) + "\n"
+    with _STDOUT_LOCK:
+        sys.stdout.write(line)
+        sys.stdout.flush()
 
 
 def send_result(req_id, result: dict) -> None:
@@ -628,6 +635,7 @@ def handle_tool_call(name: str, args: dict, state_path: pathlib.Path) -> dict:
         )
         if jp_text and not pre_state.get("systemPurged") and bool(pre_state.get("ttsEnabled", True)) and not trigger_call:
             tts_result = synthesize_dynamic_tts(data_dir, jp_text, eff_speaker, language="Japanese")
+        now = time.time()
 
         with state_lock(data_dir):
             state = load_state(state_path)
@@ -1051,6 +1059,15 @@ def main() -> None:
     state_path = data_dir / "amadeus_state.json"
     html_path = pathlib.Path(ns.app_html) if ns.app_html else (plugin_root / "assets" / "amadeus-app.html")
 
+    active_threads: list[threading.Thread] = []
+
+    def _run_tool_async(rid, tool_name, tool_args):
+        try:
+            res = handle_tool_call(tool_name, tool_args, state_path)
+            send_result(rid, res)
+        except Exception as exc:
+            send_error(rid, -32603, f"Tool error ({tool_name}): {exc}")
+
     for raw_line in sys.stdin:
         line = raw_line.strip()
         if not line:
@@ -1087,8 +1104,14 @@ def main() -> None:
         elif method == "tools/call":
             t_name = str(params.get("name") or "")
             t_args = params.get("arguments") or {}
-            res = handle_tool_call(t_name, t_args, state_path)
-            send_result(req_id, res)
+            if t_name in ("amadeus_react", "open_amadeus"):
+                active_threads = [th for th in active_threads if th.is_alive()]
+                th = threading.Thread(target=_run_tool_async, args=(req_id, t_name, t_args), daemon=True)
+                th.start()
+                active_threads.append(th)
+            else:
+                res = handle_tool_call(t_name, t_args, state_path)
+                send_result(req_id, res)
         elif method == "resources/list":
             send_result(
                 req_id,
@@ -1127,6 +1150,9 @@ def main() -> None:
                 )
         else:
             send_error(req_id, -32601, f"Method not found: {method}")
+
+    for th in active_threads:
+        th.join(timeout=30.0)
 
 
 if __name__ == "__main__":
