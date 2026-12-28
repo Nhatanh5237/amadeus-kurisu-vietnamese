@@ -233,20 +233,107 @@ class LocalQwen3Backend(BaseTTSBackend):
             os.environ.get("TTS_VI_REF_AUDIO", "").strip()
             or (r"E:\amadeus-tts\vi_ref\kurisu_ref.wav" if pathlib.Path(r"E:\amadeus-tts\vi_ref\kurisu_ref.wav").is_file() else "")
         )
+        self._rvc = None
+        self._rvc_model_pth, self._rvc_index_path = self._discover_rvc_model()
+        self._rvc_contentvec = (
+            os.environ.get("TTS_RVC_CONTENTVEC", "").strip()
+            or (r"E:\amadeus-tts\rvc\assets\contentvec" if pathlib.Path(r"E:\amadeus-tts\rvc\assets\contentvec").is_dir() else "")
+        )
+        self._rvc_rmvpe = (
+            os.environ.get("TTS_RVC_RMVPE", "").strip()
+            or (r"E:\amadeus-tts\rvc\assets\rmvpe.pt" if pathlib.Path(r"E:\amadeus-tts\rvc\assets\rmvpe.pt").is_file() else "")
+        )
+        self._rvc_f0_up_key = float(os.environ.get("TTS_RVC_F0_UP_KEY", "0.0"))
+        self._rvc_index_rate = float(os.environ.get("TTS_RVC_INDEX_RATE", "0.75"))
+        self._rvc_protect = float(os.environ.get("TTS_RVC_PROTECT", "0.33"))
+        self._rvc_rms_mix = float(os.environ.get("TTS_RVC_RMS_MIX", "0.25"))
         self._synthesizing = False
         self.quant_mode = "unloaded"
         self.last_unload_reason = ""
 
+    @staticmethod
+    def _discover_rvc_model() -> tuple[str, str]:
+        env_pth = os.environ.get("TTS_RVC_MODEL", "").strip()
+        env_idx = os.environ.get("TTS_RVC_INDEX", "").strip()
+        if env_pth and pathlib.Path(env_pth).is_file():
+            return env_pth, env_idx if (env_idx and pathlib.Path(env_idx).is_file()) else ""
+        candidates = (
+            (
+                r"E:\amadeus-tts\rvc\kurisu_v280\Makise_Kurisu_e280_s36680.pth",
+                r"E:\amadeus-tts\rvc\kurisu_v280\added_IVF1349_Flat_nprobe_1_Makise_Kurisu_v2.index",
+            ),
+            (
+                r"E:\amadeus-tts\rvc\kurisu_alt\kurisu0.pth",
+                r"E:\amadeus-tts\rvc\kurisu_alt\kurisu0.index",
+            ),
+        )
+        for pth, idx in candidates:
+            if pathlib.Path(pth).is_file():
+                return pth, idx if pathlib.Path(idx).is_file() else ""
+        return "", ""
+
+    @property
+    def has_rvc(self) -> bool:
+        return bool(
+            self._rvc_model_pth
+            and self._rvc_contentvec
+            and self._rvc_rmvpe
+            and pathlib.Path(self._rvc_model_pth).is_file()
+            and pathlib.Path(self._rvc_contentvec).is_dir()
+            and pathlib.Path(self._rvc_rmvpe).is_file()
+        )
+
+    @property
+    def rvc_loaded(self) -> bool:
+        return bool(self._rvc is not None and self._rvc.is_loaded)
+
+    @property
+    def vi_mode(self) -> str:
+        return "vieneu_rvc_kurisu" if self.has_rvc else "vieneu_only"
+
     @property
     def is_loaded(self) -> bool:
-        return self._model is not None or self._vieneu is not None
+        return self._model is not None or self.rvc_loaded or self._vieneu is not None
 
     @property
     def is_busy(self) -> bool:
         return self._synthesizing
 
+    def _release_cuda_cache(self) -> None:
+        gc.collect()
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+                torch.cuda.empty_cache()
+                if hasattr(torch.cuda, "ipc_collect"):
+                    torch.cuda.ipc_collect()
+        except Exception:
+            pass
+
+    def _unload_rvc_locked(self, reason: str = "manual") -> bool:
+        if self._rvc is None:
+            return False
+        unloaded = self._rvc.unload()
+        self._rvc = None
+        if unloaded:
+            print(f"[Amadeus TTS] Unloaded RVC Kurisu from VRAM (reason={reason})", flush=True)
+        return unloaded
+
+    def _unload_qwen_locked(self, reason: str = "manual") -> bool:
+        if self._model is None:
+            return False
+        model_ref = self._model
+        self._model = None
+        self.quant_mode = "unloaded"
+        del model_ref
+        self._release_cuda_cache()
+        print(f"[Amadeus TTS] Unloaded Qwen3-TTS from VRAM (reason={reason})", flush=True)
+        return True
+
     def unload(self, reason: str = "manual") -> bool:
-        """Release model weights and CUDA cache from GPU VRAM safely when idle."""
+        """Release model weights (Qwen3-TTS, RVC Kurisu, VieNeu-TTS) and CUDA cache safely when idle."""
         unloaded_any = False
         with self._vieneu_lock:
             if self._vieneu is not None:
@@ -255,28 +342,15 @@ class LocalQwen3Backend(BaseTTSBackend):
         with self._load_lock:
             with self._gpu_lock:
                 self.last_unload_reason = reason
-                if self._model is None:
+                if self._unload_rvc_locked(reason=reason):
+                    unloaded_any = True
+                if self._unload_qwen_locked(reason=reason):
+                    unloaded_any = True
+                else:
                     self.quant_mode = "unloaded"
-                    if unloaded_any:
-                        gc.collect()
-                    return unloaded_any
-                model_ref = self._model
-                self._model = None
-                self.quant_mode = "unloaded"
-                del model_ref
-                gc.collect()
-                try:
-                    import torch
-
-                    if torch.cuda.is_available():
-                        torch.cuda.synchronize()
-                        torch.cuda.empty_cache()
-                        if hasattr(torch.cuda, "ipc_collect"):
-                            torch.cuda.ipc_collect()
-                except Exception:
-                    pass
-                print(f"[Amadeus TTS] Unloaded local model from VRAM (reason={reason})", flush=True)
-                return True
+                if unloaded_any:
+                    self._release_cuda_cache()
+                return unloaded_any
 
     @staticmethod
     def _quantize_linear_4bit(mod) -> int:
@@ -316,6 +390,10 @@ class LocalQwen3Backend(BaseTTSBackend):
                 return
             import torch
             from qwen_tts import Qwen3TTSModel
+
+            # Free RVC (~510 MiB) before staging Qwen3-TTS 4-bit (~2.2 GB) on 4 GB GPUs
+            with self._gpu_lock:
+                self._unload_rvc_locked(reason="swap_to_qwen")
 
             use_cuda = torch.cuda.is_available()
             if not use_cuda:
@@ -378,6 +456,43 @@ class LocalQwen3Backend(BaseTTSBackend):
             self._vieneu = Vieneu(mode="v3turbo", device="cpu", backend="onnx", precision="fp32")
             print("[Amadeus TTS] VieNeu-TTS v3 Turbo ONNX (CPU · 0 MB VRAM) ready for Vietnamese", flush=True)
 
+    def _ensure_rvc_loaded(self):
+        if self._rvc is not None and self._rvc.is_loaded:
+            return
+        if not self.has_rvc:
+            return
+        with self._load_lock:
+            if self._rvc is not None and self._rvc.is_loaded:
+                return
+            # On 4 GB GPUs (GTX 1650), free Qwen3-TTS if available VRAM < 950 MiB before loading RVC
+            try:
+                import torch
+
+                if torch.cuda.is_available() and self._model is not None:
+                    free_b, _ = torch.cuda.mem_get_info()
+                    if free_b < 950 * 1024 * 1024:
+                        with self._gpu_lock:
+                            self._unload_qwen_locked(reason="swap_to_rvc")
+            except Exception:
+                pass
+            from rvc_engine import RVCConverter
+
+            with self._gpu_lock:
+                if self._rvc is None:
+                    self._rvc = RVCConverter(
+                        model_pth=self._rvc_model_pth,
+                        index_path=self._rvc_index_path,
+                        contentvec_dir=self._rvc_contentvec,
+                        rmvpe_path=self._rvc_rmvpe,
+                        device="auto",
+                    )
+                self._rvc._ensure_loaded()
+            print(
+                f"[Amadeus TTS] RVC v2 Kurisu ready ({pathlib.Path(self._rvc_model_pth).name}, "
+                f"device={self._rvc.device}, faiss={self._rvc.faiss_index is not None})",
+                flush=True,
+            )
+
     def _synthesize_vietnamese(self, text: str, speaker: str = "kurisu") -> tuple[bytes, str]:
         import numpy as np
         import soundfile as sf
@@ -385,11 +500,16 @@ class LocalQwen3Backend(BaseTTSBackend):
         self._ensure_vieneu_loaded()
         spk = normalize_speaker(speaker)
         ref_path = pathlib.Path(self._vieneu_ref_audio) if self._vieneu_ref_audio else None
+        use_rvc = (spk == "kurisu") and self.has_rvc
 
+        # Stage 1: VieNeu-TTS v3 Turbo ONNX (CPU, crystal-clear 6-tone Vietnamese)
         with self._vieneu_lock:
             self._synthesizing = True
             try:
-                if spk == "kurisu" and ref_path is not None and ref_path.is_file():
+                if use_rvc:
+                    # Pure Trúc Ly gives the cleanest Vietnamese prosody & articulation for RVC Kurisu conversion
+                    wav = self._vieneu.infer(text=text, voice="Trúc Ly")
+                elif spk == "kurisu" and ref_path is not None and ref_path.is_file():
                     wav = self._vieneu.infer(text=text, ref_audio=str(ref_path), denoise=False)
                 elif spk == "phone":
                     wav = self._vieneu.infer(text=text, voice="Thùy Dung")
@@ -403,7 +523,29 @@ class LocalQwen3Backend(BaseTTSBackend):
         arr = np.asarray(wav, dtype=np.float32)
         if arr.ndim > 1:
             arr = arr.mean(axis=1)
-        # Resample 48 kHz -> 24 kHz cleanly so WAV fits comfortably under the 650 KB MCP transport cap
+
+        # Stage 2: RVC v2 Makise Kurisu Voice Conversion (ContentVec + RMVPE + HiFi-GAN NSF + FAISS)
+        if use_rvc:
+            try:
+                self._ensure_rvc_loaded()
+                with self._gpu_lock:
+                    self._synthesizing = True
+                    try:
+                        if self._rvc is not None and self._rvc.is_loaded:
+                            arr, sr = self._rvc.convert(
+                                arr,
+                                sr,
+                                f0_up_key=self._rvc_f0_up_key,
+                                index_rate=self._rvc_index_rate,
+                                protect=self._rvc_protect,
+                                rms_mix_rate=self._rvc_rms_mix,
+                            )
+                    finally:
+                        self._synthesizing = False
+            except Exception as exc:
+                print(f"[Amadeus TTS] RVC conversion fallback to VieNeu: {exc}", flush=True)
+
+        # Resample 48/40 kHz -> 24 kHz cleanly so WAV fits comfortably under the 650 KB MCP transport cap
         if sr > 24000:
             try:
                 import soxr

@@ -98,6 +98,8 @@ def make_handler(backend, cache: DiskCache, runtime_state: dict, request_shutdow
                         "ok": True,
                         "backend": backend.name,
                         "mode": getattr(backend, "quant_mode", backend.name),
+                        "viMode": getattr(backend, "vi_mode", "none"),
+                        "rvcLoaded": bool(getattr(backend, "rvc_loaded", False)),
                         "loaded": bool(getattr(backend, "is_loaded", True)),
                         "idleSec": idle_sec,
                         "idleUnloadSec": runtime_state["idle_unload_sec"],
