@@ -35,6 +35,7 @@ Tài liệu ghi nhận các mốc phát hành chính của **Amadeus Kurisu — 
 - **Khắc phục triệt để GitHub Actions CI & Chuẩn hóa đa nền tảng Windows / macOS / Linux:**
   - Chuyển ma trận CI `.github/workflows/verify.yml` từ `ubuntu-latest` + `3.9` *(lỗi vì Ubuntu 26.04 bỏ bản dựng Python 3.9)* sang **4 job đa nền tảng xanh 100%**: `Ubuntu 24.04 · Python 3.9`, `Ubuntu Latest · Python 3.12`, `Ubuntu Latest · Python 3.13`, và `Windows Latest · Python 3.12` — tích hợp smoke test MCP JSON-RPC `get_prologue` & kiểm thử vòng lặp `install`/`uninstall` trên cả Linux lẫn Windows.
   - Gỡ bỏ hoàn toàn `/usr/bin/python3` hardcode trong `mcp_config.json` & `hooks.json` sang `python3` di động; nâng cấp `install.sh` và `install.ps1` tự kiểm chứng Python `3.9+` (tránh stub Microsoft Store trên Windows, cấu hình JSON an toàn cho đường dẫn có dấu cách), thêm UTF-8 stdio `reconfigure` cho Windows, thêm `.gitattributes` giữ SHA-256 LF đồng nhất và bổ sung **[uninstall.ps1](uninstall.ps1)** *(hỗ trợ `-KeepData`, đồng bộ với `uninstall.sh --keep-data`)*.
+- **Bổ sung Chính sách Bảo mật ([SECURITY.md](SECURITY.md)):** Hoàn thiện tab **Security** trên GitHub với quy trình báo cáo riêng tư qua GitHub Security Advisories, bảng phiên bản hỗ trợ, mô hình bảo vệ Zero-Telemetry / Zero-Dependency / SHA-256 build parity, phạm vi lỗ hổng và khuyến nghị an toàn cho người dùng *(kiểm định tự động trong `scripts/verify.py`)*.
 
 ---
 

@@ -2,12 +2,13 @@
 
 # Quy tắc Ứng xử & Hiến chương Tôn trọng Nguyên tác
 
-**Code of Conduct & Canonical Work Charter — Amadeus Kurisu (*Steins;Gate 0*) `v7.0.0`**
+**Code of Conduct & Canonical Work Charter — Amadeus Kurisu (*Steins;Gate 0*) `v7.2.0`**
 
 **Tác giả & Người duy trì duy nhất (`Author & Sole Maintainer`):** [@quochoangngo911-dev](https://github.com/quochoangngo911-dev)
 
 [![README](https://img.shields.io/badge/←_Trang_chủ-README.md-4cc2ff?style=flat-square)](README.md)
 [![Contributing](https://img.shields.io/badge/Kỹ_thuật-CONTRIBUTING.md-4ade94?style=flat-square)](CONTRIBUTING.md)
+[![Security](https://img.shields.io/badge/Bảo_mật-SECURITY.md-ff5c6c?style=flat-square)](SECURITY.md)
 [![Architecture](https://img.shields.io/badge/Đặc_tả-SCIENTIFIC__ARCHITECTURE-f08c2e?style=flat-square)](docs/SCIENTIFIC_ARCHITECTURE.md)
 [![Code License](https://img.shields.io/badge/Code-PolyForm_NC_1.0.0-ff5c6c?style=flat-square)](LICENSE)
 [![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-93a4b8?style=flat-square)](LICENSE-CONTENT)
@@ -70,7 +71,7 @@ Mọi cá nhân khi gửi phản hồi, báo cáo lỗi hoặc đề xuất đó
 
 ### 3.3 Đạo đức Sử dụng Giọng nói & Tôn trọng Diễn xuất (`Asami Imai`)
 
-- Hệ thống âm thanh trong dự án (`44` tệp thoại `.m4a` và đoạn mở đầu `05:12`) chỉ nhằm tái hiện trải nghiệm đồng hành lập trình phi thương mại trung thực với nhân vật do **Seiyuu Asami Imai** thể hiện.
+- Hệ thống âm thanh trong dự án (`56` tệp thoại `.m4a` và đoạn mở đầu `05:12`) chỉ nhằm tái hiện trải nghiệm đồng hành lập trình phi thương mại trung thực với nhân vật do **Seiyuu Asami Imai** thể hiện.
 - Nghiêm cấm sử dụng kỹ thuật nhân bản giọng nói (*Voice Cloning / AI TTS*) để gán cho **Makise Kurisu** các phát ngôn thô tục, công kích cá nhân, tuyên truyền độc hại, quảng cáo thương mại hoặc trái ngược hoàn toàn với nhân cách khoa học của nhân vật.
 - Mọi đề xuất bổ sung âm thanh mới bắt buộc phải khai báo rõ nguồn hợp lệ và ánh xạ biểu cảm tương ứng trong [assets/voice-expressions.json](assets/voice-expressions.json).
 

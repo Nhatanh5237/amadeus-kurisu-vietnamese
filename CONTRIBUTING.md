@@ -9,6 +9,7 @@
 [![SEP-1865](https://img.shields.io/badge/MCP_App_Cap-3.57_MiB_%2F_10_MiB-4ade94?style=flat-square)](assets/amadeus-app.html)
 [![Zero Dep](https://img.shields.io/badge/Python_3.9%2B-Zero_Dependencies-ffd280?style=flat-square)](mcp_config.json)
 [![Code of Conduct](https://img.shields.io/badge/Ứng_xử-CODE__OF__CONDUCT.md-93a4b8?style=flat-square)](CODE_OF_CONDUCT.md)
+[![Security](https://img.shields.io/badge/Bảo_mật-SECURITY.md-ff5c6c?style=flat-square)](SECURITY.md)
 [![Code License](https://img.shields.io/badge/Code-PolyForm_NC_1.0.0-ff5c6c?style=flat-square)](LICENSE)
 [![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-93a4b8?style=flat-square)](LICENSE-CONTENT)
 [![Notices](https://img.shields.io/badge/Legal-NOTICE.md-ffd280?style=flat-square)](NOTICE.md)

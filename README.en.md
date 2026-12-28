@@ -12,7 +12,7 @@
 [![Code License](https://img.shields.io/badge/Code-PolyForm_Noncommercial_1.0.0-ff5c6c?style=flat-square)](LICENSE)
 [![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-f08c2e?style=flat-square)](LICENSE-CONTENT)
 
-[Features](#highlights) · [Quick Install](#quick-installation) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Licensing](#noncommercial-licensing--ip-attribution)
+[Features](#highlights) · [Quick Install](#quick-installation) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Security](SECURITY.md) · [Licensing](#noncommercial-licensing--ip-attribution)
 
 </div>
 

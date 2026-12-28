@@ -15,7 +15,7 @@
 [![Code License](https://img.shields.io/badge/Code-PolyForm_Noncommercial_1.0.0-ff5c6c?style=flat-square)](LICENSE)
 [![Content License](https://img.shields.io/badge/Docs_%26_Media-CC_BY--NC_4.0-f08c2e?style=flat-square)](LICENSE-CONTENT)
 
-[Tính năng](#tính-năng-chính) · [Giao diện](#giao-diện-thực-tế) · [Kiến trúc khoa học](docs/SCIENTIFIC_ARCHITECTURE.md) · [Xử lý sự cố](#xử-lý-sự-cố-thường-gặp) · [Đóng góp](CONTRIBUTING.md) · [Ứng xử & Nguyên tác](CODE_OF_CONDUCT.md) · [English](README.en.md) · [Changelog](CHANGELOG.md) · [Cài đặt](#cài-đặt-nhanh) · [Cấu trúc](#cấu-trúc-dự-án)
+[Tính năng](#tính-năng-chính) · [Giao diện](#giao-diện-thực-tế) · [Kiến trúc khoa học](docs/SCIENTIFIC_ARCHITECTURE.md) · [Xử lý sự cố](#xử-lý-sự-cố-thường-gặp) · [Đóng góp](CONTRIBUTING.md) · [Bảo mật](SECURITY.md) · [Ứng xử & Nguyên tác](CODE_OF_CONDUCT.md) · [English](README.en.md) · [Changelog](CHANGELOG.md) · [Cài đặt](#cài-đặt-nhanh) · [Cấu trúc](#cấu-trúc-dự-án)
 
 </div>
 
@@ -270,6 +270,7 @@ amadeus-kurisu-antigravity/
 ├── LICENSE-CONTENT                 # Giấy phép tài liệu & đồ họa CC BY-NC 4.0
 ├── CODE_OF_CONDUCT.md            # Quy tắc ứng xử & Hiến chương tôn trọng nguyên tác (tab Code of conduct)
 ├── CONTRIBUTING.md                 # Quy chuẩn kỹ thuật, bất biến hình học/DSP & quy trình PR (tab Contributing)
+├── SECURITY.md                     # Chính sách bảo mật, mô hình mối đe dọa & báo cáo lỗ hổng (tab Security)
 ├── install.sh                      # Script cài đặt tự động cho macOS / Linux (tự nhận diện Python 3.9+)
 ├── install.ps1                     # Script cài đặt tự động cho Windows PowerShell (tự nhận diện Python 3.9+)
 ├── uninstall.sh                    # Script gỡ cài đặt sạch cho macOS / Linux (hỗ trợ --keep-data)

@@ -136,6 +136,7 @@ def check_docs_and_licenses(plugin_ver: str) -> None:
         "README.en.md",
         "CONTRIBUTING.md",
         "CODE_OF_CONDUCT.md",
+        "SECURITY.md",
         "NOTICE.md",
         "CHANGELOG.md",
         "docs/SCIENTIFIC_ARCHITECTURE.md",
@@ -153,6 +154,8 @@ def check_docs_and_licenses(plugin_ver: str) -> None:
         "README.md",
         "README.en.md",
         "CONTRIBUTING.md",
+        "CODE_OF_CONDUCT.md",
+        "SECURITY.md",
         "docs/SCIENTIFIC_ARCHITECTURE.md",
         "skills/amadeus/SKILL.md",
     ]
@@ -211,10 +214,12 @@ def check_docs_and_licenses(plugin_ver: str) -> None:
     lic = (REPO / "LICENSE").read_text(encoding="utf-8")
     lic_content = (REPO / "LICENSE-CONTENT").read_text(encoding="utf-8")
     coc = (REPO / "CODE_OF_CONDUCT.md").read_text(encoding="utf-8")
+    sec = (REPO / "SECURITY.md").read_text(encoding="utf-8")
     assert lic.startswith("# PolyForm Noncommercial License 1.0.0"), "LICENSE must start cleanly with PolyForm header"
     assert "Required Notice: Copyright (c) 2026 @quochoangngo911-dev" in lic
     assert "CC-BY-NC-4.0" in lic_content and "@quochoangngo911-dev" in lic_content
     assert "quochoangngo911-dev" in coc and "chúng tôi" not in coc.lower()
+    assert "quochoangngo911-dev" in sec and "security/advisories/new" in sec and "chúng tôi" not in sec.lower()
 
     print(f"[OK] Docs & Licenses: {len(md_files)} Markdown files, all links/anchors/Mermaid & license headers valid")
 
