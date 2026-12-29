@@ -167,47 +167,11 @@ background: linear-gradient(90deg, var(--cyan), var(--mint));
 box-shadow: 0 0 8px rgba(74, 222, 148, 0.65);
 transition: width 0.5s linear;
 }
-.work-scanline {
-position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0;
-transition: opacity 0.3s ease;
-background: linear-gradient(180deg, transparent 0%, rgba(76, 194, 255, 0.06) 49%, rgba(103, 232, 249, 0.18) 50%, rgba(76, 194, 255, 0.06) 51%, transparent 100%);
-background-size: 100% 180px;
-background-repeat: no-repeat;
-}
-body.work-mode .work-scanline { opacity: 1; animation: labScan 6.5s linear infinite; }
-@keyframes labScan { 0% { background-position: 0 -180px; } 100% { background-position: 0 100%; } }
-.work-brackets {
-position: absolute; inset: 7px; pointer-events: none; z-index: 2; opacity: 0;
-transition: opacity 0.25s ease;
-}
-body.work-mode .work-brackets { opacity: 1; }
-.work-brackets::before, .work-brackets::after {
-content: ""; position: absolute; width: 13px; height: 13px;
-border-color: rgba(76, 194, 255, 0.48); border-style: solid;
-}
-.work-brackets::before { top: 0; left: 0; border-width: 1.5px 0 0 1.5px; }
-.work-brackets::after { bottom: 0; right: 0; border-width: 0 1.5px 1.5px 0; }
 .stage-wrap.timeleap-flash { animation: leapFlash 0.65s ease-out; }
 @keyframes leapFlash {
 0% { box-shadow: inset 0 0 0 0 rgba(240, 140, 46, 0); }
 25% { box-shadow: inset 0 0 54px 12px rgba(240, 140, 46, 0.48); }
 100% { box-shadow: inset 0 0 0 0 rgba(240, 140, 46, 0); }
-}
-.stage-meta {
-position: absolute; top: 9px; left: 12px; z-index: 5;
-font-family: var(--mono); font-size: 9.6px; color: var(--muted);
-line-height: 1.48; pointer-events: none;
-text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-}
-.stage-meta strong { color: var(--accent-hi); font-weight: 700; }
-.stage-hint {
-position: absolute; top: 9px; right: 12px; z-index: 5;
-font-family: var(--mono); font-size: 9.2px;
-color: rgba(163, 180, 198, 0.86);
-background: rgba(7, 11, 17, 0.72);
-padding: 3px 7px; border-radius: 5px;
-border: 1px solid rgba(56, 189, 248, 0.16);
-pointer-events: none;
 }
 .kurisu-rig {
 position: relative; z-index: 3;
@@ -215,8 +179,6 @@ height: 99%;
 width: 100%;
 container-type: size;
 display: flex; align-items: flex-end; justify-content: center;
-transition: transform 0.22s ease-out;
-will-change: transform;
 }
 .kurisu-breath {
 position: relative; width: 100%; height: 100%;
@@ -228,7 +190,7 @@ transform-origin: center bottom;
 position: relative; width: 100%; height: 100%;
 display: flex; align-items: flex-end; justify-content: center;
 transform-origin: 50% 82%;
-transition: transform 0.09s ease-out;
+transition: none;
 will-change: transform;
 }
 @keyframes idleBreath {
@@ -347,21 +309,8 @@ z-index: 2;
 opacity: 1;
 visibility: visible;
 }
-.f-eye-patch   { left: 27.1304%; top: 29.2683%; width: 43.1304%; height: 12.4390%; }
-.f-mouth-patch { left: 40.3478%; top: 46.8293%; width: 16.6957%; height:  6.8293%; }
 .c-eye-patch   { left: 23.3333%; top: 21.7054%; width: 44.3333%; height: 11.8217%; }
 .c-mouth-patch { left: 43.0000%; top: 37.0155%; width: 13.6667%; height:  4.8450%; }
-.blush-overlay {
-position: absolute;
-left: 31.0%; top: 35.3%; width: 38.0%; height: 5.8%;
-z-index: 3;
-opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
-background:
-radial-gradient(ellipse 29% 52% at 17% 50%, rgba(255, 118, 142, 0.30) 0%, rgba(255, 132, 152, 0.14) 55%, transparent 100%),
-radial-gradient(ellipse 29% 52% at 83% 50%, rgba(255, 118, 142, 0.30) 0%, rgba(255, 132, 152, 0.14) 55%, transparent 100%);
-}
-.blush-overlay.show { opacity: 1; }
-body.work-mode .blush-overlay { opacity: 0 !important; }
 .hit-zone { position: absolute; cursor: pointer; z-index: 5; border-radius: 50%; }
 .pose-front .hit-head { left: 18%; top: 0%; width: 64%; height: 25%; }
 .pose-front .hit-face { left: 26%; top: 25%; width: 48%; height: 24%; }
@@ -373,6 +322,9 @@ body.work-mode .blush-overlay { opacity: 0 !important; }
 .pose-thinking .hit-face { left: 26%; top: 23%; width: 46%; height: 20%; }
 .pose-thinking .hit-chin { left: 32%; top: 43%; width: 32%; height: 15%; }
 .pose-thinking .hit-coat { left: 8%; top: 58%; width: 84%; height: 42%; border-radius: 18px; }
+.pose-break .hit-head { left: 17%; top: 1%; width: 66%; height: 22%; }
+.pose-break .hit-face { left: 25%; top: 23%; width: 48%; height: 22%; }
+.pose-break .hit-coat { left: 8%; top: 66%; width: 84%; height: 34%; border-radius: 18px; }
 .float-fx {
 position: absolute; font-family: var(--mono); font-size: 11px; font-weight: 700;
 color: var(--accent-hi); letter-spacing: 0.8px;
@@ -916,11 +868,8 @@ border-color: #ff5c6c; color: #ffe1e4; background: rgba(255, 62, 82, 0.24);
 }
 body.deleting-kurisu .topbar,
 body.deleting-kurisu .bottom-dock,
-body.deleting-kurisu .stage-meta,
-body.deleting-kurisu .stage-hint,
-body.deleting-kurisu .pomo-progress-track,
-body.deleting-kurisu .work-scanline,
-body.deleting-kurisu .work-brackets {
+body.deleting-kurisu .goal-pill,
+body.deleting-kurisu .pomo-progress-track {
 display: none !important;
 }
 body.deleting-kurisu .svg-blush-layer.show {
@@ -1501,8 +1450,9 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 62%  { filter: hue-rotate(-22deg) saturate(1.35) brightness(1.08); }
 100% { filter: none; }
 }
+.vn-text.typing { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
-.kurisu-breath, .status-dot, .call-logo, .work-scanline, .pose-rig.active.pose-entering, .debug-rescue-btn, .stage-wrap.reading-steiner-fx { animation: none !important; }
+.kurisu-breath, .status-dot, .call-logo, .pose-rig.active.pose-entering, .debug-rescue-btn, .stage-wrap.reading-steiner-fx { animation: none !important; }
 }
 </style>
 </head>
@@ -1570,7 +1520,6 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
             <image id="fMouthTalk2"   class="face-patch" x="126" y="204" width="48" height="32" href="data:image/webp;base64,UklGRlwFAABXRUJQVlA4WAoAAAAQAAAAXwAAPwAAQUxQSM8AAAABl6GwkaSEE9zpv1yKiIgM+CmYFAE70xFKqclqOTfzVXvtFG+aOQeItG0MvP4tDx5G9H8CVsuOqwK5kSQ5khRRo7/IU0EcelBPf0RMAP9AP8VjovKDjqJ4ShTxyeBjcm32QqE+O+Yx2c7bJ89O2jGWO+8HnDSPyXIjNHWnY9ypLNBsuHfNAsEMjwkzCOTy+O//P7LThCCTjpFMPpa53DuZQlnNekyzah9oLTvGtBGod9bymLTZRxDe2ewYc5YvezOuNR/WDxVFp4gi8kURRwMAVlA4IGYEAADQFQCdASpgAEAAPhUIg0EhBVbBMAQAUSygGQO7T9V/EDtapg+A/KXmvepoITw1vj1HeYB+qXSa8wH7M/tH7xvo4/xvqAdIx6AHlwexd+7H7Ve1PmoGmtM9fyHC7tL/4b8c/yjy6iQS/Xr0XP9oNxQ/awRC04Bj0CJII/mxmz4/E3Okwtx+0qZBraTE1FGhj0YHOyWNVbzSYG7uNjWubb95f8r4kLHNjDYikqlNYGjGe8ZKrZQLjQAA/v71wzpb/+pTx7o/vG72CMeFUhSW61nzzdXfgdQrk91sOfc/OPBgxjPLoNm6kZN9T6NE6BY7ByWPtWz9n5fkmRZy1ZVt9NXCsC+buFSgN/GCkQ36t5Y6PgYfPUki52VxXJAnaZeGwWS2FAKF3qO0NJPEBsQDPPqNBc5H6V+QuvNBwZDuPj98a3sD+8ci0C6AtcD47iVNLdxBddBKzFyIf71Z0Kv/+Yk3hvivHsLDCJQfvqk72ntoaxT+yZnLcB15cmPEg/RY+BQm1mzs8tIUV1AfwfLYmNvzNwXXujsXsr9bUORWen21vz4WXI+mboWfjTamr+1BbNbLdqt0XffCfdTeLMd/BzSIAGCBG3cAi76EJkjanW6OyQnA0BPEAxXiH7OaPd6O7hT29t+DI/wXSXRGsop/YVq+QuNv66D022/47Nx8o3jchUbTTKi2/7L4ShpAXDm4NNsxNbdY5S7QIpQ6cM7Y8//4S//iZGxRmbePc5y7iEa2nwcy6f/0g6E2ZaNiWeemgX0m29492joek10X72idsjV5Q8Qt196C4eANmT+ZnGNQSbj5zl+SA/nvIeOb6Gygg2MXbXKXd0RZ/1i0f4dc54pHujmnBf2sMtDRVsFz3JxYmMjGDMK//uHY5j/NXSNT7O5liY6YgFR4rci0XsY7gzSq7Dz/f5sHxD6vaEkRav2PZOCOPNzPJW9TePAF1h4g5KYqOT0ezmDMMgK0cDPDbLV9oWwDHShOoeteyfLPDifhNILpaujqr0X/1HJtPt5gd+zP5JyZysf96Qb+QT/mYZKd0EPkjIXfe8s5eK8t+K1AXgubKaxJtKFKD2WT6lb5R/5BF6K0OyMuk+ORGH8eait7vcfZi/Gh2rSVsKbIGds0B2uDmV6VVDazBeZj8bMFIayIVQVCYyOzs/QS/BGo2Rge/sqfD5oC6dwYG7tmDytamkbbKpmFZq9UWARhNAfblyIHbYB2EYTyy0CjZO834zrXH62mq3le5IeykGarNNmszrRMdz/n351H2xcY+FFOa8v41zskDtcni6lQA7hSqde/iHebtj929JK/eiNOGVu4vCXsfksl3/GCB8vJi86HeKO9z9YSxagGC/tDX9D4yiPQC8kLUSfFR4gW7+MlXmlYqVTpThx4laPPdji79ai0BxAle8GGUr/VmOR2d14QdocOXezeI9wckNEg/cGstOTOSQBpG0zVeevm2u5fCEzV/+VTkki9wTqxXGdWdRK9A9OWoPpoAAAA" />
             <image id="fMouthTalk3"   class="face-patch" x="126" y="204" width="48" height="32" href="data:image/webp;base64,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" />
           </svg>
-          <div id="blushOverlay" class="blush-overlay hidden"></div>
           <div class="hit-zone hit-head" data-zone="head"></div>
           <div class="hit-zone hit-face" data-zone="face"></div>
           <div class="hit-zone hit-coat" data-zone="coat"></div>
@@ -2249,7 +2198,7 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     try {
       const res = await rpcRequest('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'Amadeus Kurisu', version: '7.0.0' },
+        appInfo: { name: 'Amadeus Kurisu', version: '7.2.0' },
         appCapabilities: {},
       });
       if (res) {
@@ -2443,10 +2392,12 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
       stopSfx();
     }
     if (finishText && typeTimer) {
+      clearTimeout(typeTimer);
       clearInterval(typeTimer);
       typeTimer = null;
       isTyping = false;
-      if (state.line) vnText.textContent = state.line;
+      vnText.classList.remove('typing');
+      if (state.line) vnText.textContent = formatDialogueText(state.line, state.voiceKey);
     }
     stopActiveVoiceNodes();
   }
@@ -2879,9 +2830,17 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
               sumSq += v * v;
             }
           }
-          const rms = Math.sqrt(sumSq / analyser.fftSize) * normGain;
-          // Asymmetric Attack/Release EMA: crisp syllable attack (0.54), organic smooth closing (0.27)
-          const alpha = (rms > emaRms) ? 0.54 : 0.27;
+          analyser.getByteFrequencyData(freqData);
+          // Blend time-domain RMS (72%) with human vocal-formant FFT band (~280 Hz - 3.4 kHz, 28%)
+          // so lip-sync locks onto Japanese vowels cleanly and ignores high-freq sibilance/breath hiss
+          let speechBandSum = 0;
+          const speechEnd = Math.min(freqData.length, 38);
+          for (let f = 3; f < speechEnd; f++) speechBandSum += freqData[f];
+          const speechBand = (speechBandSum / Math.max(1, speechEnd - 3)) / 255 * 0.24 * normGain;
+          const rmsRaw = Math.sqrt(sumSq / analyser.fftSize) * normGain;
+          const rms = rmsRaw * 0.72 + speechBand * 0.28;
+          // Asymmetric Attack/Release EMA: crisp syllable attack (0.54), faster silent-pause close (0.38) vs vowel release (0.27)
+          const alpha = (rms > emaRms) ? 0.54 : ((rms < 0.014) ? 0.38 : 0.27);
           emaRms = alpha * rms + (1 - alpha) * emaRms;
 
           targetLevel = quantizeMouthLevel(emaRms, targetLevel);
@@ -2897,7 +2856,6 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
           // Prosody-driven Live2D micro-head nod & organic speech sway (zero distortion!)
           if (typeof updateProsodyMotion === 'function') updateProsodyMotion(emaRms, nowTs);
 
-          analyser.getByteFrequencyData(freqData);
           for (let b = 0; b < waveBars.length; b++) {
             const bin = freqData[2 + b * 4] || 0;
             const scale = Math.max(0.18, Math.min(1.0, (bin / 190) * 1.15));
@@ -3174,9 +3132,18 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   const motionEl = document.getElementById('kurisuMotion');
   const sfxSlider = document.getElementById('sfxSlider');
 
-  let thinkMotionRaf = null;
+  // Unified Damped Spring Physics Engine on #kurisuMotion (never transforms #kurisuRig container-type: size!)
+  let motionRaf = null;
   let thinkNodDeg = 0;
   let thinkNodY = 0;
+  let ptrTargetX = 0;
+  let ptrTargetY = 0;
+  let ptrTargetRot = 0;
+  let springCurX = 0;
+  let springCurY = 0;
+  let springCurRot = 0;
+  let prosodyTargetY = 0;
+  let prosodyTargetRot = 0;
   let thinkHoverTimer = null;
   let thinkLeaveTimer = null;
   let thinkLifeTimer = null;
@@ -3186,46 +3153,106 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     if (reduceMotion || deleteFxRunning) return;
     thinkNodDeg = degImpulse;
     thinkNodY = yImpulse;
-    ensureThinkingMotionLoop();
+    ensureMotionSpringLoop();
+  }
+
+  function setPointerParallaxTarget(nx, ny) {
+    if (deleteFxRunning || reduceMotion || state.ecoMode) return;
+    const factor = (state.workMode || rigState.pose === 'thinking' || rigState.pose === 'break') ? 0.52 : 0.90;
+    ptrTargetX = Math.max(-5, Math.min(5, nx * 4.2 * factor));
+    ptrTargetY = Math.max(-2.5, Math.min(2.5, ny * 2.0 * factor));
+    ptrTargetRot = Math.max(-1.1, Math.min(1.1, nx * 0.95 * factor));
+    ensureMotionSpringLoop();
+  }
+
+  function resetPointerParallax() {
+    ptrTargetX = 0;
+    ptrTargetY = 0;
+    ptrTargetRot = 0;
+    ensureMotionSpringLoop();
   }
 
   function stopThinkingMotionLoop(resetTransform = false) {
-    if (thinkMotionRaf) {
-      cancelAnimationFrame(thinkMotionRaf);
-      thinkMotionRaf = null;
-    }
     thinkNodDeg = 0;
     thinkNodY = 0;
     if (resetTransform && motionEl && !deleteFxRunning) {
+      ptrTargetX = 0; ptrTargetY = 0; ptrTargetRot = 0;
+      prosodyTargetY = 0; prosodyTargetRot = 0;
+      springCurX = 0; springCurY = 0; springCurRot = 0;
+      if (motionRaf) { cancelAnimationFrame(motionRaf); motionRaf = null; }
       motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
     }
   }
 
-  function thinkingMotionTick(nowTs) {
-    if (rigState.pose !== 'thinking' || deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) {
-      thinkMotionRaf = null;
+  function motionSpringTick(nowTs) {
+    if (deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) {
+      motionRaf = null;
       if (motionEl && !deleteFxRunning && !isVoicePlaying) {
         motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
       }
       return;
     }
-    if (!isVoicePlaying && motionEl) {
-      // Smooth organic dual-harmonic contemplative head tilt (+/-1.15 deg) + micro-nod impulse decay
-      const sway = Math.sin(nowTs * 0.00072) * 0.85 + Math.sin(nowTs * 0.00031) * 0.35 + thinkNodDeg;
-      const floatY = Math.cos(nowTs * 0.00062) * 0.65 + thinkNodY;
-      thinkNodDeg *= 0.91;
-      thinkNodY *= 0.91;
-      if (Math.abs(thinkNodDeg) < 0.01) thinkNodDeg = 0;
-      if (Math.abs(thinkNodY) < 0.01) thinkNodY = 0;
-      motionEl.style.transform = `translate3d(0px, ${floatY.toFixed(2)}px, 0px) rotate(${sway.toFixed(2)}deg)`;
+    const isThinking = rigState.pose === 'thinking';
+    const isBreak = rigState.pose === 'break';
+    // Organic ambient idle sway: thinking has contemplative dual-harmonic tilt; break has calm micro-sway; others rest cleanly when pointer is neutral
+    let idleRot = 0;
+    let idleY = 0;
+    if (!isVoicePlaying) {
+      if (isThinking) {
+        idleRot = Math.sin(nowTs * 0.00072) * 0.85 + Math.sin(nowTs * 0.00031) * 0.35;
+        idleY = Math.cos(nowTs * 0.00062) * 0.65;
+      } else if (isBreak) {
+        idleRot = Math.sin(nowTs * 0.00052) * 0.45;
+        idleY = Math.cos(nowTs * 0.00048) * 0.42;
+      }
     }
-    thinkMotionRaf = requestAnimationFrame(thinkingMotionTick);
+    const targetX = ptrTargetX;
+    const targetY = ptrTargetY + idleY + thinkNodY + prosodyTargetY;
+    const targetRot = ptrTargetRot + idleRot + thinkNodDeg + prosodyTargetRot;
+
+    const ease = isVoicePlaying ? 0.24 : 0.12;
+    springCurX += (targetX - springCurX) * ease;
+    springCurY += (targetY - springCurY) * ease;
+    springCurRot += (targetRot - springCurRot) * ease;
+
+    thinkNodDeg *= 0.91;
+    thinkNodY *= 0.91;
+    if (Math.abs(thinkNodDeg) < 0.01) thinkNodDeg = 0;
+    if (Math.abs(thinkNodY) < 0.01) thinkNodY = 0;
+    if (!isVoicePlaying) {
+      prosodyTargetY *= 0.82;
+      prosodyTargetRot *= 0.82;
+      if (Math.abs(prosodyTargetY) < 0.01) prosodyTargetY = 0;
+      if (Math.abs(prosodyTargetRot) < 0.01) prosodyTargetRot = 0;
+    }
+
+    if (motionEl) {
+      motionEl.style.transform = `translate3d(${springCurX.toFixed(2)}px, ${springCurY.toFixed(2)}px, 0px) rotate(${springCurRot.toFixed(2)}deg)`;
+    }
+
+    const settled = !isThinking && !isBreak && !isVoicePlaying
+      && Math.abs(targetX - springCurX) < 0.03
+      && Math.abs(targetY - springCurY) < 0.03
+      && Math.abs(targetRot - springCurRot) < 0.015
+      && thinkNodDeg === 0 && thinkNodY === 0
+      && prosodyTargetY === 0 && prosodyTargetRot === 0;
+
+    if (settled) {
+      springCurX = targetX; springCurY = targetY; springCurRot = targetRot;
+      if (motionEl) {
+        motionEl.style.transform = `translate3d(${springCurX.toFixed(2)}px, ${springCurY.toFixed(2)}px, 0px) rotate(${springCurRot.toFixed(2)}deg)`;
+      }
+      motionRaf = null;
+      return;
+    }
+    motionRaf = requestAnimationFrame(motionSpringTick);
   }
 
-  function ensureThinkingMotionLoop() {
-    if (rigState.pose !== 'thinking' || deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) return;
-    if (!thinkMotionRaf) thinkMotionRaf = requestAnimationFrame(thinkingMotionTick);
+  function ensureMotionSpringLoop() {
+    if (deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) return;
+    if (!motionRaf) motionRaf = requestAnimationFrame(motionSpringTick);
   }
+  const ensureThinkingMotionLoop = ensureMotionSpringLoop;
 
   function shiftThinkingGaze(targetEyes, blinkMs = 48) {
     if (rigState.pose !== 'thinking' || deleteFxRunning) return;
@@ -3334,6 +3361,27 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
             }, holdMs));
           }
         }
+      } else if (
+        rigState.pose === 'break'
+        && !deleteFxRunning && !isLoginGateOpen() && !document.hidden
+        && !isVoicePlaying && !isTyping && !state.ecoMode && rigState.eyes === 'open'
+      ) {
+        // Living Coffee Break idle beat: warm closed eye-smile savoring a quiet lab break
+        if (Math.random() < 0.44) {
+          clearBlinkTimers();
+          const holdMs = 820 + Math.floor(Math.random() * 380);
+          setRigEyes('half');
+          triggerThinkNod(0.45, 0.9);
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('closed');
+          }, 50));
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('half');
+          }, 50 + holdMs));
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('open');
+          }, 102 + holdMs));
+        }
       }
       scheduleThinkingLifeCycle();
     }, 3400 + Math.random() * 2400);
@@ -3343,17 +3391,15 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   function updateProsodyMotion(emaRms, nowTs) {
     if (!motionEl || reduceMotion || deleteFxRunning) return;
     const amp = Math.min(1.0, emaRms * 6.5);
-    const sway = Math.sin(nowTs * 0.0042) * 0.55 * amp;
-    const nodY = amp * 1.45;
-    motionEl.style.transform = `translate3d(0px, ${nodY.toFixed(2)}px, 0px) rotate(${sway.toFixed(2)}deg)`;
+    prosodyTargetRot = Math.sin(nowTs * 0.0042) * 0.55 * amp;
+    prosodyTargetY = amp * 1.45;
+    ensureMotionSpringLoop();
   }
   function resetProsodyMotion() {
+    prosodyTargetY = 0;
+    prosodyTargetRot = 0;
     if (motionEl && !deleteFxRunning) {
-      if (rigState.pose === 'thinking') {
-        ensureThinkingMotionLoop();
-      } else {
-        motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
-      }
+      ensureMotionSpringLoop();
     }
   }
   const stageWrap = document.getElementById('stageWrap');
@@ -3414,19 +3460,11 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
         }, 160);
       }
     }
-    if (p === 'thinking') {
-      ensureThinkingMotionLoop();
-      if (prev !== 'thinking') triggerThinkNod(-0.65, 1.4);
-    } else if (prev === 'thinking') {
-      stopThinkingMotionLoop(!isVoicePlaying);
-    }
-    const hintEl = document.getElementById('stageHint');
-    if (hintEl) {
-      hintEl.textContent = p === 'thinking'
-        ? 'Chạm cằm / mặt để suy luận [T]'
-        : (p === 'break'
-          ? 'Chạm ly cà phê để thư giãn cùng Kurisu'
-          : (state.workMode ? 'Chế độ làm việc nghiêm túc' : 'Chạm đầu / mặt / cà vạt / logo'));
+    if (p === 'thinking' || p === 'break') {
+      ensureMotionSpringLoop();
+      if (prev !== p) triggerThinkNod(p === 'thinking' ? -0.65 : 0.45, p === 'thinking' ? 1.4 : 0.9);
+    } else if (prev === 'thinking' || prev === 'break') {
+      ensureMotionSpringLoop();
     }
     syncStatusPill();
   }
@@ -3442,8 +3480,8 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     }
   }
 
-  // Blink-hidden facial-muscle transition across BOTH Front and Thinking poses (eyebrows never snap visibly mid-stare!)
-  const OPEN_EYE_KEYS = new Set(['open', 'happy', 'angry', 'sad', 'surprised', 'shy', 'forward', 'smileOpen']);
+  // Blink-hidden facial-muscle transition across ALL poses (front, crossed, thinking — eyebrows never snap visibly!)
+  const OPEN_EYE_KEYS = new Set(['open', 'happy', 'angry', 'sad', 'surprised', 'shy', 'forward', 'smileOpen', 'stern']);
   function transitionEyesNatural(targetPose, targetEyes, immediate = false) {
     const prevPose = rigState.pose;
     const prevEyes = rigState.eyes;
@@ -3454,6 +3492,13 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
       || !OPEN_EYE_KEYS.has(prevEyes) || !OPEN_EYE_KEYS.has(nextEyes)
     ) {
       setRigEyes(nextEyes);
+      return;
+    }
+    if (targetPose === 'crossed' && eyeLayers.crossed.half) {
+      setRigEyes('half');
+      blinkTimers.push(setTimeout(() => {
+        if (rigState.pose === 'crossed' && !deleteFxRunning) setRigEyes(nextEyes);
+      }, 46));
       return;
     }
     if (targetPose === 'front' && eyeLayers.front.half) {
@@ -3674,14 +3719,29 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     if (wab) wab.classList.toggle('hidden', !state.workMode);
     const nab = document.getElementById('normalActionBar');
     if (nab) nab.classList.toggle('hidden', state.workMode);
-    const hintEl = document.getElementById('stageHint');
-    if (hintEl) {
-      hintEl.textContent = state.workMode ? 'Chế độ làm việc nghiêm túc' : 'Chạm đầu / mặt / cà vạt / logo';
-    }
     const spk = document.getElementById('vnSpeaker');
     if (spk) spk.textContent = 'MAKISE KURISU';
     syncStatusPill();
     if (!isVoicePlaying) renderMoodBase(state.mood);
+  }
+
+  function finishTypewriterNow() {
+    if (!isTyping) return false;
+    if (typeTimer) {
+      clearTimeout(typeTimer);
+      clearInterval(typeTimer);
+      typeTimer = null;
+    }
+    if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
+    isTyping = false;
+    vnText.classList.remove('typing');
+    vnText.textContent = formatDialogueText(state.line, state.voiceKey);
+    if (!isVoicePlaying) {
+      voiceWave.classList.remove('speaking');
+      waveBars.forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
+      finishSpeechNaturally();
+    }
+    return true;
   }
 
   function startSimulatedLipSync(spec, mySpeakSeq) {
@@ -3710,7 +3770,7 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     state.mood = mood || state.mood;
     state.line = text;
     if (voiceKey) state.voiceKey = voiceKey;
-    if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+    if (typeTimer) { clearTimeout(typeTimer); clearInterval(typeTimer); typeTimer = null; }
     if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
     clearAfterSpeechSmile();
 
@@ -3721,6 +3781,7 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     updateExprPickerHighlight();
     const displayLine = formatDialogueText(text, voiceKey || state.voiceKey);
     vnText.textContent = '';
+    vnText.classList.add('typing');
 
     const shouldTryRealVoice = Boolean(
       allowPlayVoice && voiceKey && VOICE_B64[voiceKey]
@@ -3737,23 +3798,32 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
       startSimulatedLipSync(spec, mySpeakSeq);
     }
 
+    // Adaptive punctuation-aware Visual Novel typewriter cadence (crisp pacing + subtle Japanese pause beats)
+    const baseMs = Math.max(13, Math.min(22, Math.round(2150 / Math.max(40, displayLine.length))));
     let i = 0;
-    typeTimer = setInterval(() => {
-      if (mySpeakSeq !== speakSeq) { clearInterval(typeTimer); typeTimer = null; return; }
+    function typeNextChar() {
+      if (mySpeakSeq !== speakSeq) { typeTimer = null; return; }
       i += 1;
       vnText.textContent = displayLine.slice(0, i);
       if (i >= displayLine.length) {
-        clearInterval(typeTimer);
         typeTimer = null;
         if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
         isTyping = false;
+        vnText.classList.remove('typing');
         if (!isVoicePlaying) {
           voiceWave.classList.remove('speaking');
           waveBars.forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
           finishSpeechNaturally();
         }
+        return;
       }
-    }, 18);
+      const ch = displayLine[i - 1];
+      let pause = 0;
+      if (ch === '。' || ch === '！' || ch === '？' || ch === '…') pause = 85;
+      else if (ch === '、' || ch === '—') pause = 42;
+      typeTimer = setTimeout(typeNextChar, baseMs + pause);
+    }
+    typeTimer = setTimeout(typeNextChar, baseMs);
   }
 
   // Expression-Aware Living 3-Stage Eye Blink (3-6s random cadence, natural ~16% double-blink, gentle beam-blink in Happy & Relaxed-Brow Smile blink in Thinking Insight!)
@@ -3839,14 +3909,14 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
       const idleSec = (Date.now() - lastUserActivityAt) / 1000;
       if (!document.hidden && !isLoginGateOpen() && !state.systemPurged && !isVoicePlaying && !isTyping) {
         if (!state.workMode && idleSec > 20 && rigState.pose === 'front' && rigState.eyes === 'open' && Math.random() < 0.22) {
-          setRigEyes('happy');
+          transitionEyesNatural('front', 'happy');
           setRigMouth('smile');
           blinkTimers.push(setTimeout(() => {
             if (!isVoicePlaying && !isTyping && rigState.pose === 'front' && state.mood === 'normal') {
-              setRigEyes('open');
+              transitionEyesNatural('front', 'open');
               setRigMouth('neutral');
             }
-          }, 1200));
+          }, 1250));
         } else if (state.workMode && idleSec > 18 && rigState.pose === 'crossed' && state.mood === 'focused' && Math.random() < 0.35) {
           state.mood = 'thinking';
           renderMoodBase('thinking');
@@ -4161,8 +4231,7 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     const rect = stageWrap.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    const factor = (state.workMode || rigState.pose === 'thinking') ? 0.55 : 1.0;
-    rigEl.style.transform = `translate(${(nx * 5 * factor).toFixed(1)}px, ${(ny * 2.5 * factor).toFixed(1)}px) rotate(${(nx * 1.1 * factor).toFixed(2)}deg)`;
+    setPointerParallaxTarget(nx, ny);
 
     // Natural awareness in Thinking Pose: hovering near her face prompts a subtle blink-coupled glance at the user
     if (rigState.pose === 'thinking' && !isVoicePlaying && !isTyping && !isLoginGateOpen() && !state.ecoMode && ny < 0.25 && rigState.eyes === 'open') {
@@ -4179,7 +4248,7 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   });
   stageWrap.addEventListener('pointerleave', () => {
     if (deleteFxRunning) return;
-    rigEl.style.transform = 'translate(0px, 0px) rotate(0deg)';
+    resetPointerParallax();
     if (thinkHoverTimer) { clearTimeout(thinkHoverTimer); thinkHoverTimer = null; }
     if (rigState.pose === 'thinking' && !isVoicePlaying && !isTyping && state.mood === 'thinking' && rigState.eyes === 'forward') {
       if (thinkLeaveTimer) clearTimeout(thinkLeaveTimer);
@@ -4191,6 +4260,13 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
       }, 900);
     }
   });
+
+  // Classic Visual Novel UX: clicking subtitle box mid-typewriter reveals full line instantly without stopping voice!
+  if (vnText) {
+    vnText.addEventListener('click', () => {
+      if (isTyping) finishTypewriterNow();
+    });
+  }
 
   function spawnFx(x, y, text) {
     if (!text) return;
@@ -4294,6 +4370,12 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   const btnToggleSB = document.getElementById('btnToggleSB');
   const btnToggleLog = document.getElementById('btnToggleLog');
 
+  function isAnyDrawerOpen() {
+    return !exprPanel.classList.contains('hidden')
+      || !sbPanel.classList.contains('hidden')
+      || !logPanel.classList.contains('hidden');
+  }
+
   function closeDrawers() {
     exprPanel.classList.add('hidden');
     sbPanel.classList.add('hidden');
@@ -4302,6 +4384,13 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     btnToggleSB.classList.remove('active');
     btnToggleLog.classList.remove('active');
   }
+
+  // Clicking empty stage backdrop while a drawer is open dismisses the drawer cleanly without poking Kurisu
+  stageWrap.addEventListener('click', (e) => {
+    if (!isAnyDrawerOpen()) return;
+    if (e.target.closest('.stage-drawer')) return;
+    closeDrawers();
+  });
 
   function toggleExprDrawer() {
     const willOpen = exprPanel.classList.contains('hidden');
@@ -4531,11 +4620,15 @@ animation: readingSteinerPulse 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   const btnNormalThink = document.getElementById('btnNormalThink');
   if (btnNormalThink) btnNormalThink.addEventListener('click', () => enterOrCycleThinking(null));
 
-  // Character Hit-Zones (100% reachability across Work, Normal & Thinking modes)
+  // Character Hit-Zones (100% reachability across Work, Normal, Thinking & Break modes)
   document.querySelectorAll('.hit-zone').forEach((zone) => {
     zone.addEventListener('click', (e) => {
       lastUserActivityAt = Date.now();
-      closeDrawers();
+      if (isAnyDrawerOpen()) {
+        e.stopPropagation();
+        closeDrawers();
+        return;
+      }
       const z = zone.dataset.zone;
       const rect = stageWrap.getBoundingClientRect();
       const pos = { x: e.clientX - rect.left, y: e.clientY - rect.top };

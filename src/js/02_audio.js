@@ -80,7 +80,7 @@
     try {
       const res = await rpcRequest('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'Amadeus Kurisu', version: '7.0.0' },
+        appInfo: { name: 'Amadeus Kurisu', version: '7.2.0' },
         appCapabilities: {},
       });
       if (res) {
@@ -274,10 +274,12 @@
       stopSfx();
     }
     if (finishText && typeTimer) {
+      clearTimeout(typeTimer);
       clearInterval(typeTimer);
       typeTimer = null;
       isTyping = false;
-      if (state.line) vnText.textContent = state.line;
+      vnText.classList.remove('typing');
+      if (state.line) vnText.textContent = formatDialogueText(state.line, state.voiceKey);
     }
     stopActiveVoiceNodes();
   }
@@ -710,9 +712,17 @@
               sumSq += v * v;
             }
           }
-          const rms = Math.sqrt(sumSq / analyser.fftSize) * normGain;
-          // Asymmetric Attack/Release EMA: crisp syllable attack (0.54), organic smooth closing (0.27)
-          const alpha = (rms > emaRms) ? 0.54 : 0.27;
+          analyser.getByteFrequencyData(freqData);
+          // Blend time-domain RMS (72%) with human vocal-formant FFT band (~280 Hz - 3.4 kHz, 28%)
+          // so lip-sync locks onto Japanese vowels cleanly and ignores high-freq sibilance/breath hiss
+          let speechBandSum = 0;
+          const speechEnd = Math.min(freqData.length, 38);
+          for (let f = 3; f < speechEnd; f++) speechBandSum += freqData[f];
+          const speechBand = (speechBandSum / Math.max(1, speechEnd - 3)) / 255 * 0.24 * normGain;
+          const rmsRaw = Math.sqrt(sumSq / analyser.fftSize) * normGain;
+          const rms = rmsRaw * 0.72 + speechBand * 0.28;
+          // Asymmetric Attack/Release EMA: crisp syllable attack (0.54), faster silent-pause close (0.38) vs vowel release (0.27)
+          const alpha = (rms > emaRms) ? 0.54 : ((rms < 0.014) ? 0.38 : 0.27);
           emaRms = alpha * rms + (1 - alpha) * emaRms;
 
           targetLevel = quantizeMouthLevel(emaRms, targetLevel);
@@ -728,7 +738,6 @@
           // Prosody-driven Live2D micro-head nod & organic speech sway (zero distortion!)
           if (typeof updateProsodyMotion === 'function') updateProsodyMotion(emaRms, nowTs);
 
-          analyser.getByteFrequencyData(freqData);
           for (let b = 0; b < waveBars.length; b++) {
             const bin = freqData[2 + b * 4] || 0;
             const scale = Math.max(0.18, Math.min(1.0, (bin / 190) * 1.15));

@@ -6,8 +6,7 @@
     const rect = stageWrap.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    const factor = (state.workMode || rigState.pose === 'thinking') ? 0.55 : 1.0;
-    rigEl.style.transform = `translate(${(nx * 5 * factor).toFixed(1)}px, ${(ny * 2.5 * factor).toFixed(1)}px) rotate(${(nx * 1.1 * factor).toFixed(2)}deg)`;
+    setPointerParallaxTarget(nx, ny);
 
     // Natural awareness in Thinking Pose: hovering near her face prompts a subtle blink-coupled glance at the user
     if (rigState.pose === 'thinking' && !isVoicePlaying && !isTyping && !isLoginGateOpen() && !state.ecoMode && ny < 0.25 && rigState.eyes === 'open') {
@@ -24,7 +23,7 @@
   });
   stageWrap.addEventListener('pointerleave', () => {
     if (deleteFxRunning) return;
-    rigEl.style.transform = 'translate(0px, 0px) rotate(0deg)';
+    resetPointerParallax();
     if (thinkHoverTimer) { clearTimeout(thinkHoverTimer); thinkHoverTimer = null; }
     if (rigState.pose === 'thinking' && !isVoicePlaying && !isTyping && state.mood === 'thinking' && rigState.eyes === 'forward') {
       if (thinkLeaveTimer) clearTimeout(thinkLeaveTimer);
@@ -36,6 +35,13 @@
       }, 900);
     }
   });
+
+  // Classic Visual Novel UX: clicking subtitle box mid-typewriter reveals full line instantly without stopping voice!
+  if (vnText) {
+    vnText.addEventListener('click', () => {
+      if (isTyping) finishTypewriterNow();
+    });
+  }
 
   function spawnFx(x, y, text) {
     if (!text) return;
@@ -139,6 +145,12 @@
   const btnToggleSB = document.getElementById('btnToggleSB');
   const btnToggleLog = document.getElementById('btnToggleLog');
 
+  function isAnyDrawerOpen() {
+    return !exprPanel.classList.contains('hidden')
+      || !sbPanel.classList.contains('hidden')
+      || !logPanel.classList.contains('hidden');
+  }
+
   function closeDrawers() {
     exprPanel.classList.add('hidden');
     sbPanel.classList.add('hidden');
@@ -147,6 +159,13 @@
     btnToggleSB.classList.remove('active');
     btnToggleLog.classList.remove('active');
   }
+
+  // Clicking empty stage backdrop while a drawer is open dismisses the drawer cleanly without poking Kurisu
+  stageWrap.addEventListener('click', (e) => {
+    if (!isAnyDrawerOpen()) return;
+    if (e.target.closest('.stage-drawer')) return;
+    closeDrawers();
+  });
 
   function toggleExprDrawer() {
     const willOpen = exprPanel.classList.contains('hidden');
@@ -376,11 +395,15 @@
   const btnNormalThink = document.getElementById('btnNormalThink');
   if (btnNormalThink) btnNormalThink.addEventListener('click', () => enterOrCycleThinking(null));
 
-  // Character Hit-Zones (100% reachability across Work, Normal & Thinking modes)
+  // Character Hit-Zones (100% reachability across Work, Normal, Thinking & Break modes)
   document.querySelectorAll('.hit-zone').forEach((zone) => {
     zone.addEventListener('click', (e) => {
       lastUserActivityAt = Date.now();
-      closeDrawers();
+      if (isAnyDrawerOpen()) {
+        e.stopPropagation();
+        closeDrawers();
+        return;
+      }
       const z = zone.dataset.zone;
       const rect = stageWrap.getBoundingClientRect();
       const pos = { x: e.clientX - rect.left, y: e.clientY - rect.top };

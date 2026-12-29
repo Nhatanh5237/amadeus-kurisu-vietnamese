@@ -65,6 +65,9 @@ window.addEventListener('load', () => {
       rig.setMood('break_rest');
       const stBreak = rig.getState();
       const breakSvgRect = document.getElementById('breakSvgRig').getBoundingClientRect();
+      const breakFaceRect = document.querySelector('#poseBreak .hit-face').getBoundingClientRect();
+      const breakHitboxOk = breakFaceRect.width >= 40 && breakFaceRect.height >= 40;
+      const rigTransformClean = !document.getElementById('kurisuRig').style.transform;
 
       rig.setGoal('Hoàn thiện v7.2.0');
       const goalSet = rig.getState().experimentGoal === 'Hoàn thiện v7.2.0';
@@ -123,7 +126,8 @@ window.addEventListener('load', () => {
         insightPose: stInsight.pose,
         insightEyes: stInsight.eyes,
         insightMouth: stInsight.mouth,
-        breakPoseOk: stBreak.pose === 'break' && breakSvgRect.width >= 100 && breakSvgRect.height >= 165,
+        breakPoseOk: stBreak.pose === 'break' && breakSvgRect.width >= 100 && breakSvgRect.height >= 165 && breakHitboxOk,
+        rigTransformClean,
         goalSet,
         rescueShown,
         circadianSet: Boolean(document.body.dataset.circadian),
@@ -290,7 +294,7 @@ def main() -> int:
         assert rep.get("errors") == [], f"Uncaught JS errors: {rep.get('errors')}"
         assert rep.get("voiceCount") == 56, f"Expected 56 voices, got {rep.get('voiceCount')}"
         assert rep.get("logosOk") and rep.get("reinitFallbackOk"), f"Logo dedup or offline Prologue fallback failed: {rep}"
-        assert rep.get("breakPoseOk") and rep.get("goalSet") and rep.get("rescueShown") and rep.get("circadianSet"), f"v7.2 feature assertion failed: {rep}"
+        assert rep.get("breakPoseOk") and rep.get("rigTransformClean") and rep.get("goalSet") and rep.get("rescueShown") and rep.get("circadianSet"), f"v7.2 feature assertion failed: {rep}"
         assert rep.get("insightPose") == "thinking" and rep.get("insightEyes") == "smileOpen" and rep.get("insightMouth") == "smile", f"Bad thinking_insight rig: {rep}"
         assert rep.get("tEyeHeight") == 56, f"Expected tEyeHeight=56, got {rep.get('tEyeHeight')}"
         assert rep.get("svgWidth", 0) >= 100 and rep.get("svgHeight", 0) >= 165, f"SVG failed to render: {rep}"

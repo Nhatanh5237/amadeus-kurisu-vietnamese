@@ -210,9 +210,18 @@
   const motionEl = document.getElementById('kurisuMotion');
   const sfxSlider = document.getElementById('sfxSlider');
 
-  let thinkMotionRaf = null;
+  // Unified Damped Spring Physics Engine on #kurisuMotion (never transforms #kurisuRig container-type: size!)
+  let motionRaf = null;
   let thinkNodDeg = 0;
   let thinkNodY = 0;
+  let ptrTargetX = 0;
+  let ptrTargetY = 0;
+  let ptrTargetRot = 0;
+  let springCurX = 0;
+  let springCurY = 0;
+  let springCurRot = 0;
+  let prosodyTargetY = 0;
+  let prosodyTargetRot = 0;
   let thinkHoverTimer = null;
   let thinkLeaveTimer = null;
   let thinkLifeTimer = null;
@@ -222,46 +231,106 @@
     if (reduceMotion || deleteFxRunning) return;
     thinkNodDeg = degImpulse;
     thinkNodY = yImpulse;
-    ensureThinkingMotionLoop();
+    ensureMotionSpringLoop();
+  }
+
+  function setPointerParallaxTarget(nx, ny) {
+    if (deleteFxRunning || reduceMotion || state.ecoMode) return;
+    const factor = (state.workMode || rigState.pose === 'thinking' || rigState.pose === 'break') ? 0.52 : 0.90;
+    ptrTargetX = Math.max(-5, Math.min(5, nx * 4.2 * factor));
+    ptrTargetY = Math.max(-2.5, Math.min(2.5, ny * 2.0 * factor));
+    ptrTargetRot = Math.max(-1.1, Math.min(1.1, nx * 0.95 * factor));
+    ensureMotionSpringLoop();
+  }
+
+  function resetPointerParallax() {
+    ptrTargetX = 0;
+    ptrTargetY = 0;
+    ptrTargetRot = 0;
+    ensureMotionSpringLoop();
   }
 
   function stopThinkingMotionLoop(resetTransform = false) {
-    if (thinkMotionRaf) {
-      cancelAnimationFrame(thinkMotionRaf);
-      thinkMotionRaf = null;
-    }
     thinkNodDeg = 0;
     thinkNodY = 0;
     if (resetTransform && motionEl && !deleteFxRunning) {
+      ptrTargetX = 0; ptrTargetY = 0; ptrTargetRot = 0;
+      prosodyTargetY = 0; prosodyTargetRot = 0;
+      springCurX = 0; springCurY = 0; springCurRot = 0;
+      if (motionRaf) { cancelAnimationFrame(motionRaf); motionRaf = null; }
       motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
     }
   }
 
-  function thinkingMotionTick(nowTs) {
-    if (rigState.pose !== 'thinking' || deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) {
-      thinkMotionRaf = null;
+  function motionSpringTick(nowTs) {
+    if (deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) {
+      motionRaf = null;
       if (motionEl && !deleteFxRunning && !isVoicePlaying) {
         motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
       }
       return;
     }
-    if (!isVoicePlaying && motionEl) {
-      // Smooth organic dual-harmonic contemplative head tilt (+/-1.15 deg) + micro-nod impulse decay
-      const sway = Math.sin(nowTs * 0.00072) * 0.85 + Math.sin(nowTs * 0.00031) * 0.35 + thinkNodDeg;
-      const floatY = Math.cos(nowTs * 0.00062) * 0.65 + thinkNodY;
-      thinkNodDeg *= 0.91;
-      thinkNodY *= 0.91;
-      if (Math.abs(thinkNodDeg) < 0.01) thinkNodDeg = 0;
-      if (Math.abs(thinkNodY) < 0.01) thinkNodY = 0;
-      motionEl.style.transform = `translate3d(0px, ${floatY.toFixed(2)}px, 0px) rotate(${sway.toFixed(2)}deg)`;
+    const isThinking = rigState.pose === 'thinking';
+    const isBreak = rigState.pose === 'break';
+    // Organic ambient idle sway: thinking has contemplative dual-harmonic tilt; break has calm micro-sway; others rest cleanly when pointer is neutral
+    let idleRot = 0;
+    let idleY = 0;
+    if (!isVoicePlaying) {
+      if (isThinking) {
+        idleRot = Math.sin(nowTs * 0.00072) * 0.85 + Math.sin(nowTs * 0.00031) * 0.35;
+        idleY = Math.cos(nowTs * 0.00062) * 0.65;
+      } else if (isBreak) {
+        idleRot = Math.sin(nowTs * 0.00052) * 0.45;
+        idleY = Math.cos(nowTs * 0.00048) * 0.42;
+      }
     }
-    thinkMotionRaf = requestAnimationFrame(thinkingMotionTick);
+    const targetX = ptrTargetX;
+    const targetY = ptrTargetY + idleY + thinkNodY + prosodyTargetY;
+    const targetRot = ptrTargetRot + idleRot + thinkNodDeg + prosodyTargetRot;
+
+    const ease = isVoicePlaying ? 0.24 : 0.12;
+    springCurX += (targetX - springCurX) * ease;
+    springCurY += (targetY - springCurY) * ease;
+    springCurRot += (targetRot - springCurRot) * ease;
+
+    thinkNodDeg *= 0.91;
+    thinkNodY *= 0.91;
+    if (Math.abs(thinkNodDeg) < 0.01) thinkNodDeg = 0;
+    if (Math.abs(thinkNodY) < 0.01) thinkNodY = 0;
+    if (!isVoicePlaying) {
+      prosodyTargetY *= 0.82;
+      prosodyTargetRot *= 0.82;
+      if (Math.abs(prosodyTargetY) < 0.01) prosodyTargetY = 0;
+      if (Math.abs(prosodyTargetRot) < 0.01) prosodyTargetRot = 0;
+    }
+
+    if (motionEl) {
+      motionEl.style.transform = `translate3d(${springCurX.toFixed(2)}px, ${springCurY.toFixed(2)}px, 0px) rotate(${springCurRot.toFixed(2)}deg)`;
+    }
+
+    const settled = !isThinking && !isBreak && !isVoicePlaying
+      && Math.abs(targetX - springCurX) < 0.03
+      && Math.abs(targetY - springCurY) < 0.03
+      && Math.abs(targetRot - springCurRot) < 0.015
+      && thinkNodDeg === 0 && thinkNodY === 0
+      && prosodyTargetY === 0 && prosodyTargetRot === 0;
+
+    if (settled) {
+      springCurX = targetX; springCurY = targetY; springCurRot = targetRot;
+      if (motionEl) {
+        motionEl.style.transform = `translate3d(${springCurX.toFixed(2)}px, ${springCurY.toFixed(2)}px, 0px) rotate(${springCurRot.toFixed(2)}deg)`;
+      }
+      motionRaf = null;
+      return;
+    }
+    motionRaf = requestAnimationFrame(motionSpringTick);
   }
 
-  function ensureThinkingMotionLoop() {
-    if (rigState.pose !== 'thinking' || deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) return;
-    if (!thinkMotionRaf) thinkMotionRaf = requestAnimationFrame(thinkingMotionTick);
+  function ensureMotionSpringLoop() {
+    if (deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) return;
+    if (!motionRaf) motionRaf = requestAnimationFrame(motionSpringTick);
   }
+  const ensureThinkingMotionLoop = ensureMotionSpringLoop;
 
   function shiftThinkingGaze(targetEyes, blinkMs = 48) {
     if (rigState.pose !== 'thinking' || deleteFxRunning) return;
@@ -370,6 +439,27 @@
             }, holdMs));
           }
         }
+      } else if (
+        rigState.pose === 'break'
+        && !deleteFxRunning && !isLoginGateOpen() && !document.hidden
+        && !isVoicePlaying && !isTyping && !state.ecoMode && rigState.eyes === 'open'
+      ) {
+        // Living Coffee Break idle beat: warm closed eye-smile savoring a quiet lab break
+        if (Math.random() < 0.44) {
+          clearBlinkTimers();
+          const holdMs = 820 + Math.floor(Math.random() * 380);
+          setRigEyes('half');
+          triggerThinkNod(0.45, 0.9);
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('closed');
+          }, 50));
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('half');
+          }, 50 + holdMs));
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('open');
+          }, 102 + holdMs));
+        }
       }
       scheduleThinkingLifeCycle();
     }, 3400 + Math.random() * 2400);
@@ -379,17 +469,15 @@
   function updateProsodyMotion(emaRms, nowTs) {
     if (!motionEl || reduceMotion || deleteFxRunning) return;
     const amp = Math.min(1.0, emaRms * 6.5);
-    const sway = Math.sin(nowTs * 0.0042) * 0.55 * amp;
-    const nodY = amp * 1.45;
-    motionEl.style.transform = `translate3d(0px, ${nodY.toFixed(2)}px, 0px) rotate(${sway.toFixed(2)}deg)`;
+    prosodyTargetRot = Math.sin(nowTs * 0.0042) * 0.55 * amp;
+    prosodyTargetY = amp * 1.45;
+    ensureMotionSpringLoop();
   }
   function resetProsodyMotion() {
+    prosodyTargetY = 0;
+    prosodyTargetRot = 0;
     if (motionEl && !deleteFxRunning) {
-      if (rigState.pose === 'thinking') {
-        ensureThinkingMotionLoop();
-      } else {
-        motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
-      }
+      ensureMotionSpringLoop();
     }
   }
   const stageWrap = document.getElementById('stageWrap');
@@ -450,19 +538,11 @@
         }, 160);
       }
     }
-    if (p === 'thinking') {
-      ensureThinkingMotionLoop();
-      if (prev !== 'thinking') triggerThinkNod(-0.65, 1.4);
-    } else if (prev === 'thinking') {
-      stopThinkingMotionLoop(!isVoicePlaying);
-    }
-    const hintEl = document.getElementById('stageHint');
-    if (hintEl) {
-      hintEl.textContent = p === 'thinking'
-        ? 'Chạm cằm / mặt để suy luận [T]'
-        : (p === 'break'
-          ? 'Chạm ly cà phê để thư giãn cùng Kurisu'
-          : (state.workMode ? 'Chế độ làm việc nghiêm túc' : 'Chạm đầu / mặt / cà vạt / logo'));
+    if (p === 'thinking' || p === 'break') {
+      ensureMotionSpringLoop();
+      if (prev !== p) triggerThinkNod(p === 'thinking' ? -0.65 : 0.45, p === 'thinking' ? 1.4 : 0.9);
+    } else if (prev === 'thinking' || prev === 'break') {
+      ensureMotionSpringLoop();
     }
     syncStatusPill();
   }
@@ -478,8 +558,8 @@
     }
   }
 
-  // Blink-hidden facial-muscle transition across BOTH Front and Thinking poses (eyebrows never snap visibly mid-stare!)
-  const OPEN_EYE_KEYS = new Set(['open', 'happy', 'angry', 'sad', 'surprised', 'shy', 'forward', 'smileOpen']);
+  // Blink-hidden facial-muscle transition across ALL poses (front, crossed, thinking — eyebrows never snap visibly!)
+  const OPEN_EYE_KEYS = new Set(['open', 'happy', 'angry', 'sad', 'surprised', 'shy', 'forward', 'smileOpen', 'stern']);
   function transitionEyesNatural(targetPose, targetEyes, immediate = false) {
     const prevPose = rigState.pose;
     const prevEyes = rigState.eyes;
@@ -490,6 +570,13 @@
       || !OPEN_EYE_KEYS.has(prevEyes) || !OPEN_EYE_KEYS.has(nextEyes)
     ) {
       setRigEyes(nextEyes);
+      return;
+    }
+    if (targetPose === 'crossed' && eyeLayers.crossed.half) {
+      setRigEyes('half');
+      blinkTimers.push(setTimeout(() => {
+        if (rigState.pose === 'crossed' && !deleteFxRunning) setRigEyes(nextEyes);
+      }, 46));
       return;
     }
     if (targetPose === 'front' && eyeLayers.front.half) {
@@ -710,14 +797,29 @@
     if (wab) wab.classList.toggle('hidden', !state.workMode);
     const nab = document.getElementById('normalActionBar');
     if (nab) nab.classList.toggle('hidden', state.workMode);
-    const hintEl = document.getElementById('stageHint');
-    if (hintEl) {
-      hintEl.textContent = state.workMode ? 'Chế độ làm việc nghiêm túc' : 'Chạm đầu / mặt / cà vạt / logo';
-    }
     const spk = document.getElementById('vnSpeaker');
     if (spk) spk.textContent = 'MAKISE KURISU';
     syncStatusPill();
     if (!isVoicePlaying) renderMoodBase(state.mood);
+  }
+
+  function finishTypewriterNow() {
+    if (!isTyping) return false;
+    if (typeTimer) {
+      clearTimeout(typeTimer);
+      clearInterval(typeTimer);
+      typeTimer = null;
+    }
+    if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
+    isTyping = false;
+    vnText.classList.remove('typing');
+    vnText.textContent = formatDialogueText(state.line, state.voiceKey);
+    if (!isVoicePlaying) {
+      voiceWave.classList.remove('speaking');
+      waveBars.forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
+      finishSpeechNaturally();
+    }
+    return true;
   }
 
   function startSimulatedLipSync(spec, mySpeakSeq) {
@@ -746,7 +848,7 @@
     state.mood = mood || state.mood;
     state.line = text;
     if (voiceKey) state.voiceKey = voiceKey;
-    if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+    if (typeTimer) { clearTimeout(typeTimer); clearInterval(typeTimer); typeTimer = null; }
     if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
     clearAfterSpeechSmile();
 
@@ -757,6 +859,7 @@
     updateExprPickerHighlight();
     const displayLine = formatDialogueText(text, voiceKey || state.voiceKey);
     vnText.textContent = '';
+    vnText.classList.add('typing');
 
     const shouldTryRealVoice = Boolean(
       allowPlayVoice && voiceKey && VOICE_B64[voiceKey]
@@ -773,23 +876,32 @@
       startSimulatedLipSync(spec, mySpeakSeq);
     }
 
+    // Adaptive punctuation-aware Visual Novel typewriter cadence (crisp pacing + subtle Japanese pause beats)
+    const baseMs = Math.max(13, Math.min(22, Math.round(2150 / Math.max(40, displayLine.length))));
     let i = 0;
-    typeTimer = setInterval(() => {
-      if (mySpeakSeq !== speakSeq) { clearInterval(typeTimer); typeTimer = null; return; }
+    function typeNextChar() {
+      if (mySpeakSeq !== speakSeq) { typeTimer = null; return; }
       i += 1;
       vnText.textContent = displayLine.slice(0, i);
       if (i >= displayLine.length) {
-        clearInterval(typeTimer);
         typeTimer = null;
         if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
         isTyping = false;
+        vnText.classList.remove('typing');
         if (!isVoicePlaying) {
           voiceWave.classList.remove('speaking');
           waveBars.forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
           finishSpeechNaturally();
         }
+        return;
       }
-    }, 18);
+      const ch = displayLine[i - 1];
+      let pause = 0;
+      if (ch === '。' || ch === '！' || ch === '？' || ch === '…') pause = 85;
+      else if (ch === '、' || ch === '—') pause = 42;
+      typeTimer = setTimeout(typeNextChar, baseMs + pause);
+    }
+    typeTimer = setTimeout(typeNextChar, baseMs);
   }
 
   // Expression-Aware Living 3-Stage Eye Blink (3-6s random cadence, natural ~16% double-blink, gentle beam-blink in Happy & Relaxed-Brow Smile blink in Thinking Insight!)
@@ -875,14 +987,14 @@
       const idleSec = (Date.now() - lastUserActivityAt) / 1000;
       if (!document.hidden && !isLoginGateOpen() && !state.systemPurged && !isVoicePlaying && !isTyping) {
         if (!state.workMode && idleSec > 20 && rigState.pose === 'front' && rigState.eyes === 'open' && Math.random() < 0.22) {
-          setRigEyes('happy');
+          transitionEyesNatural('front', 'happy');
           setRigMouth('smile');
           blinkTimers.push(setTimeout(() => {
             if (!isVoicePlaying && !isTyping && rigState.pose === 'front' && state.mood === 'normal') {
-              setRigEyes('open');
+              transitionEyesNatural('front', 'open');
               setRigMouth('neutral');
             }
-          }, 1200));
+          }, 1250));
         } else if (state.workMode && idleSec > 18 && rigState.pose === 'crossed' && state.mood === 'focused' && Math.random() < 0.35) {
           state.mood = 'thinking';
           renderMoodBase('thinking');

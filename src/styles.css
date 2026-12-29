@@ -181,51 +181,11 @@
     transition: width 0.5s linear;
   }
 
-  .work-scanline {
-    position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0;
-    transition: opacity 0.3s ease;
-    background: linear-gradient(180deg, transparent 0%, rgba(76, 194, 255, 0.06) 49%, rgba(103, 232, 249, 0.18) 50%, rgba(76, 194, 255, 0.06) 51%, transparent 100%);
-    background-size: 100% 180px;
-    background-repeat: no-repeat;
-  }
-  body.work-mode .work-scanline { opacity: 1; animation: labScan 6.5s linear infinite; }
-  @keyframes labScan { 0% { background-position: 0 -180px; } 100% { background-position: 0 100%; } }
-
-  .work-brackets {
-    position: absolute; inset: 7px; pointer-events: none; z-index: 2; opacity: 0;
-    transition: opacity 0.25s ease;
-  }
-  body.work-mode .work-brackets { opacity: 1; }
-  .work-brackets::before, .work-brackets::after {
-    content: ""; position: absolute; width: 13px; height: 13px;
-    border-color: rgba(76, 194, 255, 0.48); border-style: solid;
-  }
-  .work-brackets::before { top: 0; left: 0; border-width: 1.5px 0 0 1.5px; }
-  .work-brackets::after { bottom: 0; right: 0; border-width: 0 1.5px 1.5px 0; }
-
   .stage-wrap.timeleap-flash { animation: leapFlash 0.65s ease-out; }
   @keyframes leapFlash {
     0% { box-shadow: inset 0 0 0 0 rgba(240, 140, 46, 0); }
     25% { box-shadow: inset 0 0 54px 12px rgba(240, 140, 46, 0.48); }
     100% { box-shadow: inset 0 0 0 0 rgba(240, 140, 46, 0); }
-  }
-
-  .stage-meta {
-    position: absolute; top: 9px; left: 12px; z-index: 5;
-    font-family: var(--mono); font-size: 9.6px; color: var(--muted);
-    line-height: 1.48; pointer-events: none;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-  }
-  .stage-meta strong { color: var(--accent-hi); font-weight: 700; }
-
-  .stage-hint {
-    position: absolute; top: 9px; right: 12px; z-index: 5;
-    font-family: var(--mono); font-size: 9.2px;
-    color: rgba(163, 180, 198, 0.86);
-    background: rgba(7, 11, 17, 0.72);
-    padding: 3px 7px; border-radius: 5px;
-    border: 1px solid rgba(56, 189, 248, 0.16);
-    pointer-events: none;
   }
 
   .kurisu-rig {
@@ -234,8 +194,6 @@
     width: 100%;
     container-type: size;
     display: flex; align-items: flex-end; justify-content: center;
-    transition: transform 0.22s ease-out;
-    will-change: transform;
   }
 
   .kurisu-breath {
@@ -248,7 +206,7 @@
     position: relative; width: 100%; height: 100%;
     display: flex; align-items: flex-end; justify-content: center;
     transform-origin: 50% 82%;
-    transition: transform 0.09s ease-out;
+    transition: none;
     will-change: transform;
   }
   @keyframes idleBreath {
@@ -380,24 +338,9 @@
     visibility: visible;
   }
 
-  /* Exact pixel-locked coordinates derived from 575x820 (Front) and 600x1032 (Crossed) */
-  .f-eye-patch   { left: 27.1304%; top: 29.2683%; width: 43.1304%; height: 12.4390%; }
-  .f-mouth-patch { left: 40.3478%; top: 46.8293%; width: 16.6957%; height:  6.8293%; }
+  /* Exact pixel-locked coordinates for 600x1032 Arms-Crossed pose */
   .c-eye-patch   { left: 23.3333%; top: 21.7054%; width: 44.3333%; height: 11.8217%; }
   .c-mouth-patch { left: 43.0000%; top: 37.0155%; width: 13.6667%; height:  4.8450%; }
-
-  /* Cheekbone-aligned blush strictly below eyes (Normal Mode headpat/assistant only) */
-  .blush-overlay {
-    position: absolute;
-    left: 31.0%; top: 35.3%; width: 38.0%; height: 5.8%;
-    z-index: 3;
-    opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
-    background:
-      radial-gradient(ellipse 29% 52% at 17% 50%, rgba(255, 118, 142, 0.30) 0%, rgba(255, 132, 152, 0.14) 55%, transparent 100%),
-      radial-gradient(ellipse 29% 52% at 83% 50%, rgba(255, 118, 142, 0.30) 0%, rgba(255, 132, 152, 0.14) 55%, transparent 100%);
-  }
-  .blush-overlay.show { opacity: 1; }
-  body.work-mode .blush-overlay { opacity: 0 !important; }
 
   .hit-zone { position: absolute; cursor: pointer; z-index: 5; border-radius: 50%; }
   .pose-front .hit-head { left: 18%; top: 0%; width: 64%; height: 25%; }
@@ -410,6 +353,9 @@
   .pose-thinking .hit-face { left: 26%; top: 23%; width: 46%; height: 20%; }
   .pose-thinking .hit-chin { left: 32%; top: 43%; width: 32%; height: 15%; }
   .pose-thinking .hit-coat { left: 8%; top: 58%; width: 84%; height: 42%; border-radius: 18px; }
+  .pose-break .hit-head { left: 17%; top: 1%; width: 66%; height: 22%; }
+  .pose-break .hit-face { left: 25%; top: 23%; width: 48%; height: 22%; }
+  .pose-break .hit-coat { left: 8%; top: 66%; width: 84%; height: 34%; border-radius: 18px; }
 
   .float-fx {
     position: absolute; font-family: var(--mono); font-size: 11px; font-weight: 700;
@@ -984,11 +930,8 @@
   /* ---- NATURAL CINEMATIC DELETION ON ORIGINAL HD KURISU RIG (STEINS;GATE 0 CANON) ---- */
   body.deleting-kurisu .topbar,
   body.deleting-kurisu .bottom-dock,
-  body.deleting-kurisu .stage-meta,
-  body.deleting-kurisu .stage-hint,
-  body.deleting-kurisu .pomo-progress-track,
-  body.deleting-kurisu .work-scanline,
-  body.deleting-kurisu .work-brackets {
+  body.deleting-kurisu .goal-pill,
+  body.deleting-kurisu .pomo-progress-track {
     display: none !important;
   }
   body.deleting-kurisu .svg-blush-layer.show {
@@ -1591,6 +1534,7 @@
     100% { filter: none; }
   }
 
+  .vn-text.typing { cursor: pointer; }
   @media (prefers-reduced-motion: reduce) {
-    .kurisu-breath, .status-dot, .call-logo, .work-scanline, .pose-rig.active.pose-entering, .debug-rescue-btn, .stage-wrap.reading-steiner-fx { animation: none !important; }
+    .kurisu-breath, .status-dot, .call-logo, .pose-rig.active.pose-entering, .debug-rescue-btn, .stage-wrap.reading-steiner-fx { animation: none !important; }
   }
