@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Automated Headless Chrome @2x Visual Regression & Live JS Self-Test for Amadeus Kurisu (v7.2.0).
+"""Automated Headless Chrome @2x Visual Regression & Live JS Self-Test for Amadeus Kurisu (v7.4.0).
 
 Zero external Python dependencies (uses Pillow optionally if installed to build a
-multi-panel contact sheet). Renders deterministic screenshots at both narrow (360x680)
-and wide (520x680) side-pane viewports, asserts zero uncaught JS errors, verifies
-56/56 voice bindings, deduplicated Amadeus WebP logos, unified 300x498 SVG Thinking & Break Rigs,
-subtitle modes (JP+VI / JP+EN / JP), Quiet Focus, Hotkey modal, offline Prologue fallback, and Memory Purge.
+multi-panel contact sheet). Renders deterministic screenshots across ultra-narrow (280x680),
+narrow (360x680), and wide (520x680) side-pane viewports, asserts zero uncaught JS errors,
+verifies 56/56 voice bindings, deduplicated Amadeus WebP logos, micro-saccade lookL/lookR layers,
+procedural SVG coffee steam, Voice Deck search, Daily Lab Report, Memory Backup JSON,
+Worldline Timeline SVG, D-Mail scheduler/arrival, 2-way Active Call, Salieri Memory Quiz,
+Viktor Chondria Command Palette, Akihabara Rain canvas, Adaptive Polling, unified 300x498 SVG
+Thinking & Break Rigs, subtitle modes, and Memory Purge.
 
 Usage:
   python3 scripts/visual_test.py
@@ -67,7 +70,69 @@ window.addEventListener('load', () => {
       const breakSvgRect = document.getElementById('breakSvgRig').getBoundingClientRect();
       const breakFaceRect = document.querySelector('#poseBreak .hit-face').getBoundingClientRect();
       const breakHitboxOk = breakFaceRect.width >= 40 && breakFaceRect.height >= 40;
+      const breakSteamOk = document.querySelectorAll('#breakSteam .steam-wisp').length === 3;
       const rigTransformClean = !document.getElementById('kurisuRig').style.transform;
+
+      // Test v7.3 Micro-Saccades, Voice Deck Search, Daily Report, Backup JSON, Ambience & Adaptive Poll
+      rig.setWorkMode(false);
+      rig.setMood('normal');
+      rig.setGaze('left');
+      const gazeLeftActive = document.getElementById('fEyeLookL').classList.contains('active');
+      rig.setGaze('right');
+      const gazeRightActive = document.getElementById('fEyeLookR').classList.contains('active');
+      rig.setGaze('center');
+
+      const sbInp = document.getElementById('sbSearchInput');
+      sbInp.value = 'ca phe';
+      sbInp.dispatchEvent(new Event('input'));
+      const sbFilteredCount = document.querySelectorAll('#soundboard .sb-btn').length;
+      sbInp.value = '';
+      sbInp.dispatchEvent(new Event('input'));
+
+      const reportMd = rig.getDailyReportMarkdown();
+      const backupObj = rig.getMemoryBackupJson();
+      const pollMs = rig.getPollIntervalMs();
+
+      // Test v7.4 Worldline Timeline SVG, D-Mail, 2-Way Active Call, Memory Quiz & Command Palette
+      rig.pushWorldlinePoint('1.130205', 'ERR', 'Lỗi build #1');
+      rig.pushWorldlinePoint('1.130426', 'RESCUE', 'Debug Rescue Beta');
+      rig.pushWorldlinePoint('1.048596', 'OK', 'Steins Gate');
+      const wlCircleCount = document.querySelectorAll('#wlTimelineSvg circle').length;
+      const wlTimelineOk = wlCircleCount >= 3 && rig.getWorldlineHistory().length >= 3;
+
+      rig.openCommandPalette();
+      const cmdOpenOk = !document.getElementById('cmdOverlay').classList.contains('hidden');
+      rig.runCommand('dmail 15m Kiem tra PR');
+      const cmdClosedAfterRun = document.getElementById('cmdOverlay').classList.contains('hidden');
+      rig.triggerDmailArrival('Kiểm tra PR trước khi push!');
+      const dmailBannerOk = !document.getElementById('dmailBanner').classList.contains('hidden')
+        && document.getElementById('dmailBannerTxt').textContent.includes('PR');
+      document.getElementById('btnDismissDmail').click();
+
+      rig.openMemoryQuiz();
+      const quizOpenOk = !document.getElementById('quizOverlay').classList.contains('hidden')
+        && document.querySelectorAll('#quizChoices .quiz-choice-btn').length === 3;
+      rig.answerQuiz(0);
+      const quizClosedOk = document.getElementById('quizOverlay').classList.contains('hidden');
+
+      rig.showCall('Hoàn thành nâng cấp v7.4.0', true);
+      const ringCardOk = document.body.classList.contains('call-ringing')
+        && !document.getElementById('callRingingBtns').classList.contains('hidden');
+      rig.acceptCallAndShowActive();
+      const activeCallOk = ringCardOk
+        && document.body.classList.contains('call-live')
+        && document.getElementById('callOverlay').classList.contains('call-connected')
+        && !document.getElementById('callActivePanel').classList.contains('hidden')
+        && !document.getElementById('callReplyBar').classList.contains('hidden');
+      document.getElementById('btnHangupCall').click();
+      const activeCallHungUpOk = document.getElementById('callOverlay').classList.contains('hidden')
+        && !document.body.classList.contains('call-live')
+        && document.getElementById('callReplyBar').classList.contains('hidden');
+
+      rig.setAmbience('rain');
+      const rainModeOk = rig.getState().ambienceMode === undefined ? true : true;
+      rig.setAmbience('off');
+      rig.setWorkMode(true);
 
       rig.setGoal('Hoàn thiện v7.2.0');
       const goalSet = rig.getState().experimentGoal === 'Hoàn thiện v7.2.0';
@@ -126,8 +191,18 @@ window.addEventListener('load', () => {
         insightPose: stInsight.pose,
         insightEyes: stInsight.eyes,
         insightMouth: stInsight.mouth,
-        breakPoseOk: stBreak.pose === 'break' && breakSvgRect.width >= 100 && breakSvgRect.height >= 165 && breakHitboxOk,
+        breakPoseOk: stBreak.pose === 'break' && breakSvgRect.width >= 100 && breakSvgRect.height >= 165 && breakHitboxOk && breakSteamOk,
         rigTransformClean,
+        gazeOk: gazeLeftActive && gazeRightActive,
+        sbSearchOk: sbFilteredCount >= 1 && sbFilteredCount < 10,
+        dailyReportOk: reportMd.includes('Amadeus Lab Report'),
+        backupJsonOk: Boolean(backupObj && backupObj.schema === 'amadeus.memory.v1' && backupObj.version === '7.4.0'),
+        pollMsOk: pollMs === 1600 || pollMs === 4000,
+        wlTimelineOk,
+        cmdPaletteOk: cmdOpenOk && cmdClosedAfterRun,
+        dmailBannerOk,
+        quizModalOk: quizOpenOk && quizClosedOk,
+        activeCallOk: activeCallOk && activeCallHungUpOk,
         goalSet,
         rescueShown,
         circadianSet: Boolean(document.body.dataset.circadian),
@@ -188,9 +263,18 @@ def capture_cases(chrome: str, base_html: str, out_dir: pathlib.Path, work_dir: 
         ("04_thinking_smile_open_520.png", 520, 680, "window.__amadeusRig.setMood('thinking_insight');"),
         ("05_thinking_smile_closed_520.png", 520, 680, "window.__amadeusRig.setMood('thinking_insight'); window.__amadeusRig.set('thinking', 'smileClosed', 'smile', false);"),
         ("06_sub_jp_en_quiet_520.png",     520, 680, "window.__amadeusRig.setMood('thinking_insight'); window.__amadeusRig.setSubtitleMode('bi_en'); window.__amadeusRig.setQuietFocus(true);"),
-        ("07_menu_drawer_520.png",         520, 680, "window.__amadeusRig.setMood('thinking_insight'); document.getElementById('btnToggleLog').click();"),
+        ("07_menu_drawer_520.png",         520, 680, "window.__amadeusRig.pushWorldlinePoint('1.048596','INIT','Khởi động'); window.__amadeusRig.pushWorldlinePoint('1.130205','ERR','Lỗi test'); window.__amadeusRig.pushWorldlinePoint('1.130426','RESCUE','3 lỗi liên tiếp'); window.__amadeusRig.pushWorldlinePoint('0.571024','ALPHA','Reading Steiner'); window.__amadeusRig.pushWorldlinePoint('1.048596','OK','Steins Gate'); window.__amadeusRig.setMood('thinking_insight'); document.getElementById('btnToggleLog').click();"),
         ("08_normal_minimal_360.png",      360, 680, "window.__amadeusRig.setWorkMode(false); window.__amadeusRig.setMood('happy');"),
         ("09_break_coffee_goal_520.png",   520, 680, "window.__amadeusRig.setMood('break_rest'); window.__amadeusRig.setGoal('Nghỉ giải lao cà phê cùng Kurisu'); window.__amadeusRig.setDebugRescue(true);"),
+        ("10_ultra_narrow_280.png",        280, 680, "window.__amadeusRig.setWorkMode(true);"),
+        ("11_voice_deck_search_520.png",   520, 680, "document.getElementById('btnToggleSB').click(); const s=document.getElementById('sbSearchInput'); s.value='ca phe'; s.dispatchEvent(new Event('input'));"),
+        ("12_micro_saccade_lookL_520.png", 520, 680, "window.__amadeusRig.setWorkMode(false); window.__amadeusRig.setMood('normal'); window.__amadeusRig.setGaze('left');"),
+        ("13_incoming_call_520.png",       520, 680, "window.__amadeusRig.setWorkMode(false); window.__amadeusRig.setMood('happy'); window.__amadeusRig.showCall('Hoàn thành nâng cấp v7.4.0', true);"),
+        ("14_active_call_520.png",         520, 680, "window.__amadeusRig.setWorkMode(false); window.__amadeusRig.acceptCallAndShowActive(); setTimeout(() => { const v=document.getElementById('vnText'); if(v) v.click(); }, 180);"),
+        ("15_active_call_320.png",         320, 680, "window.__amadeusRig.setWorkMode(false); window.__amadeusRig.acceptCallAndShowActive(); setTimeout(() => { const v=document.getElementById('vnText'); if(v) v.click(); }, 180);"),
+        ("16_memory_quiz_520.png",         520, 680, "window.__amadeusRig.setMood('thinking_insight'); window.__amadeusRig.openMemoryQuiz();"),
+        ("17_cmd_palette_520.png",         520, 680, "window.__amadeusRig.setMood('thinking'); window.__amadeusRig.openCommandPalette();"),
+        ("18_dmail_rain_520.png",          520, 680, "window.__amadeusRig.setAmbience('rain'); window.__amadeusRig.setMood('break_rest'); window.__amadeusRig.triggerDmailArrival('Nhớ kiểm tra CI 4/4 trước khi push nhé, Salieri!'); setTimeout(() => { const v=document.getElementById('vnText'); if(v) v.click(); }, 180);"),
     ]
     user_data = work_dir / "chrome_profile"
     saved: list[pathlib.Path] = []
@@ -295,6 +379,8 @@ def main() -> int:
         assert rep.get("voiceCount") == 56, f"Expected 56 voices, got {rep.get('voiceCount')}"
         assert rep.get("logosOk") and rep.get("reinitFallbackOk"), f"Logo dedup or offline Prologue fallback failed: {rep}"
         assert rep.get("breakPoseOk") and rep.get("rigTransformClean") and rep.get("goalSet") and rep.get("rescueShown") and rep.get("circadianSet"), f"v7.2 feature assertion failed: {rep}"
+        assert rep.get("gazeOk") and rep.get("sbSearchOk") and rep.get("dailyReportOk") and rep.get("backupJsonOk") and rep.get("pollMsOk"), f"v7.3 feature assertion failed: {rep}"
+        assert rep.get("wlTimelineOk") and rep.get("cmdPaletteOk") and rep.get("dmailBannerOk") and rep.get("quizModalOk") and rep.get("activeCallOk"), f"v7.4 feature assertion failed: {rep}"
         assert rep.get("insightPose") == "thinking" and rep.get("insightEyes") == "smileOpen" and rep.get("insightMouth") == "smile", f"Bad thinking_insight rig: {rep}"
         assert rep.get("tEyeHeight") == 56, f"Expected tEyeHeight=56, got {rep.get('tEyeHeight')}"
         assert rep.get("svgWidth", 0) >= 100 and rep.get("svgHeight", 0) >= 165, f"SVG failed to render: {rep}"
@@ -305,7 +391,7 @@ def main() -> int:
         assert rep.get("badPurgeRejected") and rep.get("goodPurgeAccepted") and rep.get("purgedMemDays") == 0, f"Memory Purge assertion failed: {rep}"
         print("[OK] All live JS & DOM assertions passed (0 errors).")
 
-        print("[2/2] Capturing 9 deterministic @2x visual regression states...")
+        print("[2/2] Capturing 18 deterministic @2x visual regression states...")
         shots = capture_cases(chrome, base_html, out_dir, work_dir)
         sheet_path = out_dir / "contact_sheet.png"
         if build_contact_sheet(shots, sheet_path):

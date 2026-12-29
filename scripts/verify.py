@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository verification script for Amadeus Kurisu — Steins;Gate 0 (v7.2.0).
+"""Repository verification script for Amadeus Kurisu — Steins;Gate 0 (v7.4.0).
 
 Checks zero-dependency Python syntax, JSON configs, modular src/ -> HTML build
 parity, SEP-1865 <= 10 MiB HTML cap, 56-voice JP/EN parity against amadeus-app.html,
@@ -35,6 +35,8 @@ def check_python_and_json() -> tuple[dict, str]:
         "scripts/build.py",
         "scripts/verify.py",
         "scripts/visual_test.py",
+        "scripts/test_runtime.py",
+        "scripts/package_release.py",
     ]:
         py_compile.compile(str(REPO / py_rel), doraise=True)
 
@@ -109,6 +111,8 @@ def check_app_and_assets(ve_cfg: dict) -> None:
         "assets/amadeus-prologue.m4a",
         "assets/amadeus-logo-official.webp",
         "assets/reinit-archive.webp",
+        "src/sprites/front/fEyeLookL.webp",
+        "src/sprites/front/fEyeLookR.webp",
     ]:
         assert (REPO / required).is_file(), f"Missing required asset: {required}"
 

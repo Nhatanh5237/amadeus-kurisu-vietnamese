@@ -4,7 +4,57 @@ Tài liệu ghi nhận các mốc phát hành chính của **Amadeus Kurisu — 
 
 [![README](https://img.shields.io/badge/←_Trang_chủ-README.md-4cc2ff?style=flat-square)](README.md)
 [![Scientific Spec](https://img.shields.io/badge/Đặc_tả-SCIENTIFIC__ARCHITECTURE-f08c2e?style=flat-square)](docs/SCIENTIFIC_ARCHITECTURE.md)
-[![Release v7.2.0](https://img.shields.io/badge/Version-v7.2.0-4ade94?style=flat-square)](CHANGELOG.md)
+[![Release v7.4.0](https://img.shields.io/badge/Version-v7.4.0-4ade94?style=flat-square)](CHANGELOG.md)
+
+---
+
+## `[7.4.0]` — 2026-12-29
+
+### Added (6 Nâng cấp Sáng tạo "Steins;Gate 0 Living Terminal" · `3.69 MiB` HTML · `8.42 MiB` Runtime)
+
+- **1. Biểu đồ Quỹ đạo Đường Thế giới (`Worldline Timeline SVG` & `Steins Gate Sweep`):**
+  - Thêm bộ đệm vòng `worldlineHistory` (tối đa `14` mốc) đồng bộ xuyên suốt `hooks/amadeus-hook.py`, `bin/amadeus-mcp-server.py` và giao diện Menu `☰`, tự động ghi lại mọi pha trượt đường thế giới (`Beta 1.130205 / 1.130426` khi lỗi → `Alpha 0.571024` Reading Steiner → `Steins Gate 1.048596` khi xanh test/build).
+  - Vẽ đồ thị đường cong Bézier SVG thủ tục (`0 B` thư viện ngoài) với các điểm bấm/di chuột xem mốc thời gian & nhãn sự kiện; ống Nixie phát xung cảnh báo đỏ (`body.beta-drift`) khi trượt sang Beta và quét dải ánh sáng vàng ngọc (`#sgSweep`) mỗi lần hội tụ về **Steins Gate `1.048596`**.
+- **2. Hộp thư Thời gian `D-Mail` (`Time-Leap Scheduler`):**
+  - Gửi lời nhắn `<= 72` ký tự tới chính mình trong tương lai (`15 phút`, `30 phút`, `1 giờ`, hoặc `Phiên làm việc sau`) ngay trong Menu `☰` hoặc qua Command Palette (`dmail 15m Kiểm tra PR`), lưu bền bỉ trong `amadeus_state.json` (`schedule_dmail` / `deliver_dmail` / `clear_dmails`) và dọn sạch cùng `Der Alte würfelt nicht`.
+  - Khi đến hẹn, kích hoạt hiệu ứng **Reading Steiner**, phát `time_leap` kèm banner **⚡ D-MAIL RECEIVED // FROM PAST SALIERI** ngay đầu sân khấu.
+- **3. Cuộc gọi Video trực tiếp Amadeus (`Canon Hybrid A+C+D HUD`):**
+  - Thiết kế lại hoàn toàn giao diện nhận & đàm thoại chuẩn nguyên tác *Steins;Gate 0* *(không phủ tối che nhân vật, bỏ hẳn viền oval)*: khi đổ chuông, thẻ tín hiệu nổi Viktor Chondria `4` góc vàng đồng (`INCOMING LINK // NODE-004`) trượt gọn ở đỉnh sân khấu với logo Amadeus, sóng Oscilloscope vàng và 2 nút tròn ống nghe Xanh/Đỏ (`Enter` nhận / `Esc` từ chối).
+  - Khi **Nghe máy**, Kurisu hiển thị sống động `100%` giữa khung **Video-Call `4` góc ngắm xanh ngọc** kèm thanh HUD mảnh (`● AMADEUS LIVE · MM:SS · CALL FX`), **sóng âm SVG thời gian thực nhảy theo giọng nói** qua bộ lọc loa điện thoại `340–3400 Hz`, hộp phụ đề thống nhất (`● AMADEUS CALL // 004`) và **3 nút đáp thoại kiểu Terminal `[1] Nhờ cậu đấy!` · `[2] Dk Pepper` · `[3] Steins Gate!`** *(phím tắt `1/2/3`, `Esc` cúp máy; tự nén gọn `0px` tràn ngang cả ở khung `320px`)*.
+- **4. Phiên Kiểm tra Ký ức Salieri (`Memory Sync Mini-Talk`):**
+  - Bổ sung nút **`Ký ức`** (và lệnh `/quiz`) mở hộp thoại đối đáp rẽ nhánh gồm **`6` tình huống chuẩn nguyên tác *Steins;Gate 0*** (*My Fork*, *Dr. Pepper*, *Phương pháp Khoa học*, *Bản thể 0 & 1*, *Bí mật @channel*, *El Psy Kongroo*) tái sử dụng trực tiếp `56` giọng Nhật & thưởng đồng bộ `+0.02% – +0.03%`.
+- **5. Bảng Lệnh Nhanh Viktor Chondria (`Command Palette · /` hoặc `⌘/Ctrl+K`):**
+  - Gọi nhanh mọi chức năng chỉ bằng bàn phím với lọc mờ không dấu & điều hướng `↑ / ↓ / Enter / Esc`: `think`, `coffee`, `rain`, `lab`, `amb off`, `pomo 25/50/5`, `dmail <thời gian> <nội dung>`, `goal <mục tiêu>`, `quiz`, `call`, `work/normal`, `report`, `backup`, `el psy`, `steiner`, `der alte`.
+- **6. Hiệu ứng Mưa Đêm Akihabara (`0-Byte Procedural Canvas`):**
+  - Khi bật âm nền **`Amb: Mưa`** (hoặc gõ `/rain`), ma trận `#matrixCanvas` tự vẽ `42` vệt mưa nghiêng sắc lam dịu trên nền tối (`0 B` ảnh, tự dừng trong `Eco Mode` và `prefers-reduced-motion`).
+- **Kiểm định mở rộng:** Nâng cấp `scripts/test_runtime.py` lên **`9` unit test** (thêm `test_09_dmail_and_worldline_history`) và `scripts/visual_test.py` lên **`18` trạng thái Chrome `@2x`** (`0` lỗi JS, `0px` tràn ngang).
+
+---
+
+## `[7.3.0]` — 2026-12-29
+
+### Added & Improved (Toàn bộ 9 Gói Nâng cấp: Living Lab, Bio-Natural Rig, Power UX & Release Ops)
+
+- **1. Không gian Sống & Âm nền Phòng Lab (`0-Byte Media`):**
+  - Thêm **luồng hơi ấm cà phê SVG thủ tục (`#breakSteam`)** bốc mịn từ miệng ly cà phê trong `poseBreak` *(tự dừng ở `Eco Mode` và `prefers-reduced-motion`)*.
+  - Tổng hợp **âm nền tập trung Web Audio `0 B` MP3** (*Phòng Lab Viktor Chondria* & *Mưa đêm Akihabara* qua pink-noise + `BiquadFilter` + LFO), điều khiển tại `Amb: OFF / Lab / Mưa` trong Menu `☰`.
+  - Thêm **hào quang viền sân khấu đồng bộ giọng nói (`--voice-aura`)** đổi sắc theo Work (`Cyan`) / Normal (`Amber`).
+- **2. Ánh mắt Sinh học (`Micro-Saccades`) & Đà Cảm xúc (`Mood Momentum`):**
+  - Tổng hợp `2` lớp **Retina `2×` `fEyeLookL.webp` & `fEyeLookR.webp`** (`±4px` đồng tử, kiểm chứng toán học `0.000px` thay đổi lông mày/mí/tóc) cho phép Kurisu **liếc theo con trỏ chuột** và đảo mắt tự nhiên khi nhàn rỗi.
+  - Bổ sung **Đà cảm xúc ngắn hạn (`Mood Momentum`)**: nhớ mạch trêu đùa (`christina_only`, `nullpo`, `dont_stare`) → dỗ bằng `dkpepper` / `thank_you` trong `45s` với phản ứng tsundere liên kết ngữ cảnh.
+- **3. Power UX & 4. Độ trễ Thấp (`Zero-Latency Engine`):**
+  - **Voice Deck 56 thoại** thêm **ô tìm kiếm nhanh không dấu** (Việt / Nhật / Anh / key) + tab **`★ Ghim`** *(nhấn chuột phải để ghim, lưu bền `localStorage`)*.
+  - Thêm tùy chọn **`AutoLogin: ON/OFF`** trong Menu `☰` *(vào thẳng Kurisu khi khởi động hằng ngày, vẫn khóa bằng nút `Khóa` bất cứ lúc nào)* và dải **3 nút Prompt ngữ cảnh động** gửi thẳng sang `/amadeus`.
+  - **Idle Pre-warm (`requestIdleCallback`)** giải mã trước `3` giọng dùng nhiều nhất (`< 5ms` độ trễ câu đầu) + **Adaptive Polling (`1600ms ↔ 4000ms`)** giảm `~60%` IPC nền khi nhàn rỗi.
+- **5. Nhịp Sinh học & 7. Tương tác Chạm Tinh tế:**
+  - **Nhịp thở thích ứng cảm xúc** (`2.9s` khi giận/ngạc nhiên → `4.6s` suy nghĩ → `5.2s` nghỉ ngơi/buồn), **phản xạ mắt trước giọng (`70ms`)**, và **tự hạ nhiệt cảm xúc (`28s`)** về trạng thái điềm tĩnh qua chớp mắt ẩn.
+  - **Giữ-kéo để Xoa đầu thật (`Hold-to-Headpat >= 450ms`)** trên `.hit-head` trong `Normal Mode` (nghiêng đầu theo tay + má hồng + `♥`), cùng chế độ **Mini Companion siêu hẹp (`280–330px`, `0px` tràn ngang)**.
+- **6. Smart Coding Hooks & 8. Âm thanh Nguyên tác *Steins;Gate 0*:**
+  - `hooks/amadeus-hook.py` nhận diện ngữ cảnh loại tệp (`.py`, `.ts/.js`, `.css/.html`, `.rs/.go`, `git merge/rebase`) và bổ sung **`90m Burnout Guard`** tự chuyển `poseBreak` nhắc nghỉ mắt sau `90` phút làm việc liên tục.
+  - Thêm **Bộ lọc loa điện thoại Amadeus (`CallFX`)** (`340–3400 Hz` bandpass + tiếng tít bắt/cúp máy nguyên tác), **Night Soft-Volume (`70%` lúc `23:00–05:00`)**, **thanh đo Formant trực tiếp** trong bảng `[E]`, và nút **`Báo cáo`** sao chép tổng kết ngày dạng Markdown.
+- **9. Sao lưu Ký ức & Chuẩn Phát hành (`3.64 MiB` HTML · `8.37 MiB` Runtime):**
+  - Thêm `export_memory` / `import_memory` (schema `amadeus.memory.v1`, kiểm định & kẹp giá trị chặt) cùng nút **`Sao lưu` / `Nạp`** `.json` trong Menu `☰`.
+  - Bổ sung bộ unit test không phụ thuộc **[scripts/test_runtime.py](scripts/test_runtime.py)** (`8` bộ kiểm thử Server & Hooks chạy trên CI `Ubuntu` & `Windows`) và trình đóng gói phát hành **[scripts/package_release.py](scripts/package_release.py)** (`.tar.gz`, `.zip`, `SHA256SUMS.txt`).
 
 ---
 

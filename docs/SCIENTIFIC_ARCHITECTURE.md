@@ -2,13 +2,13 @@
 
 # Kiến trúc Khoa học: Âm thanh, Điểm ảnh & Tương tác
 
-**Tài liệu Đặc tả Kỹ thuật Chuyên sâu — Amadeus Kurisu (*Steins;Gate 0*) v7.2.0**
+**Tài liệu Đặc tả Kỹ thuật Chuyên sâu — Amadeus Kurisu (*Steins;Gate 0*) v7.4.0**
 
 [![Quay lại README](https://img.shields.io/badge/←_Quay_lại-README.md-4cc2ff?style=flat-square)](../README.md)
 [![Contributing](https://img.shields.io/badge/Kỹ_thuật-CONTRIBUTING.md-4ade94?style=flat-square)](../CONTRIBUTING.md)
 [![Code of Conduct](https://img.shields.io/badge/Nguyên_tác-CODE__OF__CONDUCT.md-93a4b8?style=flat-square)](../CODE_OF_CONDUCT.md)
 [![Content License](https://img.shields.io/badge/Docs_License-CC_BY--NC_4.0-ffd280?style=flat-square)](../LICENSE-CONTENT)
-[![Runtime Spec](https://img.shields.io/badge/MCP_App-SEP--1865_%2F_3.57_MiB-f08c2e?style=flat-square)](../assets/amadeus-app.html)
+[![Runtime Spec](https://img.shields.io/badge/MCP_App-SEP--1865_%2F_3.69_MiB-f08c2e?style=flat-square)](../assets/amadeus-app.html)
 [![Audio DSP](https://img.shields.io/badge/Web_Audio-56_Clips_%2B_Lazy_5%3A12_Prologue-ffd280?style=flat-square)](#chương-i--kiến-trúc-âm-thanh--xử-lý-tín-hiệu-số-dsp)
 [![Retina Rig](https://img.shields.io/badge/SVG_Space-300×498_at_2x_WebP-4ade94?style=flat-square)](#chương-ii--hình-học-điểm-ảnh--hệ-tọa-độ-retina-2)
 
@@ -36,11 +36,11 @@ flowchart TB
     HIST["Viktor Chondria Log Ring Buffer (max 120 interactionHistory entries)"]
   end
 
-  subgraph UI["3. Tầng Trình diễn Self-Contained WebView (assets/amadeus-app.html · 3.57 MiB)"]
-    LG["Auth Gate: LoginOverlay (#loginOverlay) + OverridePrompt (#purgeOverlay)"]
-    RIG["Visual Rig: 4 Retina 2x Poses (48 WebP layers · 300x498 SVG + Crossed)"]
-    DSP["Audio DSP: 56 Clips ReplayGain (-18.5 dBFS) + AnalyserNode (fftSize 512) + EMA/Schmitt"]
-    MEM["Memory Loader: On-Demand MCP get_prologue -> Blob URL Streaming (05:12 Stereo)"]
+  subgraph UI["3. Tầng Trình diễn Self-Contained WebView (assets/amadeus-app.html · 3.69 MiB)"]
+    LG["Auth Gate & Living Terminal: LoginOverlay + Command Palette (/ / Cmd+K) + D-Mail + Memory Quiz"]
+    RIG["Visual Rig: 4 Retina 2x Poses (50 WebP layers + Micro-Saccades + SVG Steam + Akihabara Rain + Spring Physics)"]
+    DSP["Audio DSP: 56 Clips Formant EMA + 2-Way Active CallFX + 0-Byte Lab/Rain Ambience"]
+    MEM["Memory Loader & Worldline SVG: On-Demand MCP get_prologue (05:12) + 14-Point Worldline Attractor Graph"]
   end
 
   HK -->|"Cập nhật sự kiện & hook afplay (macOS)"| FL
@@ -210,6 +210,7 @@ Với $I_{\text{lid}} \in \{\text{fEyeHalf}, \text{fEyeClosed}, \text{fEyeBeam}\
 | `fEyeSad` | `80, 112 · 140×66` | `280×132 px` | `12.482 B` | Lông mày buồn rủ + mắt tím trầm |
 | `fEyeSurprised` | `80, 112 · 140×66` | `280×132 px` | `13.430 B` | Mày nhướng cao + mắt mở to |
 | `fEyeShy` | `80, 112 · 140×66` | `280×132 px` | `12.612 B` | Ánh mắt liếc ngượng |
+| `fEyeLookL` / `fEyeLookR` | `80, 112 · 140×66` | `280×132 px` | `11.610 – 11.640 B` | Micro-Saccades liếc trái/phải (`±4px` đồng tử, `0.0px` đổi mày/mi) |
 | `fEyeSadHalf` | `80, 112 · 140×66` | `280×132 px` | `11.604 B` | Chớp mắt khép nửa giữ nguyên lông mày buồn |
 | `fEyeSadClosed` | `80, 112 · 140×66` | `280×132 px` | `11.162 B` | Nhắm mắt trầm tư giữ nguyên lông mày buồn |
 | `fEyeFarewell` | `80, 112 · 140×66` | `280×132 px` | `10.464 B` | Cười híp mắt chia tay giữ lông mày buồn (*Steins;Gate 0*) |
@@ -313,12 +314,12 @@ stateDiagram-v2
 
 ### 4.1 Ngân sách Đóng gói SEP-1865 (`<= 10 MiB` Cap) & Hồ sơ RAM Thực tế
 
-Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML tự đóng gói tối đa **`10 MiB`** để bảo đảm nạp tức thì trong WebView sandbox không cần máy chủ HTTP nội bộ. Hệ thống tối ưu `assets/amadeus-app.html` từ `8.14 MiB` xuống chỉ còn **`3.57 MiB`** (`35.7%` trần, mở khóa **`6.43 MiB` / `64.3%` dư địa trống**) thông qua 4 cơ chế đồng bộ: (1) **tải lười Prologue `05:12` theo yêu cầu qua MCP `get_prologue`** (`-3.35 MiB`), (2) **chuẩn hóa `56` thoại mono sang `48 kbps` `32 kHz` AAC-LC** (`-1.07 MiB` Base64), (3) **hợp nhất logo Amadeus thành 1 WebP duy nhất** (`-0.15 MiB`) và (4) **nén gọn CSS/HTML/JSON xác định trong `scripts/build.py`**:
+Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML tự đóng gói tối đa **`10 MiB`** để bảo đảm nạp tức thì trong WebView sandbox không cần máy chủ HTTP nội bộ. Hệ thống giữ `assets/amadeus-app.html` ở mức **`3.69 MiB`** (`36.9%` trần, dư địa **`6.31 MiB` / `63.1%`**) thông qua 4 cơ chế đồng bộ: (1) **tải lười Prologue `05:12` theo yêu cầu qua MCP `get_prologue`** (`-3.35 MiB`), (2) **chuẩn hóa `56` thoại mono sang `48 kbps` `32 kHz` AAC-LC**, (3) **hợp nhất logo Amadeus thành 1 WebP duy nhất** (`-0.15 MiB`) và (4) **nén gọn CSS/HTML/JSON xác định trong `scripts/build.py`**:
 
 | Nhóm tài nguyên | Kích thước đóng gói | Chiến lược giải mã & Thu hồi | Tác động RAM đo thực tế |
 | :--- | :---: | :--- | :--- |
-| **`assets/amadeus-app.html`** *(tổng HTML)* | **`3.57 MiB`** (`3.742.990 B`) | `2.20 MiB` (`56` thoại) + `1.07 MiB` (`50` ảnh WebP) + `0.30 MiB` mã & cấu hình; **`0 B`** Prologue inline | WebView `+~92 MB` (`JS Heap 6,0 – 8,0 MB`) |
-| **Gói cài đặt runtime hoàn chỉnh** | **`8.29 MiB`** (`8.692.590 B`) | Sao chép đồng bộ sang `~/.gemini/config/plugins/steins-gate` qua `install.sh` / `install.ps1` | Đã gồm Python MCP Server + Hooks + `56` giọng + Prologue stereo `05:12` (`2.51 MiB`) |
+| **`assets/amadeus-app.html`** *(tổng HTML)* | **`3.69 MiB`** (`3.864.651 B`) | `2.20 MiB` (`56` thoại) + `1.10 MiB` (`52` ảnh WebP) + `0.39 MiB` mã & cấu hình; **`0 B`** Prologue inline | WebView `+~92 MB` (`JS Heap 6,0 – 8,0 MB`) |
+| **Gói cài đặt runtime hoàn chỉnh** | **`8.42 MiB`** (`8.832.144 B`) | Sao chép đồng bộ sang `~/.gemini/config/plugins/steins-gate` qua `install.sh` / `install.ps1` | Đã gồm Python MCP Server + Hooks + `56` giọng + Prologue stereo `05:12` (`2.51 MiB`) |
 | **`amadeus-mcp-server.py`** *(stdio)* | `< 35 KB` | `json` + `fcntl` chuẩn Python `3.9+` (`zero-dependency`) | `~15 MB` nghỉ · `~46 MB` hoạt động (`+0,09 MB` sau `100` poll) |
 | **`amadeus-hook.py`** *(lifecycle)* | `< 25 KB` | Tiến trình ngắn hạn theo sự kiện Agent/Git rồi thoát hẳn | `0 MB` nền (chỉ bật `~16 MB` trong `~0,2s`) |
 
@@ -338,7 +339,7 @@ Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML t
 - **Tiêu chí nghiệm thu điểm ảnh `0px` (`Retina @2x Rig Audit`):**
   - **`0px` lỗi lông mày kép & đứt nét:** `12` lớp mắt `280×132 px` (`9` chuẩn Huke + `3` chia tay nội suy Cosine trên `y ∈ [56, 62]`) và `8` lớp miệng `96×64 px` (`<= 17px` trong SVG) dùng chung `viewBox="0 0 300 498"`.
   - **`0` bóng ma hoán đổi khung:** `.face-patch` khóa `transition: none;` cùng trạng thái `active` đơn lớp.
-  - **Đóng gói mô-đun & kiểm định tự động (`v7.2.0`):** Mã nguồn được quản lý tại `src/` (`48` lớp đồ họa WebP trên `4` tư thế + `2` ảnh UI/CG + `56` tệp thoại `.m4a` `48 kbps` `32 kHz` mono AAC-LC) và biên dịch xác định qua `python3 scripts/build.py` (**`3.57 MiB`** `< 10 MiB`, cảnh báo sớm ở `6.5 MiB`), xác minh tự động bằng `python3 scripts/verify.py` (CI `.github/workflows/verify.yml`) và kiểm thử hồi quy hình ảnh/JS Chrome `@2x` qua `python3 scripts/visual_test.py`.
+  - **Đóng gói mô-đun & kiểm định tự động (`v7.4.0`):** Mã nguồn được quản lý tại `src/` (`50` lớp đồ họa WebP trên `4` tư thế + Micro-Saccades + `2` ảnh UI/CG + `56` tệp thoại `.m4a` `48 kbps` `32 kHz` mono AAC-LC) và biên dịch xác định qua `python3 scripts/build.py` (**`3.69 MiB`** `< 10 MiB`, cảnh báo sớm ở `6.5 MiB`), xác minh tự động bằng `python3 scripts/verify.py`, `9` unit test `python3 scripts/test_runtime.py` (CI `.github/workflows/verify.yml` 4 job Linux & Windows) và kiểm thử hồi quy hình ảnh/JS Chrome `@2x` (`18` trạng thái, `280px–520px`) qua `python3 scripts/visual_test.py`.
 
 ---
 
@@ -358,7 +359,7 @@ xychart-beta
 
 ### 4.5 Bảng Truy vết Hàm (`Symbol-to-File Traceability Matrix`)
 
-Bảng ánh xạ trực tiếp các hàm và hằng số lõi đã đề cập trong 4 chương trên tới các mô-đun nguồn (`v7.2.0`):
+Bảng ánh xạ trực tiếp các hàm và hằng số lõi đã đề cập trong 4 chương trên tới các mô-đun nguồn (`v7.4.0`):
 
 | Ký hiệu / Hàm lõi | Tệp nguồn | Chức năng thực thi |
 | :--- | :--- | :--- |

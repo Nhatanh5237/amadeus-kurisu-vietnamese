@@ -38,6 +38,57 @@
       <span id="goalPillTxt" class="goal-pill-txt"></span>
       <button id="btnGoalPillDone" class="goal-pill-done" title="Đánh dấu hoàn thành mục tiêu">✓</button>
     </div>
+    <div id="dmailBanner" class="dmail-banner hidden" role="status" aria-live="polite">
+      <div class="dmail-banner-head">
+        <span>⚡ D-MAIL RECEIVED // FROM PAST SALIERI</span>
+        <button id="btnDismissDmail" class="mini-btn">Đã rõ</button>
+      </div>
+      <div id="dmailBannerTxt" class="dmail-banner-txt"></div>
+    </div>
+    <span class="vid-corner vc-tl" aria-hidden="true"></span>
+    <span class="vid-corner vc-tr" aria-hidden="true"></span>
+    <span class="vid-corner vc-bl" aria-hidden="true"></span>
+    <span class="vid-corner vc-br" aria-hidden="true"></span>
+    <div id="callOverlay" class="call-hud-wrap hidden" role="region" aria-label="Amadeus Live Call">
+      <div id="callRingingBtns" class="acd-ring-card">
+        <span class="hk tl" aria-hidden="true"></span><span class="hk tr" aria-hidden="true"></span>
+        <span class="hk bl" aria-hidden="true"></span><span class="hk br" aria-hidden="true"></span>
+        <div class="acd-ring-top">
+          <div class="acd-ring-kicker"><span class="rdot"></span><span id="callTitle">INCOMING LINK // NODE-004</span></div>
+          <span id="callRingSig" class="acd-ring-sig">CALL FX · 1.048596</span>
+        </div>
+        <div class="acd-ring-main">
+          <div class="acd-logo-box"><img id="callLogo" alt="Amadeus" /></div>
+          <div class="acd-meta">
+            <div id="callSub" class="acd-name">Makise Kurisu</div>
+            <div id="callReasonBadge" class="acd-reason">Amadeus System [Lab Mem 004]</div>
+            <svg class="acd-scope-mini" viewBox="0 0 180 18" aria-hidden="true">
+              <line x1="0" y1="9" x2="180" y2="9" stroke="rgba(246,196,83,0.18)" stroke-dasharray="2 2"/>
+              <path class="acd-scope-path" d="M0 9 L24 9 L31 3 L37 15 L43 9 L78 9 L86 2 L94 16 L101 9 L136 9 L143 4 L150 14 L156 9 L180 9" fill="none" stroke="#f6c453" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="acd-ring-btns">
+            <button id="btnDeclineCall" class="acd-fab dec" title="Để sau [Esc]" aria-label="Từ chối cuộc gọi"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(135deg)" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+            <button id="btnAcceptCall" class="acd-fab acc" title="Nghe máy [Enter]" aria-label="Nghe máy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div id="callActivePanel" class="acd-live-hud hidden">
+        <div class="acd-live-l">
+          <span class="ldot" aria-hidden="true"></span>
+          <span class="acd-live-id">AMADEUS LIVE</span>
+          <strong id="callTimer" class="acd-live-time">00:00</strong>
+          <span id="callFxBadge" class="acd-fx-tag">CALL FX</span>
+        </div>
+        <div class="acd-live-r">
+          <svg class="acd-live-wave" viewBox="0 0 64 16" aria-hidden="true">
+            <path id="callLiveWavePath" d="M0 8 Q8 6.8, 16 8 T32 8 T48 8 T64 8" fill="none" stroke="#4ade94" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <button id="btnHangupCall" class="acd-end-btn" title="Kết thúc cuộc gọi [Esc]" aria-label="Kết thúc cuộc gọi"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(135deg)" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div id="sgSweep" class="sg-sweep" aria-hidden="true"></div>
 
     <div id="kurisuRig" class="kurisu-rig">
       <div class="kurisu-breath">
@@ -57,6 +108,8 @@
             <image id="fEyeSad"       class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeSad.webp}}" />
             <image id="fEyeSurprised" class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeSurprised.webp}}" />
             <image id="fEyeShy"       class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeShy.webp}}" />
+            <image id="fEyeLookL"     class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeLookL.webp}}" />
+            <image id="fEyeLookR"     class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeLookR.webp}}" />
             <image id="fEyeSadHalf"   class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeSadHalf.webp}}" />
             <image id="fEyeSadClosed" class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeSadClosed.webp}}" />
             <image id="fEyeFarewell"  class="face-patch" x="80" y="112" width="140" height="66" href="{{ASSET:src/sprites/front/fEyeFarewell.webp}}" />
@@ -116,10 +169,20 @@
           <div class="hit-zone hit-coat" data-zone="coat"></div>
         </div>
 
-        <!-- POSE 4: UNIFIED 300x498 SVG COFFEE BREAK RIG (600x996 2x Retina WebP q96, Steins;Gate 0 Relaxed Smile + Closed Eye-Smile + 3 Restrained Mouths) -->
+        <!-- POSE 4: UNIFIED 300x498 SVG COFFEE BREAK RIG (600x996 2x Retina WebP q96, Steins;Gate 0 Relaxed Smile + Closed Eye-Smile + Procedural Steam) -->
         <div id="poseBreak" class="pose-rig pose-break">
           <svg id="breakSvgRig" class="pose-svg" viewBox="0 0 300 498" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Amadeus Makise Kurisu — Coffee Break">
+            <defs>
+              <filter id="steamBlur" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="1.5" />
+              </filter>
+            </defs>
             <image id="bBaseImg" x="0" y="0" width="300" height="498" href="{{ASSET:src/sprites/break/bBaseImg.webp}}" />
+            <g id="breakSteam" class="break-steam" filter="url(#steamBlur)" aria-hidden="true">
+              <path class="steam-wisp w1" d="M 140 307 C 136 293, 146 281, 141 264 C 138 255, 143 248, 145 243" />
+              <path class="steam-wisp w2" d="M 147 308 C 152 292, 142 279, 149 261 C 152 252, 147 245, 145 239" />
+              <path class="steam-wisp w3" d="M 154 307 C 158 294, 150 282, 155 266 C 158 257, 152 250, 150 245" />
+            </g>
             <image id="bEyeHalf" class="face-patch" x="83" y="100" width="134" height="67" href="{{ASSET:src/sprites/break/bEyeHalf.webp}}" />
             <image id="bEyeClosed" class="face-patch" x="83" y="100" width="134" height="67" href="{{ASSET:src/sprites/break/bEyeClosed.webp}}" />
             <image id="bMouthTalk1" class="face-patch" x="123" y="168" width="43" height="30" href="{{ASSET:src/sprites/break/bMouthTalk1.webp}}" />
@@ -149,6 +212,7 @@
         <select id="testVoiceSelect" class="audio-test-select" aria-label="Chọn file âm thanh thử nghiệm"></select>
         <button id="btnTestPlay" class="mini-btn" style="border-color:var(--mint);color:var(--mint)">Phát thử</button>
         <button id="btnTestStop" class="mini-btn">Dừng</button>
+        <div class="dsp-meter" title="Mức năng lượng formant giọng nói trực tiếp"><div id="dspMeterFill" class="dsp-meter-fill"></div></div>
         <span id="testExprMeta" class="audio-test-meta">Bình thường · ngậm</span>
       </div>
     </section>
@@ -160,12 +224,17 @@
         <div class="drawer-actions">
           <div class="sb-filters" role="tablist">
             <button class="sb-tab active" data-filter="all" role="tab">Tất cả (56)</button>
+            <button class="sb-tab" data-filter="fav" role="tab">★ Ghim</button>
             <button class="sb-tab" data-filter="work" role="tab">Làm việc (27)</button>
             <button class="sb-tab" data-filter="call" role="tab">Cuộc gọi (6)</button>
             <button class="sb-tab" data-filter="normal" role="tab">Giao tiếp (23)</button>
           </div>
           <button id="btnCloseSB" class="mini-btn" title="Đóng [Esc]">Đóng</button>
         </div>
+      </div>
+      <div class="sb-search-row">
+        <input id="sbSearchInput" class="sb-search-input" type="search" placeholder="Tìm thoại (tiếng Việt không dấu / Nhật / mã)..." aria-label="Tìm câu thoại" />
+        <span class="sb-fav-hint">Chuột phải: ★ Ghim</span>
       </div>
       <div id="soundboard" class="soundboard"></div>
     </section>
@@ -200,7 +269,40 @@
           <button id="btnHookChime" class="mini-btn" aria-pressed="false" title="Phát giọng qua loa macOS khi Agent xong/lỗi">Hook: OFF</button>
           <button id="btnAutoCall" class="mini-btn" title="Tự gọi khi xong tác vụ lớn">AutoCall: ON</button>
           <button id="btnEco" class="mini-btn" title="Tiết kiệm pin Canvas [X]">Eco: OFF</button>
+          <button id="btnAmbience" class="mini-btn" title="Âm nền tập trung tổng hợp (OFF / Lab / Mưa đêm)">Amb: OFF</button>
+          <button id="btnCallFilter" class="mini-btn" title="Lọc âm loa điện thoại Amadeus khi nghe cuộc gọi">CallFX: ON</button>
+          <button id="btnNightVol" class="mini-btn" title="Tự giảm nhẹ 70% âm lượng lúc 23:00-05:00">Night: ON</button>
+          <button id="btnAutoLogin" class="mini-btn" title="Tự động vào thẳng Amadeus khi mở bảng (vẫn mở lại bằng nút Khóa)">AutoLogin: OFF</button>
         </div>
+      </div>
+
+      <div class="menu-section quick-prompts-row" id="quickPromptsRow">
+        <button id="btnQuickPrompt1" class="mini-btn qp-btn" title="Gửi gợi ý ngữ cảnh sang /amadeus">Review diff</button>
+        <button id="btnQuickPrompt2" class="mini-btn qp-btn" title="Gửi gợi ý ngữ cảnh sang /amadeus">Tối ưu kiến trúc</button>
+        <button id="btnQuickPrompt3" class="mini-btn qp-btn" title="Gửi gợi ý ngữ cảnh sang /amadeus">Tìm edge case</button>
+        <button id="btnMemoryQuiz" class="mini-btn" style="border-color:rgba(74,222,148,0.45);color:#8bf3bb" title="Phiên kiểm tra đồng bộ ký ức Salieri">Ký ức</button>
+        <button id="btnDailyReport" class="mini-btn" style="margin-left:auto;border-color:rgba(245,192,92,0.45);color:#f6d48a" title="Sao chép tóm tắt thành quả hôm nay (Markdown)">Báo cáo</button>
+      </div>
+
+      <div class="menu-section wl-timeline-box">
+        <div class="wl-timeline-head">
+          <span>WORLDLINE TIMELINE</span>
+          <span id="wlTimelineMeta" class="wl-timeline-meta">1.048596 · Steins Gate</span>
+        </div>
+        <svg id="wlTimelineSvg" class="wl-timeline-svg" viewBox="0 0 360 52" preserveAspectRatio="none" role="img" aria-label="Biểu đồ phân nhánh đường thế giới"></svg>
+      </div>
+
+      <div class="menu-section dmail-row">
+        <input id="dmailInput" class="goal-input" type="text" maxlength="72" placeholder="Gửi D-Mail tới tương lai (≤72 ký tự)..." aria-label="Nội dung D-Mail" />
+        <select id="dmailDelay" class="dmail-select" aria-label="Thời gian nhận D-Mail">
+          <option value="15">15s</option>
+          <option value="900" selected>15p</option>
+          <option value="1800">30p</option>
+          <option value="3600">1h</option>
+          <option value="0">Phiên sau</option>
+        </select>
+        <button id="btnSendDmail" class="mini-btn" style="border-color:rgba(240,140,46,0.55);color:#ffd280" title="Gửi D-Mail xuyên đường thế giới">Gửi</button>
+        <span id="dmailCountBadge" class="dmail-badge hidden" title="Số D-Mail đang chờ gửi tới tương lai">0</span>
       </div>
 
       <div class="menu-section menu-focus-row">
@@ -223,6 +325,9 @@
           <span class="hidden"><strong id="memPomos">0</strong><strong id="memInsights">0</strong><strong id="statTestCount">0</strong><strong id="statPomoToday">0</strong><strong id="statStreak">1</strong><strong id="statBuild">0</strong><strong id="statFix">0</strong><strong id="statGit">0</strong><span id="memMilestone"></span></span>
         </div>
         <div class="drawer-actions">
+          <button id="btnBackupMem" class="mini-btn" title="Sao lưu lõi ký ức Salieri (.json)">Sao lưu</button>
+          <button id="btnRestoreMem" class="mini-btn" title="Khôi phục bản sao lưu ký ức (.json)">Nạp</button>
+          <input id="restoreMemInput" type="file" accept=".json,application/json" class="hidden" />
           <button id="btnExportLog" class="mini-btn" title="Xuất nhật ký Salieri (.txt)">Xuất</button>
           <button id="btnClearLog" class="mini-btn" title="Xóa dòng log tạm">Xóa</button>
         </div>
@@ -269,20 +374,46 @@
       <div id="chatActions" class="chat-actions hidden">
         <button id="btnChatAmadeus" class="action-btn primary">Gọi /amadeus</button>
       </div>
+
+      <div id="callReplyBar" class="acd-reply-bar hidden" role="group" aria-label="Câu đáp thoại nhanh">
+        <button id="btnCallReply1" class="acd-rbtn" title="Phím tắt [1]"><b>[1]</b> Nhờ cậu đấy!</button>
+        <button id="btnCallReply2" class="acd-rbtn" title="Phím tắt [2]"><b>[2]</b> Dk Pepper</button>
+        <button id="btnCallReply3" class="acd-rbtn epk" title="Phím tắt [3] — El Psy Kongroo và cúp máy"><b>[3]</b> Steins Gate!</button>
+      </div>
     </div>
   </div>
 </div>
 
-<div id="callOverlay" class="call-overlay hidden">
-  <img id="callLogo" class="call-logo" alt="Amadeus Incoming Call" />
-  <div id="callTitle" class="call-title">INCOMING CALL // AMADEUS</div>
-  <div id="callSub" class="call-sub">Makise Kurisu [Lab Mem 004] đang gọi...</div>
-  <div id="callReasonBadge" class="call-reason hidden"></div>
-  <div class="call-btns">
-    <button id="btnAcceptCall" class="call-accept">Nghe máy</button>
-    <button id="btnDeclineCall" class="call-decline">Từ chối</button>
+<div id="quizOverlay" class="kbd-overlay hidden" role="dialog" aria-modal="true" aria-label="Salieri Memory Sync Check">
+  <div class="kbd-card quiz-card">
+    <div class="kbd-head">
+      <span>AMADEUS // MEMORY SYNC CHECK</span>
+      <button id="btnQuizClose" class="mini-btn" title="Đóng [Esc]">Đóng</button>
+    </div>
+    <div class="quiz-body">
+      <div id="quizTag" class="quiz-tag">SALIERI TEST · LAB 004</div>
+      <div id="quizQuestion" class="quiz-question"></div>
+      <div id="quizChoices" class="quiz-choices"></div>
+    </div>
+    <div class="kbd-foot">
+      <span id="quizFeedback">Chọn câu trả lời để kiểm chứng ký ức Kurisu</span>
+      <button id="btnQuizNext" class="mini-btn" style="border-color:rgba(76,194,255,0.45);color:#9ce0ff">Câu khác</button>
+    </div>
   </div>
-  <div class="call-kbd">Enter: Nghe máy · Esc: Từ chối</div>
+</div>
+
+<div id="cmdOverlay" class="kbd-overlay hidden" role="dialog" aria-modal="true" aria-label="Viktor Chondria Command Palette">
+  <div class="kbd-card cmd-card">
+    <div class="cmd-input-wrap">
+      <span class="cmd-prompt">&gt;_</span>
+      <input id="cmdInput" class="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Lệnh nhanh: rain · coffee · pomo 50 · dmail 15m ... · quiz · goal ..." aria-label="Viktor Chondria Command" />
+    </div>
+    <div id="cmdList" class="cmd-list"></div>
+    <div class="kbd-foot">
+      <span>↑↓ Chọn · Enter Thực thi · Esc Đóng</span>
+      <span>TERMINAL · / hoặc ⌘K</span>
+    </div>
+  </div>
 </div>
 
 <div id="loginOverlay" class="login-overlay" role="dialog" aria-modal="true" aria-label="Amadeus System Login">
@@ -453,11 +584,12 @@
       <div class="kbd-row"><span class="kbd-key">L</span><span>Telemetry &amp; Memory</span></div>
       <div class="kbd-row"><span class="kbd-key">X</span><span>Chế độ Eco tiết kiệm</span></div>
       <div class="kbd-row"><span class="kbd-key">Space</span><span>Nghe lại / Dừng thoại</span></div>
+      <div class="kbd-row"><span class="kbd-key">/ / ⌘K</span><span>Viktor Chondria Terminal</span></div>
       <div class="kbd-row"><span class="kbd-key">?</span><span>Mở / đóng bảng phím</span></div>
     </div>
     <div class="kbd-foot">
       <span>Esc: Đóng hộp thoại / Dừng âm</span>
-      <span>LAB 004 · v7.2</span>
+      <span>LAB 004 · v7.4</span>
     </div>
   </div>
 </div>

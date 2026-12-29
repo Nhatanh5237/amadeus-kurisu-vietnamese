@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency deterministic bundler for Amadeus Kurisu — Steins;Gate 0 (v7.2.0).
+"""Zero-dependency deterministic bundler for Amadeus Kurisu — Steins;Gate 0 (v7.4.0).
 
 Compiles modular sources under src/ (index.html, styles.css, js/*.js, sprites/*)
 together with assets/voice-expressions.json and assets/voices/*.m4a into the

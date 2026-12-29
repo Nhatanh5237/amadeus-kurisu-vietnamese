@@ -217,6 +217,9 @@
     }
     spawnCenterFx(isChristinaEgg ? 'CHRISTINA!' : (isNullpoEgg ? 'GA!!' : 'AMADEUS ONLINE'));
     speakLine(welcomeLine, welcomeMood, welcomeKey, true, 240, false);
+    if (typeof prewarmPriorityVoices === 'function') prewarmPriorityVoices();
+    if (typeof syncAmbienceState === 'function') syncAmbienceState();
+    setTimeout(() => { if (typeof checkDueDmails === 'function') checkDueDmails(true); }, 2800);
     return { ok: true, userId: uid, cameFromReinit, easterEgg: isChristinaEgg ? 'christina' : (isNullpoEgg ? 'nullpo' : '') };
   }
 
@@ -1172,6 +1175,7 @@
 
     closePurgeModal();
     stopVoice(false, true);
+    if (typeof stopAmbience === 'function') stopAmbience(false);
     localInteractLockUntil = Date.now() + 9500;
     const nowSec = Date.now() / 1000;
 
@@ -1245,7 +1249,8 @@
 
   async function toggleDndMode() {
     state.dndEnabled = !state.dndEnabled;
-    if (state.dndEnabled) stopVoice(false, true);
+    if (state.dndEnabled) { stopVoice(false, true); if (typeof stopAmbience === 'function') stopAmbience(false); }
+    else if (typeof syncAmbienceState === 'function') syncAmbienceState();
     updateSettingsControlsUI();
     spawnCenterFx(state.dndEnabled ? 'DND SILENT' : 'AUDIO READY');
     const saved = await callServer('amadeus_sync', { action: 'settings', clientId: CLIENT_ID, dndEnabled: state.dndEnabled });
@@ -1309,6 +1314,7 @@
     sfxSlider.addEventListener('input', () => {
       const v = Math.max(0, Math.min(1, Number(sfxSlider.value) / 100));
       state.sfxVolume = Number(v.toFixed(2));
+      if (typeof syncAmbienceState === 'function') syncAmbienceState();
       if (audioCtx && audioCtx.state === 'running') {
         const now = audioCtx.currentTime;
         for (const [g, baseVal] of activeSfxGains) {
@@ -1323,8 +1329,40 @@
     });
   }
 
-  // Incoming Call Overlay (Autonomous Task-Completion & Manual Calls -> all 6 Call voices!)
+  // Incoming Call Floating Card -> Hybrid A+C+D Live Video-Call HUD (Autonomous & Manual Calls!)
   const callOverlay = document.getElementById('callOverlay');
+  const callRingingBtns = document.getElementById('callRingingBtns');
+  const callActivePanel = document.getElementById('callActivePanel');
+  const callReplyBar = document.getElementById('callReplyBar');
+  const callTimerEl = document.getElementById('callTimer');
+  const callFxBadgeEl = document.getElementById('callFxBadge');
+  let callSecInterval = null;
+  let callElapsedSec = 0;
+
+  function resetCallOverlayToRinging() {
+    if (callSecInterval) { clearInterval(callSecInterval); callSecInterval = null; }
+    callElapsedSec = 0;
+    document.body.classList.remove('call-live', 'call-ringing');
+    if (callOverlay) callOverlay.classList.remove('call-connected');
+    if (callRingingBtns) callRingingBtns.classList.remove('hidden');
+    if (callActivePanel) callActivePanel.classList.add('hidden');
+    if (callReplyBar) callReplyBar.classList.add('hidden');
+    const spk = document.getElementById('vnSpeaker');
+    if (spk) spk.textContent = 'MAKISE KURISU';
+    const wPath = document.getElementById('callLiveWavePath');
+    if (wPath) wPath.setAttribute('d', 'M0 8 Q8 6.8, 16 8 T32 8 T48 8 T64 8');
+    syncStatusPill();
+  }
+
+  function hangupActiveCall(withTone = true) {
+    lastUserActivityAt = Date.now();
+    if (callSecInterval) { clearInterval(callSecInterval); callSecInterval = null; }
+    stopVoice(false, true);
+    if (withTone && typeof playPhoneClickSfx === 'function') playPhoneClickSfx(false);
+    resetCallOverlayToRinging();
+    callOverlay.classList.add('hidden');
+  }
+
   document.getElementById('btnCall').addEventListener('click', () => {
     lastUserActivityAt = Date.now();
     openIncomingCallUI('Báo cáo hoàn tất công việc · Amadeus Call', false, true);
@@ -1332,11 +1370,31 @@
   document.getElementById('btnAcceptCall').addEventListener('click', async () => {
     lastUserActivityAt = Date.now();
     stopVoice(false, false);
-    callOverlay.classList.add('hidden');
+    if (typeof playPhoneClickSfx === 'function') playPhoneClickSfx(true);
     const vk = CALL_ACCEPT_POOL[callAcceptIdx % CALL_ACCEPT_POOL.length];
     callAcceptIdx += 1;
     const entry = VOICE_LINES[vk];
-    triggerVoicedReaction(vk, 'CALL', null, 'CONNECTED', { bypassDebounce: true, skipServerSync: true });
+
+    // Transition smoothly into Hybrid A+C+D Live Video-Call HUD (Kurisu stays 100% live!)
+    document.body.classList.remove('call-ringing');
+    document.body.classList.add('call-live');
+    callOverlay.classList.add('call-connected');
+    if (callRingingBtns) callRingingBtns.classList.add('hidden');
+    if (callActivePanel) callActivePanel.classList.remove('hidden');
+    if (callReplyBar) callReplyBar.classList.remove('hidden');
+    if (callFxBadgeEl) callFxBadgeEl.textContent = state.callFilterEnabled ? 'CALL FX' : 'HI-FI';
+    const spk = document.getElementById('vnSpeaker');
+    if (spk) spk.textContent = '● AMADEUS CALL // 004';
+    syncStatusPill();
+    callElapsedSec = 0;
+    if (callTimerEl) callTimerEl.textContent = '00:00';
+    if (callSecInterval) clearInterval(callSecInterval);
+    callSecInterval = setInterval(() => {
+      callElapsedSec += 1;
+      if (callTimerEl) callTimerEl.textContent = formatMMSS(callElapsedSec);
+    }, 1000);
+
+    triggerVoicedReaction(vk, 'CALL', null, '', { bypassDebounce: true, skipServerSync: true, keepSfx: true });
     const saved = await callServer('amadeus_sync', {
       action: 'resolve_call', clientId: CLIENT_ID, accepted: true, mood: entry[0], line: entry[1], voiceKey: vk,
     });
@@ -1345,14 +1403,34 @@
       if (saved.voiceNonce !== undefined) lastPlayedVoiceNonce = Math.max(lastPlayedVoiceNonce, Number(saved.voiceNonce));
     }
   });
+
+  function sendActiveCallReply(vk, mood, autoHangupMs = 0) {
+    triggerVoicedReaction(vk, 'CALL', null, '', { bypassDebounce: true, forceVoice: true, moodOverride: mood });
+    if (autoHangupMs > 0) {
+      setTimeout(() => {
+        if (callOverlay && callOverlay.classList.contains('call-connected')) hangupActiveCall(true);
+      }, autoHangupMs);
+    }
+  }
+  const bcr1 = document.getElementById('btnCallReply1');
+  if (bcr1) bcr1.addEventListener('click', () => sendActiveCallReply(pickNonRepeatingVoice(['thank_you', 'reward']), 'shy'));
+  const bcr2 = document.getElementById('btnCallReply2');
+  if (bcr2) bcr2.addEventListener('click', () => sendActiveCallReply(pickNonRepeatingVoice(['dkpepper', 'cup_noodle']), 'wink'));
+  const bcr3 = document.getElementById('btnCallReply3');
+  if (bcr3) bcr3.addEventListener('click', () => sendActiveCallReply('el_psy_kongroo', 'normal', 2900));
+  const bHang = document.getElementById('btnHangupCall');
+  if (bHang) bHang.addEventListener('click', () => hangupActiveCall(true));
+
   document.getElementById('btnDeclineCall').addEventListener('click', async () => {
     lastUserActivityAt = Date.now();
     stopVoice(false, false);
+    if (typeof playPhoneClickSfx === 'function') playPhoneClickSfx(false);
+    resetCallOverlayToRinging();
     callOverlay.classList.add('hidden');
     const vk = CALL_DECLINE_POOL[callDeclineIdx % CALL_DECLINE_POOL.length];
     callDeclineIdx += 1;
     const entry = VOICE_LINES[vk];
-    triggerVoicedReaction(vk, 'WARN', null, 'DECLINED', { bypassDebounce: true, skipServerSync: true });
+    triggerVoicedReaction(vk, 'WARN', null, 'DECLINED', { bypassDebounce: true, skipServerSync: true, keepSfx: true });
     const saved = await callServer('amadeus_sync', {
       action: 'resolve_call', clientId: CLIENT_ID, accepted: false, mood: entry[0], line: entry[1], voiceKey: vk,
     });
@@ -1570,19 +1648,42 @@
       return;
     }
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      openCmdPalette();
+      return;
+    }
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (cmdOverlayEl && !cmdOverlayEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') { e.preventDefault(); closeCmdPalette(); }
+      return;
+    }
+    if (quizOverlayEl && !quizOverlayEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') { e.preventDefault(); closeMemoryQuiz(); }
+      return;
+    }
     if (hotkeyOverlay && !hotkeyOverlay.classList.contains('hidden')) {
       if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); toggleHotkeyModal(false); }
       return;
     }
     if (!callOverlay.classList.contains('hidden')) {
-      if (e.key === 'Enter') {
+      if (callOverlay.classList.contains('call-connected')) {
+        if (e.key === 'Escape') { e.preventDefault(); hangupActiveCall(true); }
+        else if (e.key === '1') { e.preventDefault(); const b = document.getElementById('btnCallReply1'); if (b) b.click(); }
+        else if (e.key === '2') { e.preventDefault(); const b = document.getElementById('btnCallReply2'); if (b) b.click(); }
+        else if (e.key === '3') { e.preventDefault(); const b = document.getElementById('btnCallReply3'); if (b) b.click(); }
+      } else if (e.key === 'Enter') {
         e.preventDefault();
         document.getElementById('btnAcceptCall').click();
       } else if (e.key === 'Escape') {
         e.preventDefault();
         document.getElementById('btnDeclineCall').click();
       }
+      return;
+    }
+    if (e.key === '/') {
+      e.preventDefault();
+      openCmdPalette();
       return;
     }
     if (e.key === 'Escape') {
@@ -1641,6 +1742,13 @@
   let phase = 0;
   let viewW = 0;
   let viewH = 0;
+  const rainDrops = Array.from({ length: 42 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    len: 14 + Math.random() * 18,
+    spd: 0.018 + Math.random() * 0.022,
+    alpha: 0.11 + Math.random() * 0.16,
+  }));
 
   function resizeMatrix() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1700,6 +1808,23 @@
       ctx2d.fillText(txt, (idx % 3) * 14 - 8, y);
       idx++;
     }
+    // Cinematic Akihabara night rain streaks when Rain Ambience is active (0 B images!)
+    if (state.ambienceMode === 'rain' && !state.ecoMode && !reduceMotion) {
+      ctx2d.lineWidth = 1;
+      for (const drop of rainDrops) {
+        drop.y += drop.spd;
+        drop.x -= drop.spd * 0.14;
+        if (drop.y > 1.08) { drop.y = -0.06; drop.x = Math.random() * 1.15; }
+        if (drop.x < -0.05) drop.x = 1.05;
+        const rx = drop.x * viewW;
+        const ry = drop.y * viewH;
+        ctx2d.strokeStyle = `rgba(148, 214, 255, ${drop.alpha.toFixed(3)})`;
+        ctx2d.beginPath();
+        ctx2d.moveTo(rx, ry);
+        ctx2d.lineTo(rx - drop.len * 0.14, ry + drop.len);
+        ctx2d.stroke();
+      }
+    }
   }
 
   resizeMatrix();
@@ -1726,6 +1851,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopVoice(false, true);
+      if (typeof stopAmbience === 'function') stopAmbience(false);
       if (reinitAudioEl && !reinitAudioEl.paused) {
         reinitAudioEl.pause();
         if (btnReinitPause) btnReinitPause.textContent = 'TIẾP TỤC';
@@ -1733,10 +1859,12 @@
         reinitVirtualPaused = true;
         if (btnReinitPause) btnReinitPause.textContent = 'TIẾP TỤC';
       }
+    } else if (typeof syncAmbienceState === 'function') {
+      syncAmbienceState();
     }
   });
-  window.addEventListener('pagehide', () => { stopVoice(false, false); stopReinitAudio(true); clearDeleteFxTimers(); });
-  window.addEventListener('beforeunload', () => { stopVoice(false, false); stopReinitAudio(true); clearDeleteFxTimers(); });
+  window.addEventListener('pagehide', () => { stopVoice(false, false); if (typeof stopAmbience === 'function') stopAmbience(true); stopReinitAudio(true); clearDeleteFxTimers(); });
+  window.addEventListener('beforeunload', () => { stopVoice(false, false); if (typeof stopAmbience === 'function') stopAmbience(true); stopReinitAudio(true); clearDeleteFxTimers(); });
 
   renderNixie(state.worldline);
   updateSettingsControlsUI();
@@ -1749,6 +1877,12 @@
   }
   vnText.textContent = formatDialogueText(state.line, state.voiceKey);
   renderLog(state.log);
-  showLoginScreen(false);
+  if (state.autoLogin && !state.systemPurged) {
+    isLoggedIn = true;
+    hideLoginScreen(true);
+    setTimeout(() => { if (typeof checkDueDmails === 'function') checkDueDmails(true); }, 2200);
+  } else {
+    showLoginScreen(false);
+  }
   connectHost();
 })();

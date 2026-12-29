@@ -2,7 +2,7 @@
   "name": "steins-gate",
   "displayName": "Amadeus Kurisu — Steins;Gate 0",
   "description": "Amadeus Kurisu Realization Project bundle (Steins;Gate 0): high-contrast UI theme, center-stage Amadeus MCP App with modular build pipeline, native 2x Retina WebP Face Rig across 4 poses (Front, Arms-Crossed, Interactive Thinking Pose with Duchenne smile, and Coffee Break Pose), 56 unique JP voices with JP+VI/JP+EN/JP subtitles, Workflow Nixie Divergence & Reading Steiner, Salieri Memory Arc, Experiment Goal, 3-Error Debug Rescue, Circadian Ambience, Quiet Focus, Eco/DND, Git-aware hooks, Autonomous Calls, and /amadeus skill.",
-  "version": "7.2.0",
+  "version": "7.4.0",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/amadeus Chào Kurisu, mở bảng tương tác Amadeus và bắt đầu làm việc nào!",

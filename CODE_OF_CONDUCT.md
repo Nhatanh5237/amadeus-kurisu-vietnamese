@@ -2,7 +2,7 @@
 
 # Quy tắc Ứng xử & Hiến chương Tôn trọng Nguyên tác
 
-**Code of Conduct & Canonical Work Charter — Amadeus Kurisu (*Steins;Gate 0*) `v7.2.0`**
+**Code of Conduct & Canonical Work Charter — Amadeus Kurisu (*Steins;Gate 0*) `v7.4.0`**
 
 **Tác giả & Người duy trì duy nhất (`Author & Sole Maintainer`):** [@quochoangngo911-dev](https://github.com/quochoangngo911-dev)
 
