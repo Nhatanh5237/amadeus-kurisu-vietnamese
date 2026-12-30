@@ -47,7 +47,7 @@ flowchart TB
   SK -->|"tools/call: amadeus_react / open_amadeus"| FL
   FL <--> LS
   FL --> HIST
-  LS <-->|"SEP-1865 postMessage JSON-RPC 2.0 (poll 1600ms + forceFocus)"| DSP
+  LS <-->|"SEP-1865 postMessage JSON-RPC 2.0 (Adaptive Poll 1.6s-4.0s + forceFocus)"| DSP
   LG --> RIG
   DSP --> RIG
   LG --> MEM
@@ -64,7 +64,7 @@ Khi chạy dưới dạng plugin MCP App trong Antigravity, cùng một tài li�
 Hệ thống giải quyết triệt để qua **4 lớp khóa liên hoàn**:
 
 1. **Định danh phiên bản WebView (`CLIENT_ID`) & Bộ đếm thế hệ cục bộ (`playGen`, `sfxGen`):** Mỗi iframe khởi tạo một `CLIENT_ID` ngẫu nhiên; mọi yêu cầu `stopVoice()` lập tức tăng `playGen` để hủy ngay các `Promise` giải mã hoặc timer đang chờ (`voiceDelayTimer`).
-2. **Bầu chọn chủ sở hữu duy nhất (`activeClientId`) dưới `fcntl.flock`:** Mỗi chu kỳ poll (`1600ms`) hoặc khi nhận kết quả công cụ (`fromToolResult -> pollServerState(true)`), `amadeus-mcp-server.py` thực thi quy tắc bầu chọn đơn-khách:
+2. **Bầu chọn chủ sở hữu duy nhất (`activeClientId`) dưới `fcntl.flock`:** Mỗi chu kỳ Adaptive Poll (`1600ms` khi hoạt động ↔ `4000ms` khi nhàn rỗi `> 60s`) hoặc khi nhận kết quả công cụ (`fromToolResult -> pollServerState(true)`), `amadeus-mcp-server.py` thực thi quy tắc bầu chọn đơn-khách:
 
 $$\text{grantOwner}(\text{client}) \iff (\text{curOwner} = \varnothing) \lor (\text{curOwner} = \text{client}) \lor \text{hasFocus} \lor (t_{\text{now}} - \text{curSeen} > 4.0\text{s})$$
 
@@ -110,7 +110,7 @@ $$g_{\text{raw}} = \operatorname{clip}\left(\frac{0.119}{\text{RMS}},\, 0.78,\, 
 | :--- | :---: | :--- | :--- |
 | **56 tệp thoại `.m4a` độc nhất** *(48 kbps · 32 kHz mono AAC-LC)* | `2.302.326` bytes Base64 (`1.725.941` B đĩa) | Giải mã `AudioBuffer` theo yêu cầu + hàng đợi **LRU `Map`** (truy cập lại sẽ đẩy lên cuối) | `MAX_DECODED_AUDIO_CACHE = 10` clip (~`10–14 MB` PCM thay vì ~`75 MB` nếu giữ cả `56` clip) |
 | **Prologue stereo `05:12` (`amadeus-prologue.m4a`)** | **`0` B trong HTML** (`2.636.311` B stereo trên đĩa) | Tải lười theo yêu cầu qua **MCP `amadeus_sync(action="get_prologue")`** → giải mã `atob -> Blob('audio/mp4') -> URL.createObjectURL` vào `HTMLAudioElement` | `0 B` khi không mở Prologue; ~`2,5 MB` nén + giải mã luồng theo khung thời gian thực (tránh ~`120 MB` PCM); tự `URL.revokeObjectURL()` ngay khi dừng |
-| **Hiệu ứng tổng hợp UI (`SFX`)** | `0` bytes (tổng hợp hàm) | `OscillatorNode` (`sine` / `triangle` / `square` / `sawtooth`) qua nhánh gain `sfxVolume` độc lập | Tự hủy node ngay khi `onended` & theo dõi qua `activeSfxNodes` / `activeSfxGains` |
+| **Hiệu ứng tổng hợp UI (`SFX`) & Âm nền tập trung (`Ambience`)** | `0` bytes (tổng hợp hàm) | `OscillatorNode` (`sine` / `triangle` / `square` / `sawtooth`) qua nhánh gain `sfxVolume` độc lập; âm nền *Lab Hum* & *Mưa đêm Akihabara* tổng hợp từ nhiễu hồng (`pink noise`) + `BiquadFilter` + LFO; bộ lọc loa điện thoại `CallFX` dùng chuỗi `HP 340Hz -> LP 3400Hz -> Peak 1450Hz (+2.6 dB)` | Tự hủy node ngay khi `onended` / `stopAmbience(true)` & theo dõi qua `activeSfxNodes` / `activeSfxGains` |
 
 ---
 
@@ -118,14 +118,14 @@ $$g_{\text{raw}} = \operatorname{clip}\left(\frac{0.119}{\text{RMS}},\, 0.78,\, 
 
 ```mermaid
 flowchart LR
-  PCM["AnalyserNode (fftSize=512, smoothing=0.72)"] --> RMS["RMS_norm = sqrt(sum(x^2)/512) * normGain"]
-  RMS --> EMA["EMA bất đối xứng: alpha_up=0.54 (RMS > EMA), alpha_down=0.27 (RMS <= EMA)"]
+  PCM["AnalyserNode (fftSize=512, smoothing=0.72)"] --> RMS["Trộn 72% RMS + 28% dải Formant giọng người (280 Hz - 3.4 kHz)"]
+  RMS --> EMA["EMA bất đối xứng: alpha_up=0.54, alpha_down=0.27 (ngắt câu 0.38)"]
   EMA --> SCH{"Schmitt-Trigger 4 trạng thái (Hysteresis)"}
   SCH -->|"0: ngậm ↔ 1: hé"| T1["Lên >= 0.016 · Xuống < 0.011"]
   SCH -->|"1: hé ↔ 2: mở vừa"| T2["Lên >= 0.048 · Xuống < 0.035"]
   SCH -->|"2: mở vừa ↔ 3: mở rõ"| T3["Lên >= 0.132 (0.128 từ 2) · Xuống < 0.098"]
   T1 & T2 & T3 --> STEP["Bộ giới hạn bước +/-1 nấc (dwell 42ms nếu nhảy >=2 nấc, 66ms bình thường)"]
-  EMA --> PRO["Live2D vi mô: amp = min(1, 6.5*EMA) -> xoay +/-0.55 deg, nhún 0..1.45 px"]
+  EMA --> PRO["Vật lý lò xo giảm chấn (#kurisuMotion) + hào quang --voice-aura + sóng CallFX"]
 ```
 
 <br/>
@@ -153,24 +153,26 @@ flowchart LR
 
 ### 2.1 Bất biến Affine trên Không gian Vector `300×498` (`0.0px` Sai lệch)
 
-Thay vì đặt từng thẻ `<img>` mắt/miệng rời rạc bằng CSS `%` vốn dễ phát sinh sai số làm tròn subpixel khi thu phóng cửa sổ hẹp, toàn bộ nhân vật chính diện (**22 lớp WebP `q96`**) được gói trong **một phần tử `<svg id="frontSvgRig" viewBox="0 0 300 498" preserveAspectRatio="xMidYMax meet">` duy nhất**, nằm trong khung container lock tỷ lệ chính xác:
+Thay vì đặt từng thẻ `<img>` mắt/miệng rời rạc bằng CSS `%` vốn dễ phát sinh sai số làm tròn subpixel khi thu phóng cửa sổ hẹp, toàn bộ nhân vật chính diện (**24 lớp WebP `q96`** gồm cả cặp Micro-Saccades `fEyeLookL/R`) cùng hai tư thế mở rộng (`poseThinking` `10` lớp & `poseBreak` `6` lớp) đều được gói trong **không gian vector `<svg viewBox="0 0 300 498" preserveAspectRatio="xMidYMax meet">` duy nhất**, nằm trong khung container lock tỷ lệ chính xác:
 
 $$W_{\text{front}} = \min\!\left(96\,\text{cqw},\; \frac{300}{498}\cdot 100\,\text{cqh}\right), \qquad H_{\text{front}} = \min\!\left(100\,\text{cqh},\; \frac{498}{300}\cdot 96\,\text{cqw}\right)$$
 
-Mọi phần tử con chia sẻ **cùng ma trận biến đổi đồng dạng $M = \operatorname{diag}(s, s)$** của SVG, triệt tiêu hoàn toàn hiện tượng trượt viền (`0.0px` drift) trên mọi độ phân giải từ Side Pane hẹp `360px` đến màn hình Full-HD/4K. Trong khi đó, hiệu ứng nghiêng đầu Live2D (`kurisuMotion`) hoặc nghiêng `4.0°` khi xóa lõi được áp dụng tách biệt lên `div#kurisuMotion` (`transform-origin: 50% 82%` bình thường / `50% 78%` khi chia tay) — **tuyệt đối không đặt `transform` trực tiếp lên `#kurisuRig`** vì container này đang giữ `container-type: size`.
+Mọi phần tử con chia sẻ **cùng ma trận biến đổi đồng dạng $M = \operatorname{diag}(s, s)$** của SVG, triệt tiêu hoàn toàn hiện tượng trượt viền (`0.0px` drift) trên mọi độ phân giải từ khung siêu hẹp `280px` đến màn hình Full-HD/4K. Trong khi đó, hiệu ứng **lò xo giảm chấn thống nhất** (nghiêng theo chuột, gật đầu ngữ điệu, lắc nhẹ khi suy nghĩ/nghỉ ngơi) hoặc nghiêng `4.0°` khi xóa lõi được áp dụng tách biệt lên `div#kurisuMotion` (`transform-origin: 50% 82%` bình thường / `50% 78%` khi chia tay) — **tuyệt đối không đặt `transform` trực tiếp lên `#kurisuRig`** vì container này đang giữ `container-type: size`.
 
 ```mermaid
 flowchart TB
-  C["Container Query Lock: #kurisuRig (container-type: size)"] --> M["#kurisuMotion (Live2D Sway / Deletion Tilt 4.0 deg)"]
-  M --> SVG["SVG frontSvgRig (viewBox 0 0 300 498 · Scale 2x Retina WebP q96)"]
-  M --> CRS["#poseCrossed (600x1032 Research Pose · CSS % patches)"]
+  C["Container Query Lock: #kurisuRig (container-type: size)"] --> M["#kurisuMotion (Unified Damped Spring / Deletion Tilt 4.0 deg)"]
+  M --> SVG["SVG frontSvgRig (viewBox 0 0 300 498 · 24 WebP layers)"]
+  M --> CRS["#poseCrossed (600x1032 Research Pose · 10 WebP layers)"]
+  M --> THK["#thinkingSvgRig (viewBox 0 0 300 498 · 10 WebP layers)"]
+  M --> BRK["#breakSvgRig (viewBox 0 0 300 498 · 6 WebP layers + 0B SVG Steam)"]
 
-  SVG --> BASE["fBaseImg: (0,0) 300x498 SVG -> 600x996 px (109,482 B)"]
-  SVG --> EYES["12 lớp Mắt+Mày: (80,112) 140x66 SVG -> 280x132 px"]
-  SVG --> BLUSH["fCheekBlush: (88,168) 124x40 SVG -> 248x80 px (7,088 B)"]
+  SVG --> BASE["fBaseImg: (0,0) 300x498 SVG -> 600x996 px"]
+  SVG --> EYES["14 lớp Mắt+Mày: (80,112) 140x66 SVG -> 280x132 px"]
+  SVG --> BLUSH["fCheekBlush: (88,168) 124x40 SVG -> 248x80 px"]
   SVG --> MOUTH["8 lớp Miệng: (126,204) 48x32 SVG -> 96x64 px (width <= 17px SVG)"]
 
-  EYES --> CANON["9 lớp Huke chuẩn (0px lỗi lông mày kép)"]
+  EYES --> CANON["9 lớp Huke chuẩn + 2 lớp Micro-Saccades LookL/LookR (0px lỗi mày)"]
   EYES --> COS["3 lớp Chia tay nội suy Cosine y thuộc 56..62: SadHalf / SadClosed / Farewell"]
   MOUTH --> REST["5 miệng nghỉ: Neutral, Smile, Angry, Sad, Shy"]
   MOUTH --> TALK["3 miệng nói: Talk1 (14x4), Talk2 (17x6), Talk3 (17x10)"]
@@ -188,7 +190,7 @@ Với $I_{\text{lid}} \in \{\text{fEyeHalf}, \text{fEyeClosed}, \text{fEyeBeam}\
 
 ---
 
-### 2.3 Bảng Đặc tả Toàn bộ `22` Lớp & Tài nguyên Thị giác
+### 2.3 Bảng Đặc tả Toàn bộ `50` Lớp Retina `2×` (`4` Tư thế) & Tài nguyên Thị giác
 
 <div align="center">
   <img src="screenshots/mcp-face-rig-filmstrip.png" alt="Unified Retina 2x Face Rig Alignment Check" width="100%" />
@@ -227,7 +229,7 @@ Với $I_{\text{lid}} \in \{\text{fEyeHalf}, \text{fEyeClosed}, \text{fEyeBeam}\
 | `bMouthTalk1..3` | `123, 168 · 43×30` | `86×60 px` | `1.634 – 2.874 B` | `3` khẩu hình nói tiết chế khớp nền da cầm ly cà phê |
 | `AMADEUS_OFFICIAL_LOGO` & `REINIT_ARCHIVE_IMG` | Nhúng Base64 | `284×195` & `1000×563 px` | `22.576 B` & `105.472 B` | Logo chính thức & CG màn hình nứt nạp ký ức |
 
-*Quy tắc hài hòa cơ mặt Duchenne & Chuyển đổi ẩn trong chớp mắt (`v7.2.0`):* Trên cả hai khung SVG `300×498` (`front` và `thinking`), hàm `transitionEyesNatural()` ẩn toàn bộ pha thay đổi độ nghiêng lông mày (cau ↔ giãn) vào bên trong một nhịp chớp mắt `46–84ms`. Miệng cười `tMouthSmile` chỉ bao giờ đi cùng cặp `tEyeSmileOpen` / `tEyeSmileClosed` (lông mày thả lỏng), và chu kỳ chớp mắt khi đang cười đi thẳng `smileOpen → smileClosed (145ms) → smileOpen` để không bao giờ lóe lông mày cau. Các lớp `.face-patch` giữ cứng `transition: none;`, còn khung tư thế `.pose-rig` chỉ áp dụng lắng mượt `140ms` (`poseSettle`) khi đổi tư thế.
+*Quy tắc hài hòa cơ mặt Duchenne & Chuyển đổi ẩn trong chớp mắt (`v7.4.0`):* Trên cả ba khung chuyển đổi lông mày (`front`, `crossed` và `thinking`), hàm `transitionEyesNatural()` ẩn toàn bộ pha thay đổi độ nghiêng lông mày (cau ↔ giãn) vào bên trong một nhịp chớp mắt `46–84ms`. Miệng cười `tMouthSmile` chỉ bao giờ đi cùng cặp `tEyeSmileOpen` / `tEyeSmileClosed` (lông mày thả lỏng), và chu kỳ chớp mắt khi đang cười đi thẳng `smileOpen → smileClosed (145ms) → smileOpen` để không bao giờ lóe lông mày cau. Các lớp `.face-patch` giữ cứng `transition: none;`, còn khung tư thế `.pose-rig` chỉ áp dụng lắng mượt `140ms` (`poseSettle`) khi đổi tư thế.
 
 ---
 
@@ -248,9 +250,9 @@ stateDiagram-v2
     [*] --> SeriousWorkMode: "body.work-mode (Khoanh tay · Cyan 4cc2ff)"
     SeriousWorkMode --> NormalMode: "Phím [W] / Nút Work"
     NormalMode --> SeriousWorkMode: "Phím [W] / Nút Work"
-    SeriousWorkMode --> AutonomousCall: "Stop nặng (>=45s / >=5 tool / >=3 file) hoặc Pomodoro 50m"
-    NormalMode --> AutonomousCall: "Bấm nút Gọi [Auto-Call]"
-    AutonomousCall --> SeriousWorkMode: "Enter (call_accept_*) / Esc (call_decline_*)"
+    SeriousWorkMode --> HybridLiveCall: "Stop nặng (>=45s / >=5 tool / >=3 file) hoặc Pomodoro 50m"
+    NormalMode --> HybridLiveCall: "Bấm Gọi thử hoặc /call (Thẻ nổi A+C+D)"
+    HybridLiveCall --> SeriousWorkMode: "Nhận (AMADEUS LIVE + đáp [1]/[2]/[3]) -> Cúp máy / Esc"
   }
 
   AmadeusOnline --> LoginGate: "Nút Khóa trong Log [L] (giữ state, khóa UI)"
@@ -287,7 +289,7 @@ stateDiagram-v2
 | Bộ điều phối | Tần suất / Chu kỳ | Điều kiện bảo vệ (`Guards`) | Hiệu ứng tạo ra |
 | :--- | :--- | :--- | :--- |
 | **Chớp mắt ngẫu nhiên (`scheduleBlink`)** | `3000 + Math.random() * 3000 ms` | Bỏ qua khi `document.hidden`, `deleteFxRunning`, hoặc mắt đã đóng (`closed`, `beam`, `wink`, `farewell`) | Chuyển `3` nhịp `52ms → 68ms → 54ms`; `16%` nháy kép (`+145ms`); tự bảo toàn mày buồn (`sadHalf/sadClosed`); tự nháy mắt mỗi `8` chu kỳ rảnh |
-| **Nhịp thở cơ thể (`idleBreath`)** | Chu kỳ liên tục `4.0s` (`ease-in-out`) | Tắt tự động khi `body.deleting-kurisu` hoặc `prefers-reduced-motion: reduce` | Dao động dọc `-1.6px` (`-1.5px` khi `work-mode`) giữ cảm giác sống tự nhiên ngay cả khi im lặng |
+| **Nhịp thở thích ứng cảm xúc (`idleBreath`)** | Động theo trạng thái: `2.9s` (giận/ngạc nhiên), `4.0s` (bình thường), `4.6s` (suy nghĩ), `5.2s` (nghỉ/buồn) | Tắt tự động khi `body.deleting-kurisu` hoặc `prefers-reduced-motion: reduce` | Dao động dọc `-1.3px` đến `-1.9px` kết hợp tự hạ nhiệt cảm xúc mạnh sau `28s` nhàn rỗi |
 | **Chủ động quan tâm (`Proactive Care`)** | Quét mỗi `60s`, giãn cách tối thiểu `18 phút` | Im lặng khi đang nói, đang gõ, khóa Login (`isLoginGateOpen()`), đã Purge, hoặc đang gọi | Tự phát `late_night` (`>= 22h` hoặc `< 5h`), `meeting_soon` (`9h–17h` phút `52–57`), `slacking`/`waiting` (`idle >= 12m`), hoặc luân phiên `save_reminder / hydrate_rest / encouragement / work_break` |
 | **Tiết kiệm năng lượng (`Eco Canvas`)** | Nhịp vẽ ma trận nền `160ms` | Khi `idle > 20s` và không nói -> tự giảm xuống `~480ms` (`1/3` chu kỳ); `state.ecoMode` tắt hẳn loop | Giảm tối đa tải GPU/pin khi treo side pane suốt nhiều giờ làm việc |
 
@@ -299,14 +301,16 @@ stateDiagram-v2
 
 | Tư thế | Vùng Đầu (`.hit-head`) | Vùng Mặt (`.hit-face`) | Vùng Áo / Cà vạt (`.hit-coat`) | Phản ứng ở `Normal Mode` vs `Work Mode` |
 | :--- | :---: | :---: | :---: | :--- |
-| **`poseFront` (`300×498`)** | `left:18% top:0% w:64% h:25%` | `left:26% top:25% w:48% h:24%` | `left:8% top:49% w:84% h:50%` | **Normal:** Đầu xoay chuỗi `15s` (`headpat → assistant → reward`), Mặt xoay `11` thoại bối rối/cảm ơn/động viên, Áo xoay `dkpepper / cup_noodle / christina_only / assistant / nullpo`<br>**Work:** Xoay vòng `19` thoại công việc chuyên sâu (`WORK_CYCLE`), cộng `+0.01%` sync |
+| **`poseFront` (`300×498`)** | `left:18% top:0% w:64% h:25%` *(giữ `>= 450ms`: Hold-to-Headpat)* | `left:26% top:25% w:48% h:24%` | `left:8% top:49% w:84% h:50%` | **Normal:** Đầu xoay chuỗi `15s` (`headpat → assistant → reward`), Mặt xoay `11` thoại, Áo xoay `dkpepper / cup_noodle / christina_only / assistant / nullpo` *(có Mood Momentum `45s`)*<br>**Work:** Xoay vòng `19` thoại công việc (`WORK_CYCLE`), `+0.01%` sync |
 | **`poseCrossed` (`600×1032`)** | `left:18% top:1% w:64% h:21%` | `left:22% top:22% w:52% h:22%` | `left:8% top:44% w:84% h:54%` | Khớp tỷ lệ chính xác với dáng khoanh tay đang nghiên cứu |
+| **`poseThinking` (`300×498`)** | `left:16% top:1% w:68% h:22%` | `left:26% top:23% w:46% h:20%` · **Cằm `.hit-chin`:** `32%, 43%, 32×15%` | `left:8% top:58% w:84% h:42%` | Chạm cằm/mặt xoay vòng `Thinking → Insight Duchenne`; chạm áo phân tích / checkpoint |
+| **`poseBreak` (`300×498`)** | `left:17% top:1% w:66% h:22%` | `left:25% top:23% w:48% h:22%` · **Ly `.hit-mug`:** `32%, 50%, 34×18%` | `left:8% top:66% w:84% h:34%` | Chạm ly cà phê phát `coffee_break / hydrate_rest / dkpepper`; chạm mặt chuyển đối thoại thư giãn / đêm khuya |
 
-#### Bộ lọc ngữ nghĩa Hook (`hooks/amadeus-hook.py`) & Giao thức Xóa ký ức
+#### Bộ lọc ngữ nghĩa Hook (`hooks/amadeus-hook.py`), Worldline History, D-Mail & Giao thức Xóa ký ức
 
-- **Điều kiện tự động gọi báo cáo khi `Stop`:** Kích hoạt `Incoming Call` (kèm nhẫn chuông macOS nếu bật `Hook: ON`) khi thỏa một trong các điều kiện: `elapsed_sec >= 45s`, `tool_count >= 5`, `edit_count >= 3`, `(had_build and tool_count >= 2)`, hoặc `(important_flag and tool_count >= 2 and elapsed_sec >= 20)`.
-- **Chống lặp & chống mỏi lỗi (`Anti-Fatigue`):** Bộ lọc `pick_non_repeating()` loại trừ tối đa `4` giọng gần nhất (`recentVoices[-4:]`); nếu lỗi xuất hiện `>= 2` lần liên tiếp, Hook tự đổi giọng từ cảnh báo (`error`) sang động viên (`encouragement` / `focus`).
-- **Chuẩn hóa mã ghi đè (`normalizePurgeCode`):** Chuẩn hóa Unicode **NFKD**, loại bỏ toàn bộ dấu phụ tổ hợp `[\u0300-\u036f]`, thu gọn khoảng trắng và hạ chữ thường — chấp nhận bình đẳng cả **`Der Alte würfelt nicht`** lẫn **`Der Alte wurfelt nicht`** trên cả MCP Server (`bin/amadeus-mcp-server.py`) và giao diện (`purgeOverlay` / `loginPassword`), bảo toàn các thiết lập phần cứng (âm lượng, Eco/DND) đồng thời đặt lại toàn bộ `interactionHistory` và `syncPercent -> 0.00%`.
+- **Điều kiện tự động gọi báo cáo khi `Stop`:** Kích hoạt thẻ cuộc gọi nổi **Hybrid `A+C+D`** (kèm nhẫn chuông macOS nếu bật `Hook: ON`) khi thỏa một trong các điều kiện: `elapsed_sec >= 45s`, `tool_count >= 5`, `edit_count >= 3`, `(had_build and tool_count >= 2)`, hoặc `(important_flag and tool_count >= 2 and elapsed_sec >= 20)`.
+- **Nhận diện ngữ cảnh code, `3-Error Rescue`, `90m Burnout Guard` & `Worldline History`:** Hook phân loại tệp (`.py/.ts/.js/.css/.rs/.go`), tự động trượt ống Nixie sang Beta (`1.130205` → `1.130426` mở nút **Giải cứu Debug 3 lỗi**), lưu quỹ đạo vào `worldlineHistory` (tối đa `14` mốc) để vẽ biểu đồ Bézier SVG, tự chuyển sang `poseBreak` sau `90` phút làm việc liên tục, và dùng bộ lọc `pick_non_repeating()` (LRU-6) tránh lặp giọng.
+- **Chuẩn hóa mã ghi đè (`normalizePurgeCode`) & Dọn sạch `D-Mail`:** Chuẩn hóa Unicode **NFKD**, loại bỏ dấu phụ tổ hợp `[\u0300-\u036f]`, thu gọn khoảng trắng và hạ chữ thường — chấp nhận bình đẳng cả **`Der Alte würfelt nicht`** lẫn **`Der Alte wurfelt nicht`** trên cả MCP Server và giao diện, bảo toàn thiết lập phần cứng đồng thời đặt lại toàn bộ `interactionHistory`, `dmails`, `worldlineHistory -> [0.000000]` và `syncPercent -> 0.00%`.
 
 ---
 
@@ -335,9 +339,9 @@ Chuẩn giao diện MCP App (`SEP-1865`) giới hạn dung lượng tệp HTML t
 
 ### 4.3 Thích ứng Đa khung hình (`Responsive Breakpoints`) & Tiêu chuẩn Kiểm định Hình học
 
-- **Phản hồi kích thước cửa sổ (`Media Queries` trong `assets/amadeus-app.html`):** Hỗ trợ mượt từ **Side Pane hẹp** (`max-width: 640px`, `490px`, `410px`, `400px`) và **khung chia đôi chiều cao thấp** (`max-height: 680px`, `670px`, `560px`) với thanh trạng thái siêu mảnh và hộp thoại Login/Loader co giãn tự động — không tràn hoặc cắt chữ tiếng Việt ở cả `360px` lẫn `1440px`. Tôn trọng chuẩn tiếp cận `@media (prefers-reduced-motion: reduce)` để tắt nhịp thở và hiệu ứng chuyển động mạnh khi hệ điều hành yêu cầu.
+- **Phản hồi kích thước cửa sổ (`Media Queries` trong `src/styles.css`):** Hỗ trợ mượt từ **Mini Companion siêu hẹp** (`max-width: 330px` / `295px`, kiểm chứng từ `280px`) tới **Side Pane** (`360px / 490px / 520px`) và **Full Sidebar `1440px`**, cùng khung chia đôi chiều cao thấp (`max-height: 680px / 560px`) — đạt `0px` tràn ngang trên mọi kích thước. Tôn trọng `@media (prefers-reduced-motion: reduce)` để tắt nhịp thở, hơi ấm cà phê, mưa đêm và hiệu ứng chuyển động mạnh khi hệ điều hành yêu cầu.
 - **Tiêu chí nghiệm thu điểm ảnh `0px` (`Retina @2x Rig Audit`):**
-  - **`0px` lỗi lông mày kép & đứt nét:** `12` lớp mắt `280×132 px` (`9` chuẩn Huke + `3` chia tay nội suy Cosine trên `y ∈ [56, 62]`) và `8` lớp miệng `96×64 px` (`<= 17px` trong SVG) dùng chung `viewBox="0 0 300 498"`.
+  - **`0px` lỗi lông mày kép & đứt nét:** `50` lớp WebP `q96` trên `4` tư thế (gồm `14` lớp mắt chính diện `280×132 px` có Micro-Saccades `fEyeLookL/R` và `3` lớp chia tay nội suy Cosine trên `y ∈ [56, 62]`, cộng `8` lớp miệng `<= 17px` trong SVG) dùng chung `viewBox="0 0 300 498"`.
   - **`0` bóng ma hoán đổi khung:** `.face-patch` khóa `transition: none;` cùng trạng thái `active` đơn lớp.
   - **Đóng gói mô-đun & kiểm định tự động (`v7.4.0`):** Mã nguồn được quản lý tại `src/` (`50` lớp đồ họa WebP trên `4` tư thế + Micro-Saccades + `2` ảnh UI/CG + `56` tệp thoại `.m4a` `48 kbps` `32 kHz` mono AAC-LC) và biên dịch xác định qua `python3 scripts/build.py` (**`3.69 MiB`** `< 10 MiB`, cảnh báo sớm ở `6.5 MiB`), xác minh tự động bằng `python3 scripts/verify.py`, `9` unit test `python3 scripts/test_runtime.py` (CI `.github/workflows/verify.yml` 4 job Linux & Windows) và kiểm thử hồi quy hình ảnh/JS Chrome `@2x` (`18` trạng thái, `280px–520px`) qua `python3 scripts/visual_test.py`.
 
@@ -365,11 +369,10 @@ Bảng ánh xạ trực tiếp các hàm và hằng số lõi đã đề cập t
 | :--- | :--- | :--- |
 | `VOICE_EXPRESSION_CONFIG` / `VOICE_LINES_EN` | [src/js/01_config.js](../src/js/01_config.js) | Tọa độ SVG `300×498`, `56` ánh xạ biểu cảm & phụ đề song ngữ JP/VI/EN |
 | `computeClipNormGain()` / `decodeVoiceBuffer()` | [src/js/02_audio.js](../src/js/02_audio.js) | ReplayGain `-18.5 dBFS`, giải mã lười & hàng đợi LRU (`MAX = 10` clip) |
-| `quantizeMouthLevel()` / `playVoiceClip()` | [src/js/02_audio.js](../src/js/02_audio.js) | Schmitt-Trigger 4 nấc, ramp `6ms/12ms` chống click & vòng lặp EMA |
-| `transitionEyesNatural()` / `scheduleThinkingLifeCycle()` | [src/js/03_rig.js](../src/js/03_rig.js) | Chuyển lông mày ẩn trong chớp mắt, nụ cười Duchenne & nhịp suy nghĩ 4 pha |
-| `smoothNixieShift()` / `pickNonRepeatingVoice()` | [src/js/03_rig.js](../src/js/03_rig.js) | Lật ống Nixie theo luồng việc & chọn giọng chống lặp LRU-6 |
-| `triggerVoicedReaction()` / `enterOrCycleThinking()` | [src/js/04_ui.js](../src/js/04_ui.js) | Tương tác vùng chạm, Quiet Focus & chu trình suy luận cằm/mặt |
-| `normalizePurgeCode()` / `executeMemoryPurge()` / `startReinitPrologue()` | [src/js/05_cinematics.js](../src/js/05_cinematics.js) | Xác thực NFKD, xóa ký ức Salieri, chia tay `6` nhịp & tải lười `05:12` qua MCP `get_prologue` + Blob URL |
-| `handle_tool_call("get_prologue")` / `rollover_memory_profile()` / `stop_prior_afplay()` | [bin/amadeus-mcp-server.py](../bin/amadeus-mcp-server.py) | Phát lười Prologue `05:12`, lưu/xóa ký ức Salieri, khóa đơn-khách `flock` & dọn `afplay` |
-| `pick_non_repeating()` / `main()` | [hooks/amadeus-hook.py](../hooks/amadeus-hook.py) | Đồng bộ Thinking Pose, Workflow Nixie Divergence, LRU-6 & Quiet Focus |
-| `render_bundle()` / `run_dom_assertions()` | [scripts/build.py](../scripts/build.py), [scripts/visual_test.py](../scripts/visual_test.py) | Biên dịch mô-đun `src/` → `amadeus-app.html` & kiểm thử Chrome `@2x` tự động |
+| `quantizeMouthLevel()` / `playVoiceClip()` / `syncAmbienceState()` | [src/js/02_audio.js](../src/js/02_audio.js) | Formant EMA + Schmitt-Trigger 4 nấc, `CallFX` bandpass, sóng `#callLiveWavePath`, `Night 70%`, âm nền `0 B` & ramp `6ms/12ms` |
+| `transitionEyesNatural()` / `setPointerGaze()` / `openIncomingCallUI()` | [src/js/03_rig.js](../src/js/03_rig.js) | Chuyển lông mày ẩn trong chớp mắt, Micro-Saccades, nhịp thở cảm xúc, thẻ cuộc gọi nổi & Adaptive Polling |
+| `renderWorldlineTimeline()` / `scheduleDmail()` / `openCmdPalette()` / `openMemoryQuiz()` | [src/js/04_ui.js](../src/js/04_ui.js) | Đồ thị Bézier SVG, Hộp thư D-Mail, Command Palette (`/`), Kiểm tra ký ức Salieri, Tìm kiếm/Ghim Voice Deck & Sao lưu JSON |
+| `normalizePurgeCode()` / `executeMemoryPurge()` / `startReinitPrologue()` / `hangupActiveCall()` | [src/js/05_cinematics.js](../src/js/05_cinematics.js) | Xác thực NFKD, chia tay `6` nhịp, Prologue `05:12` lười qua MCP, Hybrid Video-Call HUD (`[1]/[2]/[3]`), lò xo giảm chấn & Mưa đêm Akihabara |
+| `handle_tool_call()` / `append_worldline_point()` / `stop_prior_afplay()` | [bin/amadeus-mcp-server.py](../bin/amadeus-mcp-server.py) | Lease đơn-khách `flock`, `get_prologue`, `export/import_memory`, `schedule/deliver_dmail`, `worldlineHistory` & dọn `afplay` |
+| `detect_file_context()` / `pick_non_repeating()` / `main()` | [hooks/amadeus-hook.py](../hooks/amadeus-hook.py) | Nhận diện loại tệp, `90m Burnout Guard`, `3-Error Debug Rescue`, Worldline Divergence & LRU-6 |
+| `render_bundle()` / `AmadeusRuntimeTests` / `run_dom_assertions()` | [scripts/build.py](../scripts/build.py), [scripts/test_runtime.py](../scripts/test_runtime.py), [scripts/visual_test.py](../scripts/visual_test.py), [scripts/package_release.py](../scripts/package_release.py) | Biên dịch mô-đun `src/`, `9` unit test CI đa nền tảng, kiểm thử Chrome `@2x` (`18` trạng thái) & đóng gói phát hành |

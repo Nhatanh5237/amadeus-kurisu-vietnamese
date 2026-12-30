@@ -11,7 +11,7 @@ To enforce strict non-commercial usage across both source code and creative/docu
 
 | Component Scope | Covered Paths | License |
 | :--- | :--- | :--- |
-| **Software & Source Code** | `*.py`, `*.html`, `*.js`, `*.css`, `*.json`, `*.sh`, `*.ps1`, `bin/`, `hooks/`, `themes/`, `scripts/` | **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`) |
+| **Software & Source Code** | `src/`, `*.py`, `*.html`, `*.js`, `*.css`, `*.json`, `*.sh`, `*.ps1`, `bin/`, `hooks/`, `themes/`, `scripts/` | **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`) |
 | **Documentation, Diagrams & Original Media** | `*.md`, `docs/`, architectural Mermaid diagrams, measured charts & Retina screenshots | **[Creative Commons Attribution-NonCommercial 4.0 International](LICENSE-CONTENT)** (`CC-BY-NC-4.0`) |
 
 Required retention under **PolyForm Noncommercial License 1.0.0**:
