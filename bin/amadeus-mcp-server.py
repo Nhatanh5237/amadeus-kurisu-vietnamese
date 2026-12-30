@@ -1911,14 +1911,11 @@ def main() -> None:
         elif method == "tools/call":
             t_name = str(params.get("name") or "")
             t_args = params.get("arguments") or {}
-            if t_name in ("amadeus_react", "open_amadeus"):
-                active_threads = [th for th in active_threads if th.is_alive()]
-                th = threading.Thread(target=_run_tool_async, args=(req_id, t_name, t_args), daemon=True)
-                th.start()
-                active_threads.append(th)
-            else:
+            try:
                 res = handle_tool_call(t_name, t_args, state_path, plugin_root)
                 send_result(req_id, res)
+            except Exception as exc:
+                send_error(req_id, -32603, f"Tool error ({t_name}): {exc}")
         elif method == "resources/list":
             send_result(
                 req_id,
