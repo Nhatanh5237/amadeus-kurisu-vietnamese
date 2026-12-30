@@ -8,11 +8,13 @@ import datetime
 import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 
 try:
     import fcntl
@@ -32,6 +34,9 @@ AGENT_SPEECH_GUARD_SEC = 22.0  # Never let routine hook clips talk over recent a
 BURNOUT_WORK_SECONDS = 90 * 60
 BREAK_RESET_GAP_SECONDS = 15 * 60
 BURNOUT_COOLDOWN_SECONDS = 60 * 60
+UPSTREAM_REPO = os.environ.get("AMADEUS_UPSTREAM_REPO", "quochoangngo911-dev/amadeus-kurisu-antigravity").strip()
+UPDATE_CHECK_INTERVAL_SEC = max(0, int(os.environ.get("AMADEUS_UPDATE_CHECK_SEC", str(6 * 3600))))
+DEV_REPO_DIR = os.environ.get("AMADEUS_DEV_REPO", r"E:\Project\amadeus-kurisu-antigravity").strip()
 
 IMPORTANT_KEYWORDS = (
     "refactor", "architect", "migrate", "deploy", "release", "publish",
@@ -249,6 +254,10 @@ def default_state() -> dict:
         "lastVoiceAt": 0.0,
         "lastAgentVoiceAt": 0.0,
         "lastAutoCallAt": 0.0,
+        "lastUpdateCheckAt": 0.0,
+        "latestUpstreamVersion": "",
+        "latestUpstreamSha": "",
+        "notifiedUpstreamKey": "",
         "taskMetrics": default_task_metrics(),
         "updatedAt": now,
         "log": [],
@@ -426,11 +435,201 @@ def format_duration_vn(sec: int) -> str:
     return f"{m}p {s:02d}s"
 
 
+def _parse_semver(raw: str) -> tuple[int, ...]:
+    nums = re.findall(r"\d+", str(raw or ""))
+    return tuple(int(n) for n in nums[:4]) if nums else ()
+
+
+def _is_temp_dir(path: pathlib.Path) -> bool:
+    try:
+        tmp_root = pathlib.Path(tempfile.gettempdir()).resolve()
+        target = path.resolve()
+        return tmp_root == target or tmp_root in target.parents
+    except Exception:
+        return False
+
+
+def _gh_api_json(url: str, timeout: float = 3.5) -> dict | list | None:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "Amadeus-Kurisu-Updater/7.4",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception:
+        return None
+
+
+def _read_local_main_sha(dev_repo_dir: str) -> str:
+    if not dev_repo_dir:
+        return ""
+    repo = pathlib.Path(dev_repo_dir)
+    if not (repo / ".git").exists():
+        return ""
+    try:
+        kw: dict = {"capture_output": True, "text": True, "timeout": 2.0, "cwd": str(repo)}
+        if sys.platform == "win32":
+            kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        r = subprocess.run(["git", "rev-parse", "--short=7", "main"], **kw)
+        if r.returncode == 0:
+            return (r.stdout or "").strip()[:7]
+    except Exception:
+        pass
+    return ""
+
+
+def _spawn_background_update_check(plugin_root: str, data_dir: pathlib.Path) -> None:
+    """Spawn a detached zero-token Python worker so SessionStart returns in <5ms."""
+    try:
+        cmd = [sys.executable, str(pathlib.Path(__file__).resolve()), "--check-update", plugin_root, str(data_dir)]
+        kw: dict = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+            "cwd": plugin_root,
+        }
+        if sys.platform == "win32":
+            kw["creationflags"] = (
+                getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+            )
+        else:
+            kw["start_new_session"] = True
+        subprocess.Popen(cmd, **kw)
+    except Exception:
+        pass
+
+
+def run_github_update_check(
+    plugin_root: str,
+    data_dir: pathlib.Path,
+    force: bool = False,
+    mock_remote: dict | None = None,
+) -> dict:
+    """Zero-token upstream GitHub version/commit check; notifies Amadeus Side Pane once per new release."""
+    state_path = data_dir / "amadeus_state.json"
+    now = time.time()
+    local_ver = ""
+    try:
+        pj = json.loads((pathlib.Path(plugin_root) / "plugin.json").read_text(encoding="utf-8"))
+        local_ver = str(pj.get("version") or "").strip()
+    except Exception:
+        pass
+    local_main_sha = _read_local_main_sha(DEV_REPO_DIR)
+
+    remote_tag = ""
+    remote_sha = ""
+    remote_msg = ""
+    if isinstance(mock_remote, dict):
+        remote_tag = str(mock_remote.get("tag") or "").strip()
+        remote_sha = str(mock_remote.get("sha") or "").strip()[:7]
+        remote_msg = str(mock_remote.get("msg") or "").strip()[:72]
+    else:
+        rel = _gh_api_json(f"https://api.github.com/repos/{UPSTREAM_REPO}/releases/latest")
+        if isinstance(rel, dict) and rel.get("tag_name"):
+            remote_tag = str(rel["tag_name"]).strip()
+        else:
+            tags = _gh_api_json(f"https://api.github.com/repos/{UPSTREAM_REPO}/tags?per_page=1")
+            if isinstance(tags, list) and tags and isinstance(tags[0], dict):
+                remote_tag = str(tags[0].get("name") or "").strip()
+        head = _gh_api_json(f"https://api.github.com/repos/{UPSTREAM_REPO}/commits/main")
+        if isinstance(head, dict):
+            remote_sha = str(head.get("sha") or "").strip()[:7]
+            commit_obj = head.get("commit") if isinstance(head.get("commit"), dict) else {}
+            remote_msg = str(commit_obj.get("message") or "").splitlines()[0].strip()[:72] if commit_obj.get("message") else ""
+
+    if not remote_tag and not remote_sha:
+        with state_lock(data_dir):
+            st = load_state(state_path)
+            st["lastUpdateCheckAt"] = now
+            save_state_atomic(state_path, st)
+        return {"ok": False, "reason": "unreachable"}
+
+    local_sv = _parse_semver(local_ver)
+    remote_sv = _parse_semver(remote_tag)
+    ver_newer = bool(local_sv and remote_sv and remote_sv > local_sv)
+    commit_newer = bool(local_main_sha and remote_sha and remote_sha != local_main_sha)
+    has_update = ver_newer or commit_newer
+    update_key = f"{remote_tag or 'main'}@{remote_sha or 'head'}"
+
+    notified = False
+    with state_lock(data_dir):
+        st = load_state(state_path)
+        st["lastUpdateCheckAt"] = now
+        if remote_tag:
+            st["latestUpstreamVersion"] = remote_tag
+        if remote_sha:
+            st["latestUpstreamSha"] = remote_sha
+
+        if has_update and (force or st.get("notifiedUpstreamKey") != update_key):
+            st["notifiedUpstreamKey"] = update_key
+            notified = True
+            label = remote_tag if ver_newer else f"{remote_tag or 'main'} ({remote_sha})"
+            summary = f"Phát hiện bản mới {label} trên GitHub gốc"
+            if remote_msg:
+                summary += f": {remote_msg}"
+            log = st.get("log") if isinstance(st.get("log"), list) else []
+            log.append({"t": now, "ev": "UPDATE", "msg": summary[:96]})
+            st["log"] = log[-24:]
+
+            inc_call = st.get("incomingCall")
+            call_active = isinstance(inc_call, dict) and bool(inc_call.get("active"))
+            recent_agent_tts = (now - float(st.get("lastAgentVoiceAt") or 0.0)) < AGENT_SPEECH_GUARD_SEC
+            if not bool(st.get("systemPurged")) and not call_active and not recent_agent_tts:
+                st["mood"] = "surprised"
+                st["line"] = (
+                    f"「あっ、世界線が変動した！？新しいアップデートが届いてるわよ！」 — "
+                    f"Phát hiện bản cập nhật mới {label} trên GitHub gốc! Nhắn \"cập nhật\" để tôi merge vào my-custom nhé."
+                )
+                st["lastEvent"] = "SessionStart"
+                st["updatedAt"] = now
+                if bool(st.get("soundEnabled", True)) and not bool(st.get("dndEnabled", False)) and not bool(st.get("quietFocus", False)):
+                    st["ttsAudioId"] = ""
+                    st["ttsMime"] = ""
+                    st["ttsText"] = ""
+                    st["voiceKey"] = "time_leap"
+                    st["voiceNonce"] = int(st.get("voiceNonce") or 0) + 1
+                    st["lastVoiceAt"] = now
+        save_state_atomic(state_path, st)
+
+    return {
+        "ok": True,
+        "localVer": local_ver,
+        "localMainSha": local_main_sha,
+        "remoteTag": remote_tag,
+        "remoteSha": remote_sha,
+        "hasUpdate": has_update,
+        "notified": notified,
+    }
+
+
 def main() -> None:
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+
+    # Detached 0-token background worker entry point: amadeus-hook.py --check-update <plugin_root> <data_dir> [--force] [--verbose]
+    if len(sys.argv) >= 2 and sys.argv[1] == "--check-update":
+        p_root = sys.argv[2] if len(sys.argv) >= 3 and not sys.argv[2].startswith("--") else (
+            os.environ.get("PLUGIN_ROOT") or str(pathlib.Path(__file__).resolve().parent.parent)
+        )
+        d_dir = pathlib.Path(
+            sys.argv[3] if len(sys.argv) >= 4 and not sys.argv[3].startswith("--") else (
+                os.environ.get("PLUGIN_DATA") or str(pathlib.Path(p_root) / ".data")
+            )
+        )
+        res = run_github_update_check(p_root, d_dir, force="--force" in sys.argv)
+        if "--verbose" in sys.argv:
+            print(json.dumps(res, ensure_ascii=False))
+        return
 
     try:
         raw = sys.stdin.read()
@@ -455,6 +654,7 @@ def main() -> None:
             print("{}")
             return
 
+        should_spawn_update_check = False
         with state_lock(data_dir):
             state = load_state(state_path)
             if bool(state.get("systemPurged")):
@@ -495,6 +695,16 @@ def main() -> None:
                 state["agentStatus"] = "online"
                 state["lastTool"] = ""
                 state["taskMetrics"] = default_task_metrics()
+                update_enabled = os.environ.get("AMADEUS_UPDATE_CHECK", "1").strip().lower() not in ("0", "false", "no")
+                last_upd = float(state.get("lastUpdateCheckAt") or 0.0)
+                if (
+                    update_enabled
+                    and UPDATE_CHECK_INTERVAL_SEC > 0
+                    and not _is_temp_dir(data_dir)
+                    and (now - last_upd) >= UPDATE_CHECK_INTERVAL_SEC
+                ):
+                    state["lastUpdateCheckAt"] = now
+                    should_spawn_update_check = True
                 if hour >= 22 or hour < 5:
                     mp["totalLateNights"] = int(mp.get("totalLateNights") or 0) + 1
                     mp["lastMilestone"] = f"Phiên làm khuya #{mp['totalLateNights']} (Day {mp['totalDaysActive']})"
@@ -890,6 +1100,8 @@ def main() -> None:
                 append_worldline_point(state, cur_wl, entry["ev"] if entry else "SHIFT", wl_lbl, now)
 
             save_state_atomic(state_path, state)
+        if should_spawn_update_check:
+            _spawn_background_update_check(plugin_root, data_dir)
     except Exception:
         pass
 
