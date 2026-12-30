@@ -42,6 +42,9 @@ jobs:
       - name: Run repository integrity & documentation verification
         run: python scripts/verify.py
 
+      - name: Run runtime unit test suite (MCP Server + Hooks)
+        run: python scripts/test_runtime.py
+
       - name: Smoke-test MCP Server stdio JSON-RPC & lazy get_prologue
         shell: bash
         run: |

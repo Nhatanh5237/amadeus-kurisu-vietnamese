@@ -1,5 +1,5 @@
 {
-  "version": "7.2.0",
+  "version": "7.4.0",
   "description": "Cấu hình ánh xạ toàn bộ biểu cảm Retina 2x (600x996 WebP trên hệ tọa độ SVG thống nhất 300x498, 4 tư thế: Chính diện, Khoanh tay, Suy nghĩ Duchenne & Nghỉ giải lao Cà phê, 0px rò rỉ lông mày kép, bộ miệng 4 nấc tiết chế <= 17px) cho toàn bộ 56 tệp âm thanh tiếng Nhật độc nhất của Amadeus Makise Kurisu.",
   "coordinateSystem": {
     "front": {

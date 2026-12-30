@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v7.2.0)."""
+"""Zero-dependency Python 3 MCP Server for the Amadeus Kurisu Interactive MCP App (v7.4.0)."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ except ImportError:
     msvcrt = None
 
 APP_URI = "ui://amadeus/app.html"
-SERVER_INFO = {"name": "amadeus", "version": "7.2.0"}
+SERVER_INFO = {"name": "amadeus", "version": "7.4.0"}
 VALID_TTS_SPEAKERS = ("kurisu", "amadeus", "phone")
 VALID_TTS_LANGUAGES = ("Japanese", "English", "Vietnamese", "Auto")
 DEFAULT_TTS_URL = os.environ.get("AMADEUS_TTS_URL", "http://127.0.0.1:8765/tts")
@@ -546,6 +546,19 @@ def normalize_purge_code(raw: str) -> str:
     return " ".join(stripped.strip().lower().split())
 
 
+def append_worldline_point(state: dict, wl: str, ev: str, label: str, now: float) -> None:
+    pts = state.get("worldlineHistory")
+    if not isinstance(pts, list):
+        pts = []
+    wl_s = str(wl or state.get("worldline") or "1.048596")[:12]
+    entry = {"t": round(now, 1), "wl": wl_s, "ev": str(ev or "SYS")[:12], "label": str(label or "")[:64]}
+    if pts and pts[-1].get("wl") == wl_s and pts[-1].get("ev") == entry["ev"] and (now - float(pts[-1].get("t") or 0)) < 15:
+        pts[-1] = entry
+    else:
+        pts.append(entry)
+    state["worldlineHistory"] = pts[-14:]
+
+
 def append_interaction_history(state: dict, ev: str, mood: str, line: str, voice_key: str, now: float) -> None:
     hist = state.get("interactionHistory")
     if not isinstance(hist, list):
@@ -600,10 +613,20 @@ def default_state() -> dict:
         "ttsAudioId": "",
         "ttsMime": "",
         "ttsText": "",
+        "autoLogin": False,
+        "ambienceMode": "off",
+        "callFilterEnabled": True,
+        "nightSoftVolume": True,
         "subtitleMode": "bi_vi",
         "experimentGoal": "",
         "experimentGoalsDone": 0,
         "debugRescueActive": False,
+        "continuousWorkStartAt": 0.0,
+        "lastBurnoutNudgeAt": 0.0,
+        "worldlineHistory": [
+            {"t": round(now, 1), "wl": "1.048596", "ev": "BOOT", "label": "Khởi tạo Steins Gate (1.048596)"}
+        ],
+        "dmails": [],
         "systemPurged": False,
         "recentVoices": [],
         "interactionHistory": [
@@ -627,7 +650,7 @@ def default_state() -> dict:
         "lastAgentVoiceAt": 0.0,
         "updatedAt": now,
         "log": [
-            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v7.2 Retina HD [Lab 004]"}
+            {"t": now, "ev": "BOOT", "msg": "Khởi tạo lõi ký ức Makise Kurisu v7.4 Living Terminal [Lab 004]"}
         ],
     }
 
@@ -660,6 +683,11 @@ def load_state(state_path: pathlib.Path) -> dict:
         st["ttsSpeaker"] = "kurisu"
     if str(st.get("ttsLanguage") or "") not in VALID_TTS_LANGUAGES:
         st["ttsLanguage"] = "Japanese"
+    st["autoLogin"] = bool(st.get("autoLogin", False))
+    if st.get("ambienceMode") not in ("off", "lab", "rain"):
+        st["ambienceMode"] = "off"
+    st["callFilterEnabled"] = bool(st.get("callFilterEnabled", True))
+    st["nightSoftVolume"] = bool(st.get("nightSoftVolume", True))
     if st.get("subtitleMode") not in ("bi_vi", "bi_en", "jp_only"):
         st["subtitleMode"] = "bi_vi"
     st["dailyStats"] = rollover_daily_stats(st.get("dailyStats"))
@@ -670,10 +698,19 @@ def load_state(state_path: pathlib.Path) -> dict:
     except Exception:
         st["experimentGoalsDone"] = 0
     st["debugRescueActive"] = bool(st.get("debugRescueActive", False))
+    for fk in ("continuousWorkStartAt", "lastBurnoutNudgeAt"):
+        try:
+            st[fk] = max(0.0, float(st.get(fk) or 0.0))
+        except Exception:
+            st[fk] = 0.0
     if not isinstance(st.get("recentVoices"), list):
         st["recentVoices"] = []
     if not isinstance(st.get("interactionHistory"), list):
         st["interactionHistory"] = []
+    if not isinstance(st.get("worldlineHistory"), list) or not st["worldlineHistory"]:
+        st["worldlineHistory"] = [{"t": round(time.time(), 1), "wl": str(st.get("worldline") or "1.048596")[:12], "ev": "INIT", "label": "Tọa độ hiện tại"}]
+    if not isinstance(st.get("dmails"), list):
+        st["dmails"] = []
     try:
         st["testSessionCount"] = max(len(st["interactionHistory"]), int(st.get("testSessionCount") or 0))
     except Exception:
@@ -913,6 +950,8 @@ def build_tools_list() -> list:
                             "clear_log", "trigger_call", "resolve_call", "stop_audio",
                             "purge_memory", "reinit_system", "set_goal", "complete_goal",
                             "dismiss_rescue", "get_prologue", "get_tts_audio", "unload_vram",
+                            "export_memory", "import_memory",
+                            "schedule_dmail", "deliver_dmail", "clear_dmails",
                         ],
                     },
                     "ttsAudioId": {"type": "string"},
@@ -921,6 +960,9 @@ def build_tools_list() -> list:
                     "ttsSpeaker": {"type": "string"},
                     "ttsLanguage": {"type": "string"},
                     "clientId": {"type": "string"},
+                    "dmailId": {"type": "string"},
+                    "dmailText": {"type": "string"},
+                    "deliverAt": {"type": "number"},
                     "isActiveView": {"type": "boolean"},
                     "hasFocus": {"type": "boolean"},
                     "code": {"type": "string"},
@@ -935,11 +977,16 @@ def build_tools_list() -> list:
                     "autoCallEnabled": {"type": "boolean"},
                     "dndEnabled": {"type": "boolean"},
                     "ecoMode": {"type": "boolean"},
+                    "autoLogin": {"type": "boolean"},
+                    "ambienceMode": {"type": "string"},
+                    "callFilterEnabled": {"type": "boolean"},
+                    "nightSoftVolume": {"type": "boolean"},
                     "volume": {"type": "number"},
                     "sfxVolume": {"type": "number"},
                     "quietFocus": {"type": "boolean"},
                     "subtitleMode": {"type": "string"},
                     "goal": {"type": "string"},
+                    "backup": {"type": "object"},
                     "callReason": {"type": "string"},
                     "accepted": {"type": "boolean"},
                 },
@@ -968,10 +1015,6 @@ def handle_tool_call(
         en_text = str(args.get("enText") or "").strip()[:200]
         vi_text = str(args.get("viText") or "").strip()[:200]
         msg_raw = str(args.get("message") or "").strip()
-        if not vi_text and msg_raw:
-            # Strip optional leading Japanese quote 「...」 — so Vietnamese TTS reads clean Vietnamese
-            vi_fallback = re.sub(r"^\s*「[^」]+」\s*[—\-–:]\s*", "", msg_raw).strip()
-            vi_text = vi_fallback[:200]
         explicit_tts = str(args.get("ttsText") or "").strip()[:200]
         req_lang = str(args.get("ttsLanguage") or "").strip()
         req_speaker = str(args.get("speaker") or "").strip().lower()
@@ -980,6 +1023,10 @@ def handle_tool_call(
         pre_state = load_state(state_path)
         pref_lang = str(pre_state.get("ttsLanguage") or "Japanese")
         eff_lang = req_lang if req_lang in VALID_TTS_LANGUAGES else pref_lang
+        if not vi_text and msg_raw and eff_lang == "Vietnamese":
+            # Strip optional leading Japanese quote 「...」 — so Vietnamese TTS reads clean Vietnamese
+            vi_fallback = re.sub(r"^\s*「[^」]+」\s*[—\-–:]\s*", "", msg_raw).strip()
+            vi_text = vi_fallback[:200]
         if explicit_tts:
             spoken_text = explicit_tts
         elif eff_lang == "Vietnamese" and vi_text:
@@ -988,12 +1035,14 @@ def handle_tool_call(
             spoken_text = en_text
         elif eff_lang == "Japanese" and jp_text:
             spoken_text = jp_text
+        elif eff_lang == "Auto":
+            spoken_text = jp_text or en_text or vi_text
         elif en_text and not jp_text:
             spoken_text = en_text
             if not req_lang:
                 eff_lang = "English"
         else:
-            spoken_text = jp_text or en_text or vi_text
+            spoken_text = ""
 
         eff_speaker = req_speaker if req_speaker in VALID_TTS_SPEAKERS else (
             "phone" if trigger_call else str(pre_state.get("ttsSpeaker") or "kurisu")
@@ -1049,6 +1098,7 @@ def handle_tool_call(
                 wl = worldline.strip()[:12]
                 state["worldline"] = wl
                 state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
+                append_worldline_point(state, wl, "AGENT", state["worldlineName"], now)
                 changed = True
 
             if trigger_call and state.get("autoCallEnabled", True):
@@ -1307,6 +1357,10 @@ def handle_tool_call(
                     "ttsEnabled": state.get("ttsEnabled", True),
                     "ttsSpeaker": state.get("ttsSpeaker", "kurisu"),
                     "ttsLanguage": state.get("ttsLanguage", "Japanese"),
+                    "autoLogin": state.get("autoLogin", False),
+                    "ambienceMode": state.get("ambienceMode", "off"),
+                    "callFilterEnabled": state.get("callFilterEnabled", True),
+                    "nightSoftVolume": state.get("nightSoftVolume", True),
                     "subtitleMode": state.get("subtitleMode", "bi_vi"),
                     "autoCallEnabled": state.get("autoCallEnabled", True),
                     "workMode": state.get("workMode", False),
@@ -1333,6 +1387,8 @@ def handle_tool_call(
                 fresh["syncPercent"] = 0.0
                 fresh["worldline"] = "0.000000"
                 fresh["worldlineName"] = "Memory Core Offline"
+                fresh["worldlineHistory"] = [{"t": round(now, 1), "wl": "0.000000", "ev": "PURGE", "label": "Worldline Severed"}]
+                fresh["dmails"] = []
                 fresh["mood"] = "sad"
                 fresh["voiceKey"] = ""
                 fresh["voiceNonce"] = next_vn
@@ -1376,6 +1432,7 @@ def handle_tool_call(
                 state["syncPercent"] = 99.94
                 state["worldline"] = "1.048596"
                 state["worldlineName"] = "Steins Gate"
+                append_worldline_point(state, "1.048596", "REINIT", "Tái khởi tạo Steins Gate (99.94%)", now)
                 state["mood"] = "focused" if state.get("workMode") else "normal"
                 state["voiceKey"] = "system_boot"
                 state["voiceNonce"] = next_vn
@@ -1427,6 +1484,7 @@ def handle_tool_call(
                     wl = worldline.strip()[:12]
                     state["worldline"] = wl
                     state["worldlineName"] = WORLDLINES.get(wl, "Custom Worldline")
+                    append_worldline_point(state, wl, ev_label, state["worldlineName"], now)
                 vk_used = ""
                 state["ttsAudioId"] = ""
                 state["ttsMime"] = ""
@@ -1442,6 +1500,8 @@ def handle_tool_call(
                     mp = rollover_memory_profile(state.get("memoryProfile"))
                     mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
                     state["memoryProfile"] = mp
+                if mood == "break_rest":
+                    state["continuousWorkStartAt"] = 0.0
 
                 state["interactions"] = int(state.get("interactions", 0)) + 1
                 sync_val = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.01, 2))
@@ -1500,6 +1560,14 @@ def handle_tool_call(
                     state["ttsSpeaker"] = args["ttsSpeaker"].strip().lower()
                 if isinstance(args.get("ttsLanguage"), str) and args["ttsLanguage"].strip() in VALID_TTS_LANGUAGES:
                     state["ttsLanguage"] = args["ttsLanguage"].strip()
+                if isinstance(args.get("autoLogin"), bool):
+                    state["autoLogin"] = args["autoLogin"]
+                if args.get("ambienceMode") in ("off", "lab", "rain"):
+                    state["ambienceMode"] = args["ambienceMode"]
+                if isinstance(args.get("callFilterEnabled"), bool):
+                    state["callFilterEnabled"] = args["callFilterEnabled"]
+                if isinstance(args.get("nightSoftVolume"), bool):
+                    state["nightSoftVolume"] = args["nightSoftVolume"]
                 if args.get("subtitleMode") in ("bi_vi", "bi_en", "jp_only"):
                     state["subtitleMode"] = args["subtitleMode"]
                 if isinstance(args.get("volume"), (int, float)):
@@ -1595,6 +1663,7 @@ def handle_tool_call(
                 state["debugRescueActive"] = False
                 state["worldline"] = "1.048596"
                 state["worldlineName"] = "Steins Gate"
+                append_worldline_point(state, "1.048596", "GOAL", f"Hoàn tất: {done_goal[:36]}", now)
                 state["mood"] = "thinking_insight"
                 state["syncPercent"] = min(99.99, round(float(state.get("syncPercent", 99.94)) + 0.02, 2))
                 mp = rollover_memory_profile(state.get("memoryProfile"))
@@ -1612,6 +1681,144 @@ def handle_tool_call(
                 state["debugRescueActive"] = False
                 state["updatedAt"] = now
                 save_state(state_path, state)
+
+            elif action == "schedule_dmail":
+                txt = str(args.get("dmailText") or "").strip()[:72]
+                if not txt:
+                    out = dict(state)
+                    out["_dmailError"] = "EMPTY D-MAIL"
+                    return {"content": [{"type": "text", "text": "empty"}], "structuredContent": out}
+                try:
+                    deliver_at = max(0.0, float(args.get("deliverAt") or 0.0))
+                except Exception:
+                    deliver_at = 0.0
+                d_id = str(args.get("dmailId") or f"dm-{int(now * 1000)}")[:32]
+                dmails = [d for d in state.get("dmails", []) if isinstance(d, dict)]
+                dmails.append({
+                    "id": d_id,
+                    "text": txt,
+                    "deliverAt": round(deliver_at, 1),
+                    "createdAt": round(now, 1),
+                    "delivered": False,
+                })
+                state["dmails"] = dmails[-12:]
+                state["updatedAt"] = now
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": "DMAIL", "msg": f"Gửi D-Mail tới tương lai: {txt[:48]}"})
+                state["log"] = log[-24:]
+                append_worldline_point(state, state.get("worldline") or "1.048596", "DMAIL", f"Gửi D-Mail: {txt[:32]}", now)
+                save_state(state_path, state)
+
+            elif action == "deliver_dmail":
+                d_id = str(args.get("dmailId") or "").strip()[:32]
+                dmails = [d for d in state.get("dmails", []) if isinstance(d, dict)]
+                delivered_txt = ""
+                for d in dmails:
+                    if d.get("id") == d_id:
+                        d["delivered"] = True
+                        delivered_txt = str(d.get("text") or "")[:72]
+                state["dmails"] = [d for d in dmails if not d.get("delivered")][-12:]
+                state["worldline"] = "1.048596"
+                state["worldlineName"] = "Steins Gate"
+                if delivered_txt:
+                    append_worldline_point(state, "1.048596", "DMAIL", f"Nhận D-Mail: {delivered_txt[:32]}", now)
+                    log = state.get("log") if isinstance(state.get("log"), list) else []
+                    log.append({"t": now, "ev": "DMAIL", "msg": f"Nhận D-Mail: {delivered_txt[:52]}"})
+                    state["log"] = log[-24:]
+                state["updatedAt"] = now
+                save_state(state_path, state)
+
+            elif action == "clear_dmails":
+                state["dmails"] = []
+                state["updatedAt"] = now
+                save_state(state_path, state)
+
+            elif action == "export_memory":
+                backup_obj = {
+                    "schema": "amadeus.memory.v1",
+                    "version": SERVER_INFO["version"],
+                    "exportedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "tester": "salieri",
+                    "memoryProfile": rollover_memory_profile(state.get("memoryProfile")),
+                    "dailyStats": rollover_daily_stats(state.get("dailyStats")),
+                    "pomodoroCount": int(state.get("pomodoroCount") or 0),
+                    "experimentGoalsDone": int(state.get("experimentGoalsDone") or 0),
+                    "interactions": int(state.get("interactions") or 0),
+                    "syncPercent": float(state.get("syncPercent") or 99.94),
+                }
+                out = dict(state)
+                out["_memoryBackup"] = backup_obj
+                return {
+                    "content": [{"type": "text", "text": "exported"}],
+                    "structuredContent": out,
+                }
+
+            elif action == "import_memory":
+                raw_bk = args.get("backup")
+                if not isinstance(raw_bk, dict) or raw_bk.get("schema") != "amadeus.memory.v1":
+                    out = dict(state)
+                    out["_importAccepted"] = False
+                    out["_importError"] = "INVALID BACKUP SCHEMA (expected amadeus.memory.v1)"
+                    return {
+                        "content": [{"type": "text", "text": "invalid"}],
+                        "structuredContent": out,
+                    }
+                mp_in = raw_bk.get("memoryProfile")
+                if not isinstance(mp_in, dict):
+                    out = dict(state)
+                    out["_importAccepted"] = False
+                    out["_importError"] = "MISSING memoryProfile"
+                    return {
+                        "content": [{"type": "text", "text": "invalid"}],
+                        "structuredContent": out,
+                    }
+
+                def clamp_int(val, lo=0, hi=1_000_000):
+                    try:
+                        return max(lo, min(hi, int(val)))
+                    except Exception:
+                        return lo
+
+                restored_mp = default_memory_profile()
+                restored_mp["firstSeenDate"] = str(mp_in.get("firstSeenDate") or today_str())[:16]
+                restored_mp["lastActiveDate"] = today_str()
+                restored_mp["totalDaysActive"] = clamp_int(mp_in.get("totalDaysActive"), 1, 100_000)
+                restored_mp["totalBugsSquashed"] = clamp_int(mp_in.get("totalBugsSquashed"))
+                restored_mp["totalBuildsPassed"] = clamp_int(mp_in.get("totalBuildsPassed"))
+                restored_mp["totalPomodoros"] = clamp_int(mp_in.get("totalPomodoros"))
+                restored_mp["totalThinkingInsights"] = clamp_int(mp_in.get("totalThinkingInsights"))
+                restored_mp["totalLateNights"] = clamp_int(mp_in.get("totalLateNights"))
+                restored_mp["lastMilestone"] = str(mp_in.get("lastMilestone") or "Khôi phục bản sao lưu ký ức Salieri")[:96]
+                state["memoryProfile"] = restored_mp
+
+                ds_in = raw_bk.get("dailyStats")
+                if isinstance(ds_in, dict):
+                    ds_cur = rollover_daily_stats(state.get("dailyStats"))
+                    ds_cur["streakDays"] = max(ds_cur["streakDays"], clamp_int(ds_in.get("streakDays"), 1, 100_000))
+                    state["dailyStats"] = ds_cur
+
+                state["pomodoroCount"] = max(int(state.get("pomodoroCount") or 0), clamp_int(raw_bk.get("pomodoroCount")))
+                state["experimentGoalsDone"] = max(int(state.get("experimentGoalsDone") or 0), clamp_int(raw_bk.get("experimentGoalsDone")))
+                state["interactions"] = max(int(state.get("interactions") or 0), clamp_int(raw_bk.get("interactions")))
+                try:
+                    sp = float(raw_bk.get("syncPercent") or 99.94)
+                    state["syncPercent"] = max(99.0, min(99.99, round(sp, 2)))
+                except Exception:
+                    pass
+                state["systemPurged"] = False
+                state["updatedAt"] = now
+                state["lastEvent"] = "MemoryRestored"
+                log = state.get("log") if isinstance(state.get("log"), list) else []
+                log.append({"t": now, "ev": "RESTORE", "msg": f"Khôi phục lõi ký ức Salieri (Day {restored_mp['totalDaysActive']} · Bugs {restored_mp['totalBugsSquashed']})"})
+                state["log"] = log[-24:]
+                append_interaction_history(state, "RESTORE", state["mood"], "Khôi phục bản sao lưu ký ức Salieri (.json)", "system_boot", now)
+                save_state(state_path, state)
+                out = dict(state)
+                out["_importAccepted"] = True
+                return {
+                    "content": [{"type": "text", "text": "restored"}],
+                    "structuredContent": out,
+                }
 
         return {
             "content": [{"type": "text", "text": "ok"}],

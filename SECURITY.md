@@ -2,7 +2,7 @@
 
 # Chính sách Bảo mật (`Security Policy`)
 
-**Security Policy & Threat Model — Amadeus Kurisu (*Steins;Gate 0*) `v7.2.0`**
+**Security Policy & Threat Model — Amadeus Kurisu (*Steins;Gate 0*) `v7.4.0`**
 
 **Tác giả & Người duy trì duy nhất (`Author & Sole Maintainer`):** [@quochoangngo911-dev](https://github.com/quochoangngo911-dev)
 
@@ -25,9 +25,9 @@ Chỉ nhánh phát hành mới nhất trên `main` nhận bản vá bảo mật 
 
 | Phiên bản | Trạng thái hỗ trợ | Ghi chú |
 | :---: | :---: | :--- |
-| **`7.2.x`** | ✅ **Đang hỗ trợ đầy đủ** | Bản phát hành hiện hành (`3.57 MiB` HTML, `python3` di động, CI đa nền tảng) |
-| **`7.1.x`** | ⚠️ **Khuyến nghị nâng cấp** | Nâng cấp lên `7.2.x` để nhận bản sửa đa nền tảng & tối ưu gói SEP-1865 |
-| **`<= 7.0.x`** | ❌ **Ngừng hỗ trợ** | Không còn nhận bản vá |
+| **`7.4.x`** | ✅ **Đang hỗ trợ đầy đủ** | Bản phát hành hiện hành (`3.69 MiB` HTML, `9` unit test CI đa nền tảng, D-Mail/Worldline schema + Memory Backup validation) |
+| **`7.3.x`** | ⚠️ **Khuyến nghị nâng cấp** | Nâng cấp lên `7.4.x` để nhận đầy đủ kiểm thử runtime & tính năng *Living Terminal* |
+| **`<= 7.2.x`** | ❌ **Ngừng hỗ trợ** | Không còn nhận bản vá |
 
 ---
 
@@ -64,7 +64,7 @@ Dự án được duy trì độc lập bởi tác giả **[@quochoangngo911-dev
 
 | Lớp bảo vệ | Cơ chế thực thi thực tế trong kho mã nguồn | Tệp kiểm chứng |
 | :--- | :--- | :--- |
-| **Cô lập mạng & Zero-Telemetry** | Giao diện [assets/amadeus-app.html](assets/amadeus-app.html) (`3.57 MiB`) chạy trong WebView sandbox chuẩn **SEP-1865** với toàn bộ `56` giọng và `48` lớp WebP nhúng sẵn — **không gọi CDN, không tải font/script ngoài, không gửi dữ liệu phân tích hay mã đo lường ra Internet**. | [src/index.html](src/index.html), [docs/SCIENTIFIC_ARCHITECTURE.md](docs/SCIENTIFIC_ARCHITECTURE.md) |
+| **Cô lập mạng & Zero-Telemetry** | Giao diện [assets/amadeus-app.html](assets/amadeus-app.html) (`3.69 MiB`) chạy trong WebView sandbox chuẩn **SEP-1865** với toàn bộ `56` giọng và `50` lớp WebP nhúng sẵn — **không gọi CDN, không tải font/script ngoài, không gửi dữ liệu phân tích hay mã đo lường ra Internet**. | [src/index.html](src/index.html), [docs/SCIENTIFIC_ARCHITECTURE.md](docs/SCIENTIFIC_ARCHITECTURE.md) |
 | **Không phụ thuộc bên thứ ba** | Toàn bộ máy chủ MCP, Lifecycle Hooks, trình biên dịch và bộ kiểm định chạy thuần bằng **thư viện chuẩn Python `3.9+`** (`zero-dependency`), loại bỏ rủi ro chuỗi cung ứng từ `pip` hay `npm`. | [bin/amadeus-mcp-server.py](bin/amadeus-mcp-server.py), [hooks/amadeus-hook.py](hooks/amadeus-hook.py) |
 | **An toàn tiến trình & tránh Command Injection** | Mọi lệnh con trong Python truyền qua danh sách đối số tường minh (`subprocess.run([...])` / `Popen([...])`, không bật `shell=True`). Trước khi gửi `SIGTERM` dừng `afplay` trên macOS, `_is_afplay_pid()` xác minh tên tiến trình qua `/bin/ps` để tránh tác động nhầm PID tái sử dụng. Bộ cài [install.sh](install.sh) dùng `shlex.quote`, còn [install.ps1](install.ps1) chỉnh JSON có cấu trúc bằng `ConvertFrom-Json` / `ConvertTo-Json`. | [bin/amadeus-mcp-server.py](bin/amadeus-mcp-server.py), [hooks/amadeus-hook.py](hooks/amadeus-hook.py), [install.sh](install.sh), [install.ps1](install.ps1) |
 | **Toàn vẹn tệp trạng thái cục bộ** | Tệp trạng thái `amadeus_state.json` được ghi nguyên tử qua `tempfile.mkstemp()` + `os.replace()` bên trong khóa độc quyền POSIX `fcntl.flock`, ngăn hỏng tệp và tránh race condition giữa Hook và MCP Server. | [bin/amadeus-mcp-server.py](bin/amadeus-mcp-server.py), [hooks/amadeus-hook.py](hooks/amadeus-hook.py) |
@@ -97,7 +97,7 @@ Dự án được duy trì độc lập bởi tác giả **[@quochoangngo911-dev
 
 ## English Summary — Security Policy
 
-- **Supported Version:** `7.2.x` (actively maintained by sole author **@quochoangngo911-dev**). Older `<= 7.0.x` releases are unsupported.
+- **Supported Version:** `7.3.x` (actively maintained by sole author **@quochoangngo911-dev**). Older `<= 7.1.x` releases are unsupported.
 - **Private Vulnerability Reporting:** Please **do not** open a public GitHub Issue for unpatched security vulnerabilities. Submit reports privately via [GitHub Security Advisories](https://github.com/quochoangngo911-dev/amadeus-kurisu-antigravity/security/advisories/new) (`Security → Advisories → Report a vulnerability`). Target acknowledgment is within **72 hours**, with coordinated patching in **7–14 days** for High/Critical issues.
 - **Security Architecture:** 100% local & offline-first (`Zero Telemetry`, no external CDNs, Python `3.9+` standard library only), atomic `fcntl.flock` + `os.replace` state persistence, PID-verified `afplay` signaling, no `shell=True` subprocesses, structured JSON config updates in installers, and CI-enforced SHA-256 parity (`scripts/build.py --check`) between readable `src/` and compiled `assets/amadeus-app.html`.
 - **Non-Security Lore Elements:** The *Steins;Gate 0* Login Gate (`Salieri`) and override/easter-egg passphrases (`Der Alte würfelt nicht`, `christina`, `nullpo`) are canonical UI experiences—not cryptographic access controls—and are out of scope for security advisories.

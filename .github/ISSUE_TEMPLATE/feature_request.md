@@ -12,8 +12,8 @@ assignees: quochoangngo911-dev
 
 ## Khía cạnh ảnh hưởng (`Affected Modules`)
 
-- [ ] Giao diện WebView (`assets/amadeus-app.html`)
-- [ ] Điểm ảnh Retina `2×` / Biểu cảm (`assets/voice-expressions.json`)
+- [ ] Giao diện WebView mô-đun (`src/` → `assets/amadeus-app.html`)
+- [ ] Điểm ảnh Retina `2×` / 4 Tư thế / Biểu cảm (`src/sprites/`, `assets/voice-expressions.json`)
 - [ ] MCP Server / Lifecycle Hooks (`bin/`, `hooks/`)
 - [ ] Theme / Tài liệu (`themes/`, `docs/`)
 

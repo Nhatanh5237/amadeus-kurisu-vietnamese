@@ -20,8 +20,8 @@ assignees: quochoangngo911-dev
 
 - **Hệ điều hành:** *(macOS ... / Windows ... / Linux ...)*
 - **Phiên bản Python (`python3 --version`):**
-- **Phiên bản Plugin:** *(ví dụ: `v7.0.0`)*
-- **Kích thước khung (`360px` / `490px` / `Full Sidebar`):**
+- **Phiên bản Plugin:** *(ví dụ: `v7.4.0`)*
+- **Kích thước khung (`280px` / `320px` / `360px` / `520px` / `Full Sidebar`):**
 
 ## Ảnh chụp / Nhật ký lỗi (`Screenshots / Logs`)
 

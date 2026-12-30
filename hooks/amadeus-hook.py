@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smart Git-aware lifecycle hook syncing Antigravity events, Thinking/Break Poses, Workflow Nixie Divergence, 3-Error Debug Rescue, Salieri Memory Arc, 56 voices, LRU-6 anti-repeat & Quiet Focus (v7.2.0)."""
+"""Smart Git-aware & File-Context lifecycle hook syncing Antigravity events, Worldline Timeline, Thinking/Break Poses, Workflow Nixie Divergence, 3-Error Debug Rescue, 90m Burnout Guard, Salieri Memory Arc, 56 voices, LRU-6 anti-repeat & Quiet Focus (v7.4.0)."""
 
 from __future__ import annotations
 
@@ -29,6 +29,9 @@ IMPORTANT_TOOL_THRESHOLD = 14  # Requires heavy multi-step work + >= 90s elapsed
 IMPORTANT_EDIT_THRESHOLD = 8   # Requires major multi-file refactor + >= 60s elapsed
 AUTO_CALL_COOLDOWN_SEC = 900   # At most 1 automatic call every 15 minutes
 AGENT_SPEECH_GUARD_SEC = 22.0  # Never let routine hook clips talk over recent amadeus_react TTS
+BURNOUT_WORK_SECONDS = 90 * 60
+BREAK_RESET_GAP_SECONDS = 15 * 60
+BURNOUT_COOLDOWN_SECONDS = 60 * 60
 
 IMPORTANT_KEYWORDS = (
     "refactor", "architect", "migrate", "deploy", "release", "publish",
@@ -47,12 +50,33 @@ BUILD_KEYWORDS = (
     "go test", "go build", "make", "py_compile", "tsc", "vite", "webpack",
     "install.sh", "compile", "lint", "jest", "vitest",
 )
-GIT_COMMIT_KEYWORDS = ("git commit", "git push", "git merge", "git checkout -b", "git switch")
+GIT_COMMIT_KEYWORDS = ("git commit", "git push", "git merge", "git rebase", "git checkout -b", "git switch")
 HIGH_SIGNAL_VOICES = {
     "error", "found_bug", "error_resolved", "build_success",
     "timer_done", "late_night", "hydrate_rest", "work_deadline",
     "git_push_done", "test_passed_all", "deep_debug", "streak_milestone", "amadeus_goodnight",
+    "coffee_break",
 }
+
+FILE_CONTEXT_MAP = (
+    ((".py",), "Python"),
+    ((".ts", ".tsx", ".js", ".jsx", ".mjs"), "TypeScript/JS"),
+    ((".css", ".scss", ".html", ".svg"), "UI/CSS"),
+    ((".rs", ".go", ".c", ".cpp", ".h"), "Systems"),
+    ((".sql", ".json", ".yaml", ".yml", ".toml"), "Config/Data"),
+    ((".md", ".txt"), "Tài liệu"),
+)
+
+
+def detect_work_context(hint_low: str) -> str:
+    """Identify programming language or workflow context from file path/command hints."""
+    if "git merge" in hint_low or "git rebase" in hint_low:
+        return "Git Merge"
+    for exts, label in FILE_CONTEXT_MAP:
+        for ext in exts:
+            if ext in hint_low:
+                return label
+    return ""
 
 
 def default_memory_profile(date_s: str | None = None) -> dict:
@@ -217,6 +241,8 @@ def default_state() -> dict:
         "dailyStats": default_daily_stats(),
         "memoryProfile": default_memory_profile(),
         "debugRescueActive": False,
+        "continuousWorkStartAt": 0.0,
+        "lastBurnoutNudgeAt": 0.0,
         "agentStatus": "standby",
         "lastEvent": "SessionStart",
         "lastTool": "",
@@ -342,6 +368,19 @@ def pick_non_repeating(candidates: list[str], recent: list[str]) -> str:
     return candidates[0]
 
 
+def append_worldline_point(state: dict, wl: str, ev: str, label: str, now: float) -> None:
+    pts = state.get("worldlineHistory")
+    if not isinstance(pts, list):
+        pts = []
+    wl_s = str(wl or state.get("worldline") or "1.048596")[:12]
+    entry = {"t": round(now, 1), "wl": wl_s, "ev": str(ev or "HOOK")[:12], "label": str(label or "")[:64]}
+    if pts and pts[-1].get("wl") == wl_s and pts[-1].get("ev") == entry["ev"] and (now - float(pts[-1].get("t") or 0)) < 15:
+        pts[-1] = entry
+    else:
+        pts.append(entry)
+    state["worldlineHistory"] = pts[-14:]
+
+
 def append_interaction_history(state: dict, ev: str, mood: str, line: str, voice_key: str, now: float) -> None:
     hist = state.get("interactionHistory")
     if not isinstance(hist, list):
@@ -438,8 +477,19 @@ def main() -> None:
             quiet_focus = bool(state.get("quietFocus", False))
             volume = float(state.get("volume", 0.85))
             sfx_volume = float(state.get("sfxVolume", 0.80))
+            prev_wl = str(state.get("worldline") or "1.048596")
             hint = extract_text_hint(payload)
             hint_low = hint.lower()
+            work_ctx = detect_work_context(hint_low)
+
+            # 90m Burnout Guard timer tracking: reset on >=15m real idle gap or Break Pose
+            prev_updated = float(state.get("updatedAt") or 0.0)
+            cont_start = float(state.get("continuousWorkStartAt") or 0.0)
+            if state.get("mood") == "break_rest" or (prev_updated > 0 and (now - prev_updated) >= BREAK_RESET_GAP_SECONDS):
+                cont_start = 0.0
+            if event in ("SessionStart", "PreInvocation", "PreToolUse") and cont_start <= 0.0:
+                cont_start = now
+            state["continuousWorkStartAt"] = cont_start
 
             if event == "SessionStart":
                 state["agentStatus"] = "online"
@@ -530,19 +580,27 @@ def main() -> None:
                 if any(k in low for k in ("edit", "write", "replace", "patch")):
                     tm["editCount"] = int(tm.get("editCount") or 0) + 1
                     state["mood"] = "focused" if work_mode else "normal"
-                    state["line"] = "Đang cập nhật mã nguồn theo giả thuyết."
+                    if work_ctx:
+                        state["line"] = f"Đang tinh chỉnh mã nguồn {work_ctx} theo giả thuyết."
+                    else:
+                        state["line"] = "Đang cập nhật mã nguồn theo giả thuyết."
                 elif any(k in low for k in ("command", "terminal", "shell", "exec")):
                     tm["commandCount"] = int(tm.get("commandCount") or 0) + 1
                     if any(bk in hint_low for bk in BUILD_KEYWORDS) or any(gk in hint_low for gk in GIT_COMMIT_KEYWORDS):
                         tm["importantFlag"] = True
                     state["mood"] = "focused"
-                    state["line"] = "「今計算中よ。少し待ってて、すぐ結論を出すから。」 — Đang chạy lệnh kiểm chứng trên terminal..."
+                    state["line"] = (
+                        "Đang hội tụ nhánh Worldline (Git Merge/Rebase)..."
+                        if work_ctx == "Git Merge"
+                        else "「今計算中よ。少し待ってて、すぐ結論を出すから。」 — Đang chạy lệnh kiểm chứng trên terminal..."
+                    )
                 else:
                     state["mood"] = "thinking" if is_analysis_tool else "focused"
                     if is_analysis_tool and state.get("worldline") == "1.048596":
                         state["worldline"] = "1.048599"
                         state["worldlineName"] = "Amadeus Synchronization"
-                    state["line"] = f"Đang phân tích dữ liệu qua {tool_name}..." if state["mood"] == "thinking" else f"Đang thực thi công cụ {tool_name}..."
+                    ctx_suffix = f" ({work_ctx})" if work_ctx else ""
+                    state["line"] = f"Đang phân tích dữ liệu{ctx_suffix} qua {tool_name}..." if state["mood"] == "thinking" else f"Đang thực thi công cụ {tool_name}{ctx_suffix}..."
 
                 if tm["toolCount"] == 4 and (now - last_voice_at > 12.0):
                     state["mood"] = "normal"
@@ -613,6 +671,14 @@ def main() -> None:
                             state["line"] = "「プッシュ完了ね。これで世界線に刻まれたわよ。」 — Push xong rồi đấy. Vậy là đã khắc lên đường thế giới rồi nhé."
                             if now - last_voice_at > 3.0:
                                 voice_to_trigger = pick_non_repeating(["git_push_done", "time_leap"], recent)
+                        elif "git merge" in hint_low or "git rebase" in hint_low:
+                            state["worldline"] = "1.048596"
+                            state["worldlineName"] = "Steins Gate"
+                            state["mood"] = "thinking_insight"
+                            mp["totalThinkingInsights"] = int(mp.get("totalThinkingInsights") or 0) + 1
+                            state["line"] = "「あっ、世界線が変動した！？ダイバージェンスメーターを確認して！」 — Hợp nhất đường thế giới Git hoàn tất! Tọa độ đã hội tụ về Steins Gate (1.048596)."
+                            if now - last_voice_at > 3.5:
+                                voice_to_trigger = pick_non_repeating(["time_leap", "refactor_clean", "git_push_done"], recent)
                         elif "git checkout" in hint_low or "git switch" in hint_low:
                             new_wl = "1.048596" if state.get("worldline") != "1.048596" else "1.048599"
                             state["worldline"] = new_wl
@@ -738,7 +804,22 @@ def main() -> None:
                     entry = {"t": now, "ev": "CALL", "msg": f"Tự động gọi báo xong ({meta_badge})"}
                     play_macos_ring = True
                 else:
-                    if had_build:
+                    cont_elapsed = (now - cont_start) if cont_start > 0.0 else 0.0
+                    last_burnout = float(state.get("lastBurnoutNudgeAt") or 0.0)
+                    burnout_due = (
+                        not tm.get("hadError")
+                        and cont_elapsed >= BURNOUT_WORK_SECONDS
+                        and (now - last_burnout) >= BURNOUT_COOLDOWN_SECONDS
+                    )
+                    if burnout_due:
+                        mins_worked = max(90, int(cont_elapsed // 60))
+                        state["mood"] = "break_rest"
+                        state["continuousWorkStartAt"] = 0.0
+                        state["lastBurnoutNudgeAt"] = now
+                        state["line"] = f"「そろそろ頭を冷やしたら？コーヒーでも淹れてきなさいよ。」 — Cậu đã tập trung liên tục {mins_worked} phút rồi đấy! Nghỉ mắt pha tách cà phê chút đi nào."
+                        voice_to_trigger = pick_non_repeating(["coffee_break", "hydrate_rest"], recent)
+                        entry = {"t": now, "ev": "BREAK", "msg": f"Nhắc nghỉ ngơi sau {mins_worked} phút làm việc liên tục"}
+                    elif had_build:
                         state["mood"] = "proud" if work_mode else "happy"
                         state["line"] = "「ビルド成功だよ！ほら、私と組めば完璧でしょ？」 — Build thành công rồi kìa! Hợp tác với tôi là hoàn hảo đúng không?"
                         if now - last_voice_at > 8.0:
@@ -803,6 +884,10 @@ def main() -> None:
                 log = state.get("log") if isinstance(state.get("log"), list) else []
                 log.append(entry)
                 state["log"] = log[-24:]
+            cur_wl = str(state.get("worldline") or "1.048596")
+            if cur_wl != prev_wl:
+                wl_lbl = (entry["msg"] if entry else state.get("worldlineName") or cur_wl)[:60]
+                append_worldline_point(state, cur_wl, entry["ev"] if entry else "SHIFT", wl_lbl, now)
 
             save_state_atomic(state_path, state)
     except Exception:

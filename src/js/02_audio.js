@@ -80,7 +80,7 @@
     try {
       const res = await rpcRequest('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'Amadeus Kurisu', version: '7.0.0' },
+        appInfo: { name: 'Amadeus Kurisu', version: '7.4.0' },
         appCapabilities: {},
       });
       if (res) {
@@ -163,7 +163,161 @@
         await Promise.race([audioCtx.resume(), new Promise((r) => setTimeout(r, 180))]);
       } catch (_e) {}
     }
+    if (audioCtx && audioCtx.state === 'running' && typeof syncAmbienceState === 'function') {
+      syncAmbienceState();
+    }
     return audioCtx;
+  }
+
+  // Zero-Byte Procedural Web Audio Focus Ambience ('lab' Viktor Chondria hum / 'rain' Akihabara night rain)
+  let ambNodes = null;
+  let ambActiveMode = 'off';
+
+  function stopAmbience(immediate = false) {
+    if (!ambNodes) { ambActiveMode = 'off'; return; }
+    const pack = ambNodes;
+    ambNodes = null;
+    ambActiveMode = 'off';
+    const ctx = audioCtx;
+    const now = (ctx && ctx.state === 'running') ? ctx.currentTime : 0;
+    try {
+      if (!immediate && now > 0 && pack.master) {
+        pack.master.gain.cancelScheduledValues(now);
+        pack.master.gain.setValueAtTime(Math.max(0.0001, pack.master.gain.value), now);
+        pack.master.gain.linearRampToValueAtTime(0.0001, now + 0.22);
+      } else if (pack.master) {
+        pack.master.gain.value = 0;
+      }
+    } catch (_e) {}
+    setTimeout(() => {
+      for (const n of pack.stoppables) {
+        try { n.stop(); } catch (_e) {}
+        try { n.disconnect(); } catch (_e) {}
+      }
+      for (const n of pack.disconnects) {
+        try { n.disconnect(); } catch (_e) {}
+      }
+    }, immediate ? 0 : 250);
+  }
+
+  function ambienceTargetGain(mode) {
+    const base = mode === 'rain' ? 0.085 : 0.065;
+    return Math.max(0.0001, base * effectiveSfxVol());
+  }
+
+  async function syncAmbienceState() {
+    const desired = String((typeof state !== 'undefined' && state.ambienceMode) || 'off');
+    const allowed = Boolean(
+      desired !== 'off'
+      && typeof state !== 'undefined'
+      && state.soundEnabled && !state.dndEnabled && !state.systemPurged
+      && !document.hidden && effectiveSfxVol() > 0.005
+    );
+    if (!allowed) {
+      if (ambNodes) stopAmbience(false);
+      return;
+    }
+    if (ambNodes && ambActiveMode === desired) {
+      if (audioCtx && audioCtx.state === 'running' && ambNodes.master) {
+        ambNodes.master.gain.setTargetAtTime(ambienceTargetGain(desired), audioCtx.currentTime, 0.08);
+      }
+      return;
+    }
+    if (ambNodes) stopAmbience(false);
+    const ctx = await ensureAudioCtxReady();
+    if (!ctx || ctx.state !== 'running') return;
+    if (String(state.ambienceMode || 'off') !== desired || !state.soundEnabled || state.dndEnabled || document.hidden) return;
+
+    const len = Math.floor(ctx.sampleRate * 4.0);
+    const noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    // Paul Kellet pink-noise approximation for warm, non-fatiguing soundscapes
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      ch[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+      b6 = white * 0.115926;
+    }
+    // Cross-fade buffer ends over 600 samples for seamless loop
+    for (let i = 0; i < 600; i++) {
+      const t = i / 600;
+      ch[i] = ch[i] * t + ch[len - 600 + i] * (1 - t);
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+
+    const master = ctx.createGain();
+    const now = ctx.currentTime;
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.linearRampToValueAtTime(ambienceTargetGain(desired), now + 0.35);
+
+    const stoppables = [src];
+    const disconnects = [master];
+
+    if (desired === 'rain') {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 960; bp.Q.value = 0.55;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 2350;
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.type = 'sine'; lfo.frequency.value = 0.14;
+      lfoGain.gain.value = 240;
+      lfo.connect(lfoGain); lfoGain.connect(bp.frequency);
+      src.connect(bp); bp.connect(lp); lp.connect(master); master.connect(ctx.destination);
+      src.start(now); lfo.start(now);
+      stoppables.push(lfo);
+      disconnects.push(bp, lp, lfoGain);
+    } else {
+      // Viktor Chondria Lab soft server-room airflow + subtle 110 Hz warm resonance
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.7;
+      const hum = ctx.createOscillator();
+      const humGain = ctx.createGain();
+      hum.type = 'sine'; hum.frequency.value = 110;
+      humGain.gain.value = 0.045;
+      src.connect(lp); lp.connect(master);
+      hum.connect(humGain); humGain.connect(master);
+      master.connect(ctx.destination);
+      src.start(now); hum.start(now);
+      stoppables.push(hum);
+      disconnects.push(lp, humGain);
+    }
+
+    ambNodes = { master, stoppables, disconnects };
+    ambActiveMode = desired;
+  }
+
+  // Idle Pre-Warm: decode top 3 frequent voices in background idle slices so first playback is < 5ms
+  let prewarmDone = false;
+  function prewarmPriorityVoices() {
+    if (prewarmDone || !state.soundEnabled || state.dndEnabled) return;
+    const run = async () => {
+      if (prewarmDone) return;
+      const ctx = audioCtx;
+      if (!ctx || ctx.state !== 'running') return;
+      prewarmDone = true;
+      const keys = state.workMode
+        ? ['work_hypothesis', 'work_calculating', 'build_success']
+        : ['hello', 'work_hypothesis', 'build_success'];
+      for (const k of keys) {
+        if (!VOICE_B64[k] || decodedCache.has(k)) continue;
+        try { await decodeVoiceBuffer(ctx, k); } catch (_e) {}
+      }
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => run(), { timeout: 1800 });
+    } else {
+      setTimeout(run, 650);
+    }
   }
 
   // Unlock Web Audio immediately on first user pointer/keyboard gesture so hook/poll voices & calls never stall
@@ -260,6 +414,14 @@
     isVoiceLoading = false;
     setSoundboardPlayingKey('');
     voiceWave.classList.remove('speaking');
+    if (typeof stageWrap !== 'undefined' && stageWrap) {
+      stageWrap.classList.remove('speaking-aura');
+      stageWrap.style.setProperty('--voice-aura', '0');
+    }
+    const dspFillStop = document.getElementById('dspMeterFill');
+    if (dspFillStop) dspFillStop.style.width = '0%';
+    const callWaveStop = document.getElementById('callLiveWavePath');
+    if (callWaveStop) callWaveStop.setAttribute('d', 'M0 8 Q8 6.8, 16 8 T32 8 T48 8 T64 8');
     const brStop = document.getElementById('btnReplay');
     if (brStop) { brStop.textContent = '▶'; brStop.classList.remove('active'); }
     waveBars.forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
@@ -275,10 +437,12 @@
       stopSfx();
     }
     if (finishText && typeTimer) {
+      clearTimeout(typeTimer);
       clearInterval(typeTimer);
       typeTimer = null;
       isTyping = false;
-      if (state.line) vnText.textContent = state.line;
+      vnText.classList.remove('typing');
+      if (state.line) vnText.textContent = formatDialogueText(state.line, state.voiceKey);
     }
     stopActiveVoiceNodes();
   }
@@ -304,11 +468,19 @@
     };
   }
 
+  function nightVolScale() {
+    if (typeof state !== 'undefined' && state.nightSoftVolume) {
+      const hr = new Date().getHours();
+      if (hr >= 23 || hr < 5) return 0.70;
+    }
+    return 1.0;
+  }
+
   function effectiveVol() {
-    return Math.max(0, Math.min(1, Number(state.volume ?? 0.85)));
+    return Math.max(0, Math.min(1, Number(state.volume ?? 0.85) * nightVolScale()));
   }
   function effectiveSfxVol() {
-    return Math.max(0, Math.min(1, Number(state.sfxVolume ?? 0.80)));
+    return Math.max(0, Math.min(1, Number(state.sfxVolume ?? 0.80) * nightVolScale()));
   }
 
   async function playTone(freq, dur = 0.08, type = 'sine', gainVal = 0.04, delay = 0, expectedSfxGen = null) {
@@ -384,6 +556,16 @@
   function playNixieRelaySfx() { const g = sfxGen; playTone(580, 0.03, 'square', 0.018, 0, g); playTone(840, 0.04, 'triangle', 0.022, 0.055, g); playTone(1220, 0.055, 'sine', 0.028, 0.12, g); }
   function playLabChimeSfx() { const g = sfxGen; playTone(587.33, 0.18, 'sine', 0.045, 0, g); playTone(880, 0.22, 'sine', 0.045, 0.14, g); playTone(1174.6, 0.30, 'sine', 0.04, 0.28, g); }
   function playCallChime() { const g = sfxGen; playTone(659.25, 0.16, 'sine', 0.04, 0, g); playTone(880, 0.18, 'sine', 0.04, 0.16, g); playTone(1046.5, 0.22, 'sine', 0.035, 0.34, g); playTone(1318.5, 0.26, 'sine', 0.03, 0.52, g); }
+  function playPhoneClickSfx(isPickup = true) {
+    const g = sfxGen;
+    if (isPickup) {
+      playTone(940, 0.045, 'sine', 0.045, 0, g);
+      playTone(1320, 0.06, 'sine', 0.04, 0.05, g);
+    } else {
+      playTone(620, 0.05, 'triangle', 0.04, 0, g);
+      playTone(390, 0.08, 'sine', 0.038, 0.06, g);
+    }
+  }
 
   function computeClipNormGain(audioBuf) {
     try {
@@ -725,15 +907,31 @@
 
           // Parallel tap: analyser reads full pre-gain normalized speech (scaled by normGain) so Vol slider NEVER breaks lip-sync!
           src.connect(analyser);
-          src.connect(gain);
+          // Optional authentic Steins;Gate 0 smartphone bandpass filter on Amadeus Call responses & live Active Call
+          const inActiveCall = Boolean(typeof callOverlay !== 'undefined' && callOverlay && callOverlay.classList.contains('call-connected'));
+          const useCallFx = Boolean(state.callFilterEnabled && (String(key).startsWith('call_accept_') || inActiveCall));
+          if (useCallFx) {
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 340; hp.Q.value = 0.7;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 3400; lp.Q.value = 0.8;
+            const pk = ctx.createBiquadFilter();
+            pk.type = 'peaking'; pk.frequency.value = 1450; pk.Q.value = 1.1; pk.gain.value = 2.6;
+            src.connect(hp); hp.connect(lp); lp.connect(pk); pk.connect(gain);
+          } else {
+            src.connect(gain);
+          }
           gain.connect(ctx.destination);
           currentSource = src; currentGain = gain;
           isVoicePlaying = true;
           isVoiceLoading = false;
           setSoundboardPlayingKey(hasDynReq ? '' : key);
           voiceWave.classList.add('speaking');
+          if (typeof stageWrap !== 'undefined' && stageWrap) stageWrap.classList.add('speaking-aura');
           const brPlay = document.getElementById('btnReplay');
           if (brPlay) { brPlay.textContent = '■'; brPlay.classList.add('active'); }
+
+          const dspMeterEl = document.getElementById('dspMeterFill');
 
           const useFloat = typeof analyser.getFloatTimeDomainData === 'function';
           const floatData = useFloat ? new Float32Array(analyser.fftSize) : null;
@@ -757,9 +955,17 @@
                 sumSq += v * v;
               }
             }
-            const rms = Math.sqrt(sumSq / analyser.fftSize) * normGain;
-            // Asymmetric Attack/Release EMA: crisp syllable attack (0.54), organic smooth closing (0.27)
-            const alpha = (rms > emaRms) ? 0.54 : 0.27;
+            analyser.getByteFrequencyData(freqData);
+            // Blend time-domain RMS (72%) with human vocal-formant FFT band (~280 Hz - 3.4 kHz, 28%)
+            // so lip-sync locks onto Japanese vowels cleanly and ignores high-freq sibilance/breath hiss
+            let speechBandSum = 0;
+            const speechEnd = Math.min(freqData.length, 38);
+            for (let f = 3; f < speechEnd; f++) speechBandSum += freqData[f];
+            const speechBand = (speechBandSum / Math.max(1, speechEnd - 3)) / 255 * 0.24 * normGain;
+            const rmsRaw = Math.sqrt(sumSq / analyser.fftSize) * normGain;
+            const rms = rmsRaw * 0.72 + speechBand * 0.28;
+            // Asymmetric Attack/Release EMA: crisp syllable attack (0.54), faster silent-pause close (0.38) vs vowel release (0.27)
+            const alpha = (rms > emaRms) ? 0.54 : ((rms < 0.014) ? 0.38 : 0.27);
             emaRms = alpha * rms + (1 - alpha) * emaRms;
 
             targetLevel = quantizeMouthLevel(emaRms, targetLevel);
@@ -772,10 +978,26 @@
               applyMouthLevel(displayedLevel, restMouth, spec.mouthSet || null);
             }
 
-            // Prosody-driven Live2D micro-head nod & organic speech sway (zero distortion!)
+            // Prosody-driven Live2D micro-head nod, voice-reactive stage aura & live DSP meter
             if (typeof updateProsodyMotion === 'function') updateProsodyMotion(emaRms, nowTs);
+            const auraVal = Math.max(0, Math.min(1, emaRms * 5.2));
+            if (typeof stageWrap !== 'undefined' && stageWrap && !state.ecoMode) {
+              stageWrap.style.setProperty('--voice-aura', auraVal.toFixed(2));
+            }
+            if (dspMeterEl) {
+              dspMeterEl.style.width = Math.min(100, Math.round(auraVal * 100)) + '%';
+            }
+            const callWaveEl = document.getElementById('callLiveWavePath');
+            if (callWaveEl && document.body.classList.contains('call-live')) {
+              const amp = Math.max(1.2, Math.min(6.6, auraVal * 7.2));
+              const ph = nowTs * 0.018;
+              const y1 = (8 - Math.sin(ph) * amp).toFixed(1);
+              const y2 = (8 + Math.sin(ph + 1.4) * amp).toFixed(1);
+              const y3 = (8 - Math.sin(ph + 2.8) * amp).toFixed(1);
+              const y4 = (8 + Math.sin(ph + 4.2) * amp * 0.85).toFixed(1);
+              callWaveEl.setAttribute('d', `M0 8 Q8 ${y1}, 16 8 T32 8 Q40 ${y2}, 48 8 Q56 ${y3}, 64 ${y4}`);
+            }
 
-            analyser.getByteFrequencyData(freqData);
             for (let b = 0; b < waveBars.length; b++) {
               const bin = freqData[2 + b * 4] || 0;
               const scale = Math.max(0.18, Math.min(1.0, (bin / 190) * 1.15));

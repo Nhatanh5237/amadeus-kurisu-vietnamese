@@ -39,6 +39,12 @@
     ttsAudioId: '',
     ttsMime: '',
     ttsText: '',
+    autoLogin: (function () {
+      try { return localStorage.getItem('amadeus_auto_login') === '1'; } catch (_e) { return false; }
+    })(),
+    ambienceMode: 'off',
+    callFilterEnabled: true,
+    nightSoftVolume: true,
     subtitleMode: (function () {
       try {
         const s = localStorage.getItem('amadeus_subtitle_mode');
@@ -69,7 +75,9 @@
     incomingCall: null,
     agentStatus: 'standby',
     updatedAt: 0,
-    log: [{ t: Date.now() / 1000, ev: 'WORK', msg: 'Amadeus v7.2 Retina HD · 4 Tư thế · 56 thoại Nhật · Goal & Reading Steiner' }],
+    worldlineHistory: [{ t: Date.now() / 1000, wl: '1.048596', ev: 'BOOT', label: 'Khởi tạo Steins Gate (1.048596)' }],
+    dmails: [],
+    log: [{ t: Date.now() / 1000, ev: 'WORK', msg: 'Amadeus v7.4 Living Terminal · Worldline · D-Mail · Active Call · ⌘K' }],
   };
 
   function recordLocalVoice(vk) {
@@ -156,6 +164,8 @@
       farewell:  document.getElementById('fEyeFarewell'),
       surprised: document.getElementById('fEyeSurprised'),
       shy:       document.getElementById('fEyeShy'),
+      lookL:     document.getElementById('fEyeLookL'),
+      lookR:     document.getElementById('fEyeLookR'),
     },
     crossed: {
       half:   document.getElementById('cEyeHalf'),
@@ -218,9 +228,18 @@
   const motionEl = document.getElementById('kurisuMotion');
   const sfxSlider = document.getElementById('sfxSlider');
 
-  let thinkMotionRaf = null;
+  // Unified Damped Spring Physics Engine on #kurisuMotion (never transforms #kurisuRig container-type: size!)
+  let motionRaf = null;
   let thinkNodDeg = 0;
   let thinkNodY = 0;
+  let ptrTargetX = 0;
+  let ptrTargetY = 0;
+  let ptrTargetRot = 0;
+  let springCurX = 0;
+  let springCurY = 0;
+  let springCurRot = 0;
+  let prosodyTargetY = 0;
+  let prosodyTargetRot = 0;
   let thinkHoverTimer = null;
   let thinkLeaveTimer = null;
   let thinkLifeTimer = null;
@@ -230,46 +249,106 @@
     if (reduceMotion || deleteFxRunning) return;
     thinkNodDeg = degImpulse;
     thinkNodY = yImpulse;
-    ensureThinkingMotionLoop();
+    ensureMotionSpringLoop();
+  }
+
+  function setPointerParallaxTarget(nx, ny) {
+    if (deleteFxRunning || reduceMotion || state.ecoMode) return;
+    const factor = (state.workMode || rigState.pose === 'thinking' || rigState.pose === 'break') ? 0.52 : 0.90;
+    ptrTargetX = Math.max(-5, Math.min(5, nx * 4.2 * factor));
+    ptrTargetY = Math.max(-2.5, Math.min(2.5, ny * 2.0 * factor));
+    ptrTargetRot = Math.max(-1.1, Math.min(1.1, nx * 0.95 * factor));
+    ensureMotionSpringLoop();
+  }
+
+  function resetPointerParallax() {
+    ptrTargetX = 0;
+    ptrTargetY = 0;
+    ptrTargetRot = 0;
+    ensureMotionSpringLoop();
   }
 
   function stopThinkingMotionLoop(resetTransform = false) {
-    if (thinkMotionRaf) {
-      cancelAnimationFrame(thinkMotionRaf);
-      thinkMotionRaf = null;
-    }
     thinkNodDeg = 0;
     thinkNodY = 0;
     if (resetTransform && motionEl && !deleteFxRunning) {
+      ptrTargetX = 0; ptrTargetY = 0; ptrTargetRot = 0;
+      prosodyTargetY = 0; prosodyTargetRot = 0;
+      springCurX = 0; springCurY = 0; springCurRot = 0;
+      if (motionRaf) { cancelAnimationFrame(motionRaf); motionRaf = null; }
       motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
     }
   }
 
-  function thinkingMotionTick(nowTs) {
-    if (rigState.pose !== 'thinking' || deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) {
-      thinkMotionRaf = null;
+  function motionSpringTick(nowTs) {
+    if (deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) {
+      motionRaf = null;
       if (motionEl && !deleteFxRunning && !isVoicePlaying) {
         motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
       }
       return;
     }
-    if (!isVoicePlaying && motionEl) {
-      // Smooth organic dual-harmonic contemplative head tilt (+/-1.15 deg) + micro-nod impulse decay
-      const sway = Math.sin(nowTs * 0.00072) * 0.85 + Math.sin(nowTs * 0.00031) * 0.35 + thinkNodDeg;
-      const floatY = Math.cos(nowTs * 0.00062) * 0.65 + thinkNodY;
-      thinkNodDeg *= 0.91;
-      thinkNodY *= 0.91;
-      if (Math.abs(thinkNodDeg) < 0.01) thinkNodDeg = 0;
-      if (Math.abs(thinkNodY) < 0.01) thinkNodY = 0;
-      motionEl.style.transform = `translate3d(0px, ${floatY.toFixed(2)}px, 0px) rotate(${sway.toFixed(2)}deg)`;
+    const isThinking = rigState.pose === 'thinking';
+    const isBreak = rigState.pose === 'break';
+    // Organic ambient idle sway: thinking has contemplative dual-harmonic tilt; break has calm micro-sway; others rest cleanly when pointer is neutral
+    let idleRot = 0;
+    let idleY = 0;
+    if (!isVoicePlaying) {
+      if (isThinking) {
+        idleRot = Math.sin(nowTs * 0.00072) * 0.85 + Math.sin(nowTs * 0.00031) * 0.35;
+        idleY = Math.cos(nowTs * 0.00062) * 0.65;
+      } else if (isBreak) {
+        idleRot = Math.sin(nowTs * 0.00052) * 0.45;
+        idleY = Math.cos(nowTs * 0.00048) * 0.42;
+      }
     }
-    thinkMotionRaf = requestAnimationFrame(thinkingMotionTick);
+    const targetX = ptrTargetX;
+    const targetY = ptrTargetY + idleY + thinkNodY + prosodyTargetY;
+    const targetRot = ptrTargetRot + idleRot + thinkNodDeg + prosodyTargetRot;
+
+    const ease = isVoicePlaying ? 0.24 : 0.12;
+    springCurX += (targetX - springCurX) * ease;
+    springCurY += (targetY - springCurY) * ease;
+    springCurRot += (targetRot - springCurRot) * ease;
+
+    thinkNodDeg *= 0.91;
+    thinkNodY *= 0.91;
+    if (Math.abs(thinkNodDeg) < 0.01) thinkNodDeg = 0;
+    if (Math.abs(thinkNodY) < 0.01) thinkNodY = 0;
+    if (!isVoicePlaying) {
+      prosodyTargetY *= 0.82;
+      prosodyTargetRot *= 0.82;
+      if (Math.abs(prosodyTargetY) < 0.01) prosodyTargetY = 0;
+      if (Math.abs(prosodyTargetRot) < 0.01) prosodyTargetRot = 0;
+    }
+
+    if (motionEl) {
+      motionEl.style.transform = `translate3d(${springCurX.toFixed(2)}px, ${springCurY.toFixed(2)}px, 0px) rotate(${springCurRot.toFixed(2)}deg)`;
+    }
+
+    const settled = !isThinking && !isBreak && !isVoicePlaying
+      && Math.abs(targetX - springCurX) < 0.03
+      && Math.abs(targetY - springCurY) < 0.03
+      && Math.abs(targetRot - springCurRot) < 0.015
+      && thinkNodDeg === 0 && thinkNodY === 0
+      && prosodyTargetY === 0 && prosodyTargetRot === 0;
+
+    if (settled) {
+      springCurX = targetX; springCurY = targetY; springCurRot = targetRot;
+      if (motionEl) {
+        motionEl.style.transform = `translate3d(${springCurX.toFixed(2)}px, ${springCurY.toFixed(2)}px, 0px) rotate(${springCurRot.toFixed(2)}deg)`;
+      }
+      motionRaf = null;
+      return;
+    }
+    motionRaf = requestAnimationFrame(motionSpringTick);
   }
 
-  function ensureThinkingMotionLoop() {
-    if (rigState.pose !== 'thinking' || deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) return;
-    if (!thinkMotionRaf) thinkMotionRaf = requestAnimationFrame(thinkingMotionTick);
+  function ensureMotionSpringLoop() {
+    if (deleteFxRunning || reduceMotion || document.hidden || state.ecoMode) return;
+    if (!motionRaf) motionRaf = requestAnimationFrame(motionSpringTick);
   }
+  const ensureThinkingMotionLoop = ensureMotionSpringLoop;
 
   function shiftThinkingGaze(targetEyes, blinkMs = 48) {
     if (rigState.pose !== 'thinking' || deleteFxRunning) return;
@@ -378,6 +457,27 @@
             }, holdMs));
           }
         }
+      } else if (
+        rigState.pose === 'break'
+        && !deleteFxRunning && !isLoginGateOpen() && !document.hidden
+        && !isVoicePlaying && !isTyping && !state.ecoMode && rigState.eyes === 'open'
+      ) {
+        // Living Coffee Break idle beat: warm closed eye-smile savoring a quiet lab break
+        if (Math.random() < 0.44) {
+          clearBlinkTimers();
+          const holdMs = 820 + Math.floor(Math.random() * 380);
+          setRigEyes('half');
+          triggerThinkNod(0.45, 0.9);
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('closed');
+          }, 50));
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('half');
+          }, 50 + holdMs));
+          blinkTimers.push(setTimeout(() => {
+            if (rigState.pose === 'break' && !isVoicePlaying) setRigEyes('open');
+          }, 102 + holdMs));
+        }
       }
       scheduleThinkingLifeCycle();
     }, 3400 + Math.random() * 2400);
@@ -387,17 +487,15 @@
   function updateProsodyMotion(emaRms, nowTs) {
     if (!motionEl || reduceMotion || deleteFxRunning) return;
     const amp = Math.min(1.0, emaRms * 6.5);
-    const sway = Math.sin(nowTs * 0.0042) * 0.55 * amp;
-    const nodY = amp * 1.45;
-    motionEl.style.transform = `translate3d(0px, ${nodY.toFixed(2)}px, 0px) rotate(${sway.toFixed(2)}deg)`;
+    prosodyTargetRot = Math.sin(nowTs * 0.0042) * 0.55 * amp;
+    prosodyTargetY = amp * 1.45;
+    ensureMotionSpringLoop();
   }
   function resetProsodyMotion() {
+    prosodyTargetY = 0;
+    prosodyTargetRot = 0;
     if (motionEl && !deleteFxRunning) {
-      if (rigState.pose === 'thinking') {
-        ensureThinkingMotionLoop();
-      } else {
-        motionEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
-      }
+      ensureMotionSpringLoop();
     }
   }
   const stageWrap = document.getElementById('stageWrap');
@@ -458,19 +556,11 @@
         }, 160);
       }
     }
-    if (p === 'thinking') {
-      ensureThinkingMotionLoop();
-      if (prev !== 'thinking') triggerThinkNod(-0.65, 1.4);
-    } else if (prev === 'thinking') {
-      stopThinkingMotionLoop(!isVoicePlaying);
-    }
-    const hintEl = document.getElementById('stageHint');
-    if (hintEl) {
-      hintEl.textContent = p === 'thinking'
-        ? 'Chạm cằm / mặt để suy luận [T]'
-        : (p === 'break'
-          ? 'Chạm ly cà phê để thư giãn cùng Kurisu'
-          : (state.workMode ? 'Chế độ làm việc nghiêm túc' : 'Chạm đầu / mặt / cà vạt / logo'));
+    if (p === 'thinking' || p === 'break') {
+      ensureMotionSpringLoop();
+      if (prev !== p) triggerThinkNod(p === 'thinking' ? -0.65 : 0.45, p === 'thinking' ? 1.4 : 0.9);
+    } else if (prev === 'thinking' || prev === 'break') {
+      ensureMotionSpringLoop();
     }
     syncStatusPill();
   }
@@ -486,8 +576,8 @@
     }
   }
 
-  // Blink-hidden facial-muscle transition across BOTH Front and Thinking poses (eyebrows never snap visibly mid-stare!)
-  const OPEN_EYE_KEYS = new Set(['open', 'happy', 'angry', 'sad', 'surprised', 'shy', 'forward', 'smileOpen']);
+  // Blink-hidden facial-muscle transition across ALL poses (front, crossed, thinking — eyebrows never snap visibly!)
+  const OPEN_EYE_KEYS = new Set(['open', 'happy', 'angry', 'sad', 'surprised', 'shy', 'forward', 'smileOpen', 'stern', 'lookL', 'lookR']);
   function transitionEyesNatural(targetPose, targetEyes, immediate = false) {
     const prevPose = rigState.pose;
     const prevEyes = rigState.eyes;
@@ -498,6 +588,13 @@
       || !OPEN_EYE_KEYS.has(prevEyes) || !OPEN_EYE_KEYS.has(nextEyes)
     ) {
       setRigEyes(nextEyes);
+      return;
+    }
+    if (targetPose === 'crossed' && eyeLayers.crossed.half) {
+      setRigEyes('half');
+      blinkTimers.push(setTimeout(() => {
+        if (rigState.pose === 'crossed' && !deleteFxRunning) setRigEyes(nextEyes);
+      }, 46));
       return;
     }
     if (targetPose === 'front' && eyeLayers.front.half) {
@@ -586,8 +683,63 @@
     });
   }
 
+  // Emotion-Coupled Breathing Tempo & Depth + Pointer Micro-Saccade Gaze
+  let moodSetAt = Date.now();
+  let lastGazeTarget = 'open';
+  let gazeDebounceTimer = null;
+
+  function applyEmotionBreathing(mood) {
+    const m = String(mood || 'normal');
+    let dur = '4.0s';
+    let amp = '-1.6px';
+    if (m === 'angry' || m === 'stern' || m === 'surprised' || m === 'tsundere') {
+      dur = '2.9s'; amp = '-1.9px';
+    } else if (m === 'thinking' || m === 'thinking_insight') {
+      dur = '4.6s'; amp = '-1.45px';
+    } else if (m === 'break_rest' || m === 'sad' || m === 'pensive') {
+      dur = '5.2s'; amp = '-1.3px';
+    }
+    document.body.style.setProperty('--breath-dur', dur);
+    document.body.style.setProperty('--breath-amp', amp);
+  }
+
+  function setPointerGaze(nx) {
+    if (
+      rigState.pose !== 'front' || state.workMode || state.mood !== 'normal'
+      || isVoicePlaying || isTyping || deleteFxRunning || isLoginGateOpen() || state.ecoMode
+    ) return;
+    if (rigState.eyes !== 'open' && rigState.eyes !== 'lookL' && rigState.eyes !== 'lookR') return;
+    let nextGaze = lastGazeTarget;
+    if (nx < -0.36) nextGaze = 'lookL';
+    else if (nx > 0.36) nextGaze = 'lookR';
+    else if (Math.abs(nx) < 0.24) nextGaze = 'open';
+    if (nextGaze === rigState.eyes) return;
+    lastGazeTarget = nextGaze;
+    if (gazeDebounceTimer) clearTimeout(gazeDebounceTimer);
+    gazeDebounceTimer = setTimeout(() => {
+      gazeDebounceTimer = null;
+      if (
+        rigState.pose === 'front' && !state.workMode && state.mood === 'normal'
+        && !isVoicePlaying && !isTyping && !deleteFxRunning
+        && (rigState.eyes === 'open' || rigState.eyes === 'lookL' || rigState.eyes === 'lookR')
+      ) {
+        setRigEyes(nextGaze);
+      }
+    }, 85);
+  }
+
+  function resetPointerGaze() {
+    lastGazeTarget = 'open';
+    if (gazeDebounceTimer) { clearTimeout(gazeDebounceTimer); gazeDebounceTimer = null; }
+    if (rigState.pose === 'front' && !isVoicePlaying && !isTyping && (rigState.eyes === 'lookL' || rigState.eyes === 'lookR')) {
+      setRigEyes('open');
+    }
+  }
+
   function renderMoodBase(mood, immediate = false) {
     const spec = rigSpecForMood(mood);
+    moodSetAt = Date.now();
+    applyEmotionBreathing(mood);
     rigState.mouthLevel = 0;
     if (rigEl) {
       rigEl.dataset.mouthLevel = '0';
@@ -605,6 +757,40 @@
     triggerThinking: () => enterOrCycleThinking(null),
     setWorkMode: (on) => { state.workMode = Boolean(on); applyWorkModeUI(); },
     setQuietFocus: (on) => { state.quietFocus = Boolean(on); updateSettingsControlsUI(); },
+    setAutoLogin: (on) => {
+      state.autoLogin = Boolean(on);
+      try { localStorage.setItem('amadeus_auto_login', state.autoLogin ? '1' : '0'); } catch (_e) {}
+      updateSettingsControlsUI();
+    },
+    setAmbience: (mode) => {
+      if (mode === 'off' || mode === 'lab' || mode === 'rain') {
+        state.ambienceMode = mode;
+        updateSettingsControlsUI();
+        syncAmbienceState();
+        if (typeof drawMatrix === 'function') drawMatrix();
+      }
+    },
+    setCallFilter: (on) => { state.callFilterEnabled = Boolean(on); updateSettingsControlsUI(); },
+    setNightSoftVolume: (on) => { state.nightSoftVolume = Boolean(on); updateSettingsControlsUI(); },
+    setGaze: (dir) => {
+      if (rigState.pose === 'front') setRigEyes(dir === 'left' ? 'lookL' : (dir === 'right' ? 'lookR' : 'open'));
+    },
+    getPollIntervalMs: () => computePollIntervalMs(),
+    getDailyReportMarkdown: () => (typeof buildDailyLabReportMarkdown === 'function' ? buildDailyLabReportMarkdown() : ''),
+    getMemoryBackupJson: () => (typeof buildLocalMemoryBackupObj === 'function' ? buildLocalMemoryBackupObj() : null),
+    openCommandPalette: () => (typeof openCmdPalette === 'function' ? openCmdPalette() : null),
+    runCommand: (cmd) => (typeof executeCmdString === 'function' ? executeCmdString(cmd) : null),
+    openMemoryQuiz: () => (typeof openMemoryQuiz === 'function' ? openMemoryQuiz() : null),
+    answerQuiz: (idx) => (typeof answerMemoryQuiz === 'function' ? answerMemoryQuiz(idx) : null),
+    scheduleDmailLocal: (txt, delaySec = 900) => (typeof scheduleDmail === 'function' ? scheduleDmail(txt, delaySec) : null),
+    triggerDmailArrival: (txt) => (typeof deliverDmailObj === 'function' ? deliverDmailObj({ id: 'demo', text: txt || 'El Psy Kongroo' }) : null),
+    getWorldlineHistory: () => (state.worldlineHistory || []),
+    pushWorldlinePoint: (wl, ev, label) => pushLocalWorldlinePoint(wl, ev, label),
+    acceptCallAndShowActive: () => {
+      openIncomingCallUI('Hoàn thành nâng cấp v7.4.0', true, false);
+      const b = document.getElementById('btnAcceptCall');
+      if (b) b.click();
+    },
     setSubtitleMode: (mode) => {
       if (mode === 'bi_vi' || mode === 'bi_en' || mode === 'jp_only') {
         state.subtitleMode = mode;
@@ -692,6 +878,14 @@
   }
 
   function syncStatusPill() {
+    if (document.body.classList.contains('call-live')) {
+      setStatusPill('online', 'ON CALL');
+      return;
+    }
+    if (document.body.classList.contains('call-ringing')) {
+      setStatusPill('thinking', 'CALLING');
+      return;
+    }
     if (pomoRunning) {
       const preset = POMO_PRESETS[pomoPresetIdx];
       setStatusPill('working', `${preset.isWork ? 'FOCUS' : 'BREAK'} ${formatPomo(pomoRemain)}`);
@@ -718,14 +912,29 @@
     if (wab) wab.classList.toggle('hidden', !state.workMode);
     const nab = document.getElementById('normalActionBar');
     if (nab) nab.classList.toggle('hidden', state.workMode);
-    const hintEl = document.getElementById('stageHint');
-    if (hintEl) {
-      hintEl.textContent = state.workMode ? 'Chế độ làm việc nghiêm túc' : 'Chạm đầu / mặt / cà vạt / logo';
-    }
     const spk = document.getElementById('vnSpeaker');
-    if (spk) spk.textContent = 'MAKISE KURISU';
+    if (spk && !document.body.classList.contains('call-live')) spk.textContent = 'MAKISE KURISU';
     syncStatusPill();
     if (!isVoicePlaying) renderMoodBase(state.mood);
+  }
+
+  function finishTypewriterNow() {
+    if (!isTyping) return false;
+    if (typeTimer) {
+      clearTimeout(typeTimer);
+      clearInterval(typeTimer);
+      typeTimer = null;
+    }
+    if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
+    isTyping = false;
+    vnText.classList.remove('typing');
+    vnText.textContent = formatDialogueText(state.line, state.voiceKey);
+    if (!isVoicePlaying) {
+      voiceWave.classList.remove('speaking');
+      waveBars.forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
+      finishSpeechNaturally();
+    }
+    return true;
   }
 
   function startSimulatedLipSync(spec, mySpeakSeq) {
@@ -754,25 +963,31 @@
     state.mood = mood || state.mood;
     state.line = text;
     if (voiceKey) state.voiceKey = voiceKey;
-    if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+    if (typeTimer) { clearTimeout(typeTimer); clearInterval(typeTimer); typeTimer = null; }
     if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
     clearAfterSpeechSmile();
 
     isTyping = true;
+    moodSetAt = Date.now();
+    applyEmotionBreathing(state.mood);
+    const prevEyesBeforeSpeak = rigState.eyes;
     const spec = rigSpecForMood(state.mood);
     const speakEyes = speakingEyesForMood(state.mood, spec);
     applyFullRig(spec.pose, speakEyes, spec.mouth, spec.blush);
     updateExprPickerHighlight();
     const displayLine = formatDialogueText(text, voiceKey || state.voiceKey);
     vnText.textContent = '';
+    vnText.classList.add('typing');
 
     const hasDyn = Boolean(dynamicTts && dynamicTts.audioId);
     const shouldTryRealVoice = Boolean(
       allowPlayVoice && (hasDyn || (voiceKey && VOICE_B64[voiceKey]))
       && state.soundEnabled && !state.dndEnabled && effectiveVol() > 0.005
     );
+    // Human reaction micro-beat: let eye expression register 70ms before voice onset when mood shifts!
+    const effVoiceDelay = (voiceDelayMs === 0 && prevEyesBeforeSpeak !== speakEyes && !deleteFxRunning) ? 70 : voiceDelayMs;
     if (shouldTryRealVoice) {
-      playVoiceClip(voiceKey, voiceDelayMs, keepSfx, hasDyn ? dynamicTts : null).then((started) => {
+      playVoiceClip(voiceKey, effVoiceDelay, keepSfx, hasDyn ? dynamicTts : null).then((started) => {
         // If autoplay blocked audio before first gesture, animate visual lip-sync cleanly instead of freezing mouth!
         if (!started && isTyping && mySpeakSeq === speakSeq && !isVoicePlaying) {
           startSimulatedLipSync(spec, mySpeakSeq);
@@ -782,23 +997,32 @@
       startSimulatedLipSync(spec, mySpeakSeq);
     }
 
+    // Adaptive punctuation-aware Visual Novel typewriter cadence (crisp pacing + subtle Japanese pause beats)
+    const baseMs = Math.max(13, Math.min(22, Math.round(2150 / Math.max(40, displayLine.length))));
     let i = 0;
-    typeTimer = setInterval(() => {
-      if (mySpeakSeq !== speakSeq) { clearInterval(typeTimer); typeTimer = null; return; }
+    function typeNextChar() {
+      if (mySpeakSeq !== speakSeq) { typeTimer = null; return; }
       i += 1;
       vnText.textContent = displayLine.slice(0, i);
       if (i >= displayLine.length) {
-        clearInterval(typeTimer);
         typeTimer = null;
         if (simLipTimer) { clearInterval(simLipTimer); simLipTimer = null; }
         isTyping = false;
+        vnText.classList.remove('typing');
         if (!isVoicePlaying) {
           voiceWave.classList.remove('speaking');
           waveBars.forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
           finishSpeechNaturally();
         }
+        return;
       }
-    }, 18);
+      const ch = displayLine[i - 1];
+      let pause = 0;
+      if (ch === '。' || ch === '！' || ch === '？' || ch === '…') pause = 85;
+      else if (ch === '、' || ch === '—') pause = 42;
+      typeTimer = setTimeout(typeNextChar, baseMs + pause);
+    }
+    typeTimer = setTimeout(typeNextChar, baseMs);
   }
 
   // Expression-Aware Living 3-Stage Eye Blink (3-6s random cadence, natural ~16% double-blink, gentle beam-blink in Happy & Relaxed-Brow Smile blink in Thinking Insight!)
@@ -874,24 +1098,43 @@
     }
   }
 
+  const INTENSE_DECAY_MOODS = new Set(['angry', 'stern', 'surprised', 'shy', 'sad', 'tsundere', 'blush']);
+
   function scheduleBlink() {
     setTimeout(() => {
       if (deleteFxRunning) { scheduleBlink(); return; }
       runEyeBlinkCycle();
-      // Subtle living presence when idle:
-      // - Normal Mode (>20s): occasional warm glance
-      // - Work Mode (>18s in Arms-Crossed): naturally lift hand to chin into quiet deep Thinking Pose!
-      const idleSec = (Date.now() - lastUserActivityAt) / 1000;
+      // Subtle living presence & Natural Emotional Decay when idle:
+      const nowMs = Date.now();
+      const idleSec = (nowMs - lastUserActivityAt) / 1000;
+      const moodAgeSec = (nowMs - moodSetAt) / 1000;
       if (!document.hidden && !isLoginGateOpen() && !state.systemPurged && !isVoicePlaying && !isTyping) {
-        if (!state.workMode && idleSec > 20 && rigState.pose === 'front' && rigState.eyes === 'open' && Math.random() < 0.22) {
-          setRigEyes('happy');
-          setRigMouth('smile');
-          blinkTimers.push(setTimeout(() => {
-            if (!isVoicePlaying && !isTyping && rigState.pose === 'front' && state.mood === 'normal') {
-              setRigEyes('open');
-              setRigMouth('neutral');
-            }
-          }, 1200));
+        if (INTENSE_DECAY_MOODS.has(state.mood) && moodAgeSec >= 28 && idleSec >= 22) {
+          // Softly cool down intense emotion back to natural calm baseline via blink-hidden transition
+          const calmMood = state.workMode ? 'focused' : 'normal';
+          state.mood = calmMood;
+          renderMoodBase(calmMood);
+        } else if (!state.workMode && rigState.pose === 'front' && state.mood === 'normal' && (rigState.eyes === 'open' || rigState.eyes === 'lookL' || rigState.eyes === 'lookR')) {
+          const r = Math.random();
+          if (idleSec > 12 && r < 0.28 && rigState.eyes === 'open' && !state.ecoMode) {
+            // Natural idle Micro-Saccade: brief left/right glance (1.1-2.0s) then return to center
+            const glanceDir = Math.random() < 0.5 ? 'lookL' : 'lookR';
+            setRigEyes(glanceDir);
+            blinkTimers.push(setTimeout(() => {
+              if (!isVoicePlaying && !isTyping && rigState.pose === 'front' && rigState.eyes === glanceDir) {
+                setRigEyes('open');
+              }
+            }, 1100 + Math.floor(Math.random() * 900)));
+          } else if (idleSec > 20 && r >= 0.28 && r < 0.46) {
+            transitionEyesNatural('front', 'happy');
+            setRigMouth('smile');
+            blinkTimers.push(setTimeout(() => {
+              if (!isVoicePlaying && !isTyping && rigState.pose === 'front' && state.mood === 'normal') {
+                transitionEyesNatural('front', 'open');
+                setRigMouth('neutral');
+              }
+            }, 1250));
+          }
         } else if (state.workMode && idleSec > 18 && rigState.pose === 'crossed' && state.mood === 'focused' && Math.random() < 0.35) {
           state.mood = 'thinking';
           renderMoodBase('thinking');
@@ -903,14 +1146,33 @@
   scheduleBlink();
 
   function renderNixie(val) {
+    const wlStr = String(val || '1.048596');
     const bar = document.getElementById('nixieBar');
     bar.innerHTML = '';
-    for (const ch of String(val)) {
+    for (const ch of wlStr) {
       const span = document.createElement('span');
       span.className = 'nixie-tube';
       span.textContent = ch;
       bar.appendChild(span);
     }
+    document.body.classList.toggle('beta-drift', wlStr.startsWith('1.130'));
+  }
+
+  function triggerSteinsGateSweep() {
+    if (reduceMotion || state.ecoMode) return;
+    const sw = document.getElementById('sgSweep');
+    if (!sw) return;
+    sw.classList.remove('active');
+    void sw.offsetWidth;
+    sw.classList.add('active');
+  }
+
+  function pushLocalWorldlinePoint(wl, ev, label) {
+    const pts = Array.isArray(state.worldlineHistory) ? state.worldlineHistory : [];
+    const nowS = Date.now() / 1000;
+    pts.push({ t: nowS, wl: String(wl || '1.048596'), ev: String(ev || 'SHIFT'), label: String(label || wl) });
+    state.worldlineHistory = pts.slice(-14);
+    if (typeof renderWorldlineTimeline === 'function') renderWorldlineTimeline();
   }
 
   function formatTimeHHMM(ts) {
@@ -965,6 +1227,28 @@
     if (btnDnd) { btnDnd.textContent = state.dndEnabled ? 'DND: ON' : 'DND: OFF'; btnDnd.classList.toggle('dnd-on', !!state.dndEnabled); }
     const btnEco = document.getElementById('btnEco');
     if (btnEco) { btnEco.textContent = state.ecoMode ? 'Eco: ON' : 'Eco: OFF'; btnEco.classList.toggle('on', !!state.ecoMode); }
+    document.body.classList.toggle('eco-mode', !!state.ecoMode);
+    const btnAmb = document.getElementById('btnAmbience');
+    if (btnAmb) {
+      const aLbl = state.ambienceMode === 'lab' ? 'Amb: Lab' : (state.ambienceMode === 'rain' ? 'Amb: Mưa' : 'Amb: OFF');
+      btnAmb.textContent = aLbl;
+      btnAmb.classList.toggle('on', state.ambienceMode !== 'off');
+    }
+    const btnCallFx = document.getElementById('btnCallFilter');
+    if (btnCallFx) {
+      btnCallFx.textContent = state.callFilterEnabled ? 'CallFX: ON' : 'CallFX: OFF';
+      btnCallFx.classList.toggle('on', !!state.callFilterEnabled);
+    }
+    const btnNight = document.getElementById('btnNightVol');
+    if (btnNight) {
+      btnNight.textContent = state.nightSoftVolume ? 'Night: ON' : 'Night: OFF';
+      btnNight.classList.toggle('on', !!state.nightSoftVolume);
+    }
+    const btnAutoLog = document.getElementById('btnAutoLogin');
+    if (btnAutoLog) {
+      btnAutoLog.textContent = state.autoLogin ? 'AutoLogin: ON' : 'AutoLogin: OFF';
+      btnAutoLog.classList.toggle('on', !!state.autoLogin);
+    }
     const btnTts = document.getElementById('btnTtsToggle');
     if (btnTts) {
       const on = state.ttsEnabled !== false;
@@ -990,6 +1274,9 @@
       btnGame.textContent = gm ? 'Game: ON' : 'Game: OFF';
       btnGame.classList.toggle('dnd-on', gm);
     }
+    if (typeof renderQuickPrompts === 'function') renderQuickPrompts();
+    if (typeof renderWorldlineTimeline === 'function') renderWorldlineTimeline();
+    if (typeof updateDmailBadgeUI === 'function') updateDmailBadgeUI();
     volSlider.value = String(Math.round(effectiveVol() * 100));
     if (sfxSlider) sfxSlider.value = String(Math.round(effectiveSfxVol() * 100));
     const ds = state.dailyStats || {};
@@ -1043,6 +1330,7 @@
         clearInterval(autoNixieTimer);
         autoNixieTimer = null;
         renderNixie(wl);
+        if (wl === '1.048596') triggerSteinsGateSweep();
       }
     }, 42);
   }
@@ -1050,20 +1338,24 @@
   function openIncomingCallUI(reasonText = '', isAutonomous = false, playChime = true) {
     closeDrawers();
     stopVoice(false);
+    if (typeof resetCallOverlayToRinging === 'function') resetCallOverlayToRinging();
     const titleEl = document.getElementById('callTitle');
     const subEl = document.getElementById('callSub');
     const badgeEl = document.getElementById('callReasonBadge');
-    titleEl.textContent = isAutonomous ? 'TASK COMPLETE // AMADEUS CALL' : 'INCOMING CALL // AMADEUS';
-    subEl.textContent = isAutonomous
-      ? 'Makise Kurisu [Lab Mem 004] đang gọi báo hoàn tất...'
-      : 'Makise Kurisu [Lab Mem 004] đang gọi...';
-    if (reasonText) {
-      badgeEl.textContent = reasonText;
+    const sigEl = document.getElementById('callRingSig');
+    if (titleEl) titleEl.textContent = isAutonomous ? 'TASK COMPLETE // NODE-004' : 'INCOMING LINK // NODE-004';
+    if (subEl) subEl.textContent = 'Makise Kurisu';
+    if (badgeEl) {
+      badgeEl.textContent = reasonText || (isAutonomous ? 'Hoàn thành công việc quan trọng' : 'Amadeus System [Lab Mem 004]');
       badgeEl.classList.remove('hidden');
-    } else {
-      badgeEl.classList.add('hidden');
     }
+    if (sigEl) {
+      sigEl.textContent = `${state.callFilterEnabled ? 'CALL FX' : 'HI-FI'} · ${state.worldline || '1.048596'}`;
+    }
+    document.body.classList.remove('call-live');
+    document.body.classList.add('call-ringing');
     callOverlay.classList.remove('hidden');
+    syncStatusPill();
     // Guard chime strictly against mute, DND, 0% SFX volume, and avoid double-ringing if macOS Hook already chimed
     const shouldChime = Boolean(
       playChime && state.soundEnabled && !state.dndEnabled
@@ -1205,6 +1497,29 @@
   }
 
   let pendingForcePoll = false;
+  let adaptivePollTimer = null;
+
+  function computePollIntervalMs() {
+    const idleSec = (Date.now() - lastUserActivityAt) / 1000;
+    const st = String(state.agentStatus || '').toLowerCase();
+    const busyAgent = (st === 'thinking' || st === 'working' || st === 'error');
+    const callActive = Boolean(callOverlay && !callOverlay.classList.contains('hidden'));
+    if (busyAgent || pomoRunning || callActive || isVoicePlaying || idleSec < 60) {
+      return 1600;
+    }
+    return 4000;
+  }
+
+  function scheduleNextPoll(delayOverride = null) {
+    if (adaptivePollTimer) { clearTimeout(adaptivePollTimer); adaptivePollTimer = null; }
+    const ms = (delayOverride !== null) ? delayOverride : computePollIntervalMs();
+    adaptivePollTimer = setTimeout(async () => {
+      adaptivePollTimer = null;
+      await pollServerState(false);
+      scheduleNextPoll();
+    }, ms);
+  }
+
   async function pollServerState(forceFocus = false) {
     if (!hostReady || !hostCaps.serverTools || !isTrulyVisibleView()) return;
     if (pollBusy) {
@@ -1225,5 +1540,10 @@
       pollServerState(true);
     }
   }
-  setInterval(() => pollServerState(false), 1600);
+  scheduleNextPoll(1600);
+  window.addEventListener('focus', () => { lastUserActivityAt = Date.now(); scheduleNextPoll(250); });
+  window.addEventListener('pointerdown', () => {
+    const wasIdle = (Date.now() - lastUserActivityAt) > 60000;
+    if (wasIdle) scheduleNextPoll(300);
+  }, { passive: true });
 

@@ -1,4 +1,4 @@
-﻿# PowerShell installer for Amadeus Kurisu — Steins;Gate 0 (v7.2.0) on Windows
+﻿# PowerShell installer for Amadeus Kurisu — Steins;Gate 0 (v7.4.0) on Windows
 $ErrorActionPreference = "Stop"
 
 $RepoDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -99,7 +99,7 @@ if (Test-Path $HooksPath) {
     [System.IO.File]::WriteAllText($HooksPath, $hooksJson + "`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 
-Write-Host "Installed Amadeus Kurisu plugin v7.2.0 to: $TargetDir" -ForegroundColor Green
+Write-Host "Installed Amadeus Kurisu plugin v7.4.0 to: $TargetDir" -ForegroundColor Green
 Write-Host "Resolved Python 3.9+ executable: $PythonExe" -ForegroundColor Cyan
 Write-Host "Next steps in Antigravity:"
 Write-Host "  1. Open Settings > Appearance > Preset and apply theme 'Amadeus Kurisu'."

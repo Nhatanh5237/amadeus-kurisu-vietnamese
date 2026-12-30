@@ -1,4 +1,4 @@
-﻿# PowerShell uninstaller for Amadeus Kurisu — Steins;Gate 0 (v7.2.0) on Windows
+﻿# PowerShell uninstaller for Amadeus Kurisu — Steins;Gate 0 (v7.4.0) on Windows
 param(
     [switch]$KeepData
 )
