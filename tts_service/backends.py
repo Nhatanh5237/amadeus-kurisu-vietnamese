@@ -461,7 +461,7 @@ class LocalQwen3Backend(BaseTTSBackend):
         model_lang = "Auto" if lang == "Vietnamese" else lang
 
         self._ensure_loaded()
-        max_new_tokens = min(512, 80 + 4 * len(text))
+        max_new_tokens = min(480, 48 + 3 * len(text))
         with self._gpu_lock:
             self._synthesizing = True
             try:

@@ -613,6 +613,7 @@ def default_state() -> dict:
         "ttsAudioId": "",
         "ttsMime": "",
         "ttsText": "",
+        "ttsPendingUntil": 0.0,
         "autoLogin": False,
         "ambienceMode": "off",
         "callFilterEnabled": True,
@@ -996,6 +997,21 @@ def build_tools_list() -> list:
                 "ui": {"visibility": ["app"]}
             },
         },
+        {
+            "name": "amadeus_check_update",
+            "title": "Check Amadeus GitHub Updates",
+            "description": "Fast zero-shell check comparing installed Amadeus version and local main commit against upstream GitHub releases/main (~0.5-1.5s, uses 5m cache unless force=true).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "force": {
+                        "type": "boolean",
+                        "description": "Set true to bypass the 5-minute cache and query GitHub API directly.",
+                    },
+                },
+                "additionalProperties": False,
+            },
+        },
     ]
 
 
@@ -1008,6 +1024,56 @@ def handle_tool_call(
     args = args if isinstance(args, dict) else {}
     data_dir = state_path.parent
     now = time.time()
+
+    if name == "amadeus_check_update":
+        force_chk = bool(args.get("force", False))
+        root = plugin_root or pathlib.Path(__file__).resolve().parent.parent
+        local_ver = SERVER_INFO.get("version", "")
+        try:
+            pj = json.loads((root / "plugin.json").read_text(encoding="utf-8"))
+            if pj.get("version"):
+                local_ver = str(pj["version"]).strip()
+        except Exception:
+            pass
+        cur_st = load_state(state_path)
+        last_chk = float(cur_st.get("lastUpdateCheckAt") or 0.0)
+        cached_tag = str(cur_st.get("latestUpstreamVersion") or "")
+        cached_sha = str(cur_st.get("latestUpstreamSha") or "")
+        if (not force_chk) and last_chk > 0 and (now - last_chk) < 300.0 and (cached_tag or cached_sha):
+            res = {
+                "ok": True,
+                "cached": True,
+                "localVer": local_ver,
+                "remoteTag": cached_tag,
+                "remoteSha": cached_sha,
+                "hasUpdate": bool(cached_tag and cached_tag.lstrip("v") != local_ver.lstrip("v")),
+            }
+        else:
+            hook_py = root / "hooks" / "amadeus-hook.py"
+            res = {"ok": False, "error": "hook module missing"}
+            if hook_py.is_file():
+                try:
+                    import importlib.util
+                    spec = importlib.util.spec_from_file_location("_amadeus_hook_upd", str(hook_py))
+                    if spec and spec.loader:
+                        mod = importlib.util.module_from_spec(spec)
+                        spec.loader.exec_module(mod)
+                        res = mod.run_github_update_check(str(root), data_dir, force=False)
+                        res["cached"] = False
+                except Exception as exc:
+                    res = {"ok": False, "error": str(exc)}
+        up_to_date = bool(res.get("ok")) and not bool(res.get("hasUpdate"))
+        res["upToDate"] = up_to_date
+        if not res.get("ok"):
+            txt = f"Update check failed: {res.get('error') or res.get('reason') or 'unreachable'}"
+        elif up_to_date:
+            txt = f"Up to date: installed v{res.get('localVer')} == upstream {res.get('remoteTag')} ({res.get('remoteSha')})"
+        else:
+            txt = f"Update available: installed v{res.get('localVer')} -> upstream {res.get('remoteTag')} ({res.get('remoteSha')})"
+        return {
+            "content": [{"type": "text", "text": txt}],
+            "structuredContent": res,
+        }
 
     if name in ("open_amadeus", "amadeus_react"):
         global _TTS_SEQ, _BG_TTS_THREADS
@@ -1121,6 +1187,7 @@ def handle_tool_call(
                 state["ttsAudioId"] = tts_id
                 state["ttsMime"] = tts_mime
                 state["ttsText"] = spoken_text
+                state["ttsPendingUntil"] = 0.0
                 if isinstance(voice, str) and voice in VALID_VOICES and voice:
                     state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
@@ -1134,6 +1201,7 @@ def handle_tool_call(
                 # Immediately show mood + subtitle and return to LLM in <10ms; background thread will trigger voiceNonce!
                 stop_prior_afplay(data_dir)
                 state["lastAgentVoiceAt"] = now
+                state["ttsPendingUntil"] = now + 25.0
                 tm = state.get("taskMetrics")
                 if isinstance(tm, dict):
                     tm["agentSpokeInTurn"] = True
@@ -1143,6 +1211,7 @@ def handle_tool_call(
                 state["ttsAudioId"] = ""
                 state["ttsMime"] = ""
                 state["ttsText"] = ""
+                state["ttsPendingUntil"] = 0.0
                 state["voiceKey"] = voice
                 state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
                 state["lastVoiceAt"] = now
@@ -1182,11 +1251,14 @@ def handle_tool_call(
                     st = load_state(state_path)
                     if st.get("systemPurged"):
                         return
+                    st["ttsPendingUntil"] = 0.0
                     # Never talk over an active Incoming Call or a newer user/agent voice that already fired
                     inc = st.get("incomingCall")
                     if isinstance(inc, dict) and inc.get("active"):
+                        save_state(state_path, st)
                         return
                     if int(st.get("voiceNonce") or 0) > spawn_voice_nonce:
+                        save_state(state_path, st)
                         return
                     if res is not None:
                         aid, mime = res
@@ -1211,6 +1283,8 @@ def handle_tool_call(
                         st["lastAgentVoiceAt"] = done_now
                         st["lastEvent"] = "AgentReact"
                         st["updatedAt"] = done_now
+                        save_state(state_path, st)
+                    else:
                         save_state(state_path, st)
 
             _BG_TTS_THREADS = [t for t in _BG_TTS_THREADS if t.is_alive()]

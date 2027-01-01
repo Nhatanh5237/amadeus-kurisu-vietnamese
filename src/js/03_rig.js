@@ -39,6 +39,7 @@
     ttsAudioId: '',
     ttsMime: '',
     ttsText: '',
+    ttsPendingUntil: 0,
     autoLogin: (function () {
       try { return localStorage.getItem('amadeus_auto_login') === '1'; } catch (_e) { return false; }
     })(),
@@ -1494,12 +1495,19 @@
     } else if (!isVoicePlaying && !isVoiceLoading) {
       renderMoodBase(state.mood);
     }
+    if (Number(state.ttsPendingUntil || 0) > (Date.now() / 1000) && !isVoicePlaying) {
+      scheduleNextPoll(350);
+    }
   }
 
   let pendingForcePoll = false;
   let adaptivePollTimer = null;
 
   function computePollIntervalMs() {
+    const nowSec = Date.now() / 1000;
+    if (Number(state.ttsPendingUntil || 0) > nowSec && !isVoicePlaying) {
+      return 350; // Turbo-poll while async TTS is synthesizing -> cuts 1.2s-3.6s dead wait
+    }
     const idleSec = (Date.now() - lastUserActivityAt) / 1000;
     const st = String(state.agentStatus || '').toLowerCase();
     const busyAgent = (st === 'thinking' || st === 'working' || st === 'error');
