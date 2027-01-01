@@ -1387,7 +1387,6 @@
 
     if (!hasInitialSync) {
       hasInitialSync = true;
-      lastPlayedVoiceNonce = incomingNonce;
       Object.assign(state, sc);
       if (typeof sc.workMode === 'boolean') state.workMode = sc.workMode;
       if (typeof sc.autoCallEnabled === 'boolean') state.autoCallEnabled = sc.autoCallEnabled;
@@ -1397,18 +1396,49 @@
       renderLog(state.log);
       if (state.line) vnText.textContent = formatDialogueText(state.line, state.voiceKey);
       if (state.systemPurged) {
+        lastPlayedVoiceNonce = incomingNonce;
         hideLoginScreen(true);
         showStandbyScreen(false);
         return;
       }
-      if (isLoginGateOpen()) return;
+      if (typeof sc.autoLogin === 'boolean') {
+        try { localStorage.setItem('amadeus_auto_login', sc.autoLogin ? '1' : '0'); } catch (_e) {}
+        if (sc.autoLogin && isLoginGateOpen()) {
+          isLoggedIn = true;
+          hideLoginScreen(true);
+          renderMoodBase(state.mood);
+          setTimeout(() => { if (typeof checkDueDmails === 'function') checkDueDmails(true); }, 2200);
+        }
+      }
+      if (isLoginGateOpen()) {
+        lastPlayedVoiceNonce = incomingNonce;
+        return;
+      }
       // If a fresh important-task call just triggered within the last 45s before pane opened, ring only if server granted call lease!
       if (state.autoCallEnabled && incomingCallObj && incomingCallObj.active && callAgeSec < 45) {
+        lastPlayedVoiceNonce = incomingNonce;
         lastHandledCallNonce = incomingCallNonce;
         const allowInitRing = isTrulyVisibleView() && (!isEmbedded || sc._canRingCall === true);
         openIncomingCallUI(incomingCallObj.reason || 'Hoàn thành công việc quan trọng', true, allowInitRing);
       } else {
         lastHandledCallNonce = incomingCallNonce;
+        const openedWithFreshSpeech = Boolean(
+          fromToolResult
+          && (sc.lastEvent === 'Open' || sc.lastEvent === 'AgentReact')
+          && (sc.voiceKey || sc.ttsAudioId)
+          && Number(state.ttsPendingUntil || 0) <= (Date.now() / 1000)
+        );
+        if (openedWithFreshSpeech && incomingNonce > 0) {
+          lastPlayedVoiceNonce = incomingNonce - 1;
+          if (isEmbedded && hostCaps.serverTools) {
+            pollServerState(true);
+          }
+        } else {
+          lastPlayedVoiceNonce = incomingNonce;
+        }
+      }
+      if (Number(state.ttsPendingUntil || 0) > (Date.now() / 1000) && !isVoicePlaying) {
+        scheduleNextPoll(350);
       }
       return;
     }

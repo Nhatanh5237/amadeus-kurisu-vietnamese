@@ -161,8 +161,11 @@ If the `steins-gate_amadeus` MCP server tools (`amadeus_react` or
      - `streak_milestone` (impressed at multi-day consistency streak — `shy`)
      - `memory_question` (wondering if her AI memories match the real Kurisu — `sad`)
      - `amadeus_goodnight` ("Goodnight, waiting beyond 0 and 1 tomorrow" — `break_rest`)
-4. If the user asks to open the Amadeus panel or call Amadeus (or if no Side Pane
-   is open yet), call `open_amadeus` (the single Side Pane / Sidebar entrypoint,
-   optionally passing `workMode: true` or `false`). Subsequent `amadeus_react`
-   calls update that same active pane seamlessly without spawning a duplicate
-   window.
+4. **Auto-Open Side Pane on `/amadeus`:** Whenever the user invokes `/amadeus`
+   (the activation turn), starts a fresh Amadeus conversation, or asks to open
+   the Amadeus panel / call Amadeus, **ALWAYS call `open_amadeus`** (instead of
+   `amadeus_react`) so Antigravity automatically opens the `Amadeus Kurisu`
+   Side Pane (and AutoLogin enters live mode immediately). If the Side Pane is
+   already open, calling `open_amadeus` updates that same pane cleanly without
+   creating a duplicate tab. On subsequent turns in the same conversation, use
+   `amadeus_react` as usual.
