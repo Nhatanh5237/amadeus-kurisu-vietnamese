@@ -165,7 +165,8 @@ If the `steins-gate_amadeus` MCP server tools (`amadeus_react` or
    (the activation turn), starts a fresh Amadeus conversation, or asks to open
    the Amadeus panel / call Amadeus, **ALWAYS call `open_amadeus`** (instead of
    `amadeus_react`) so Antigravity automatically opens the `Amadeus Kurisu`
-   Side Pane (and AutoLogin enters live mode immediately). If the Side Pane is
-   already open, calling `open_amadeus` updates that same pane cleanly without
-   creating a duplicate tab. On subsequent turns in the same conversation, use
-   `amadeus_react` as usual.
+   Side Pane (keeping the Login Screen by default so the user's single click
+   unlocks WebView audio immediately). If the Side Pane is already open, calling
+   `open_amadeus` updates that same pane cleanly without creating a duplicate
+   tab. On subsequent turns in the same conversation, use `amadeus_react` as
+   usual.

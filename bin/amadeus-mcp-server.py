@@ -629,7 +629,7 @@ def default_state() -> dict:
         "ttsMime": "",
         "ttsText": "",
         "ttsPendingUntil": 0.0,
-        "autoLogin": True,
+        "autoLogin": False,
         "ambienceMode": "off",
         "callFilterEnabled": True,
         "nightSoftVolume": True,
