@@ -580,7 +580,13 @@ def run_github_update_check(
             st["log"] = log[-24:]
 
             inc_call = st.get("incomingCall")
-            call_active = isinstance(inc_call, dict) and bool(inc_call.get("active"))
+            call_active = False
+            if isinstance(inc_call, dict) and bool(inc_call.get("active")):
+                c_at = float(inc_call.get("createdAt") or 0.0)
+                if c_at > 0.0 and (now - c_at) < 90.0:
+                    call_active = True
+                else:
+                    inc_call["active"] = False
             recent_agent_tts = (now - float(st.get("lastAgentVoiceAt") or 0.0)) < AGENT_SPEECH_GUARD_SEC
             if not bool(st.get("systemPurged")) and not call_active and not recent_agent_tts:
                 st["mood"] = "surprised"
@@ -1057,7 +1063,13 @@ def main() -> None:
             # 1) Never talk over an active Incoming Call or recent amadeus_react TTS speech!
             # 2) During Quiet Focus, suppress routine chatter while keeping visual expressions live.
             inc_call = state.get("incomingCall")
-            call_active = isinstance(inc_call, dict) and bool(inc_call.get("active"))
+            call_active = False
+            if isinstance(inc_call, dict) and bool(inc_call.get("active")):
+                c_at = float(inc_call.get("createdAt") or 0.0)
+                if c_at > 0.0 and (now - c_at) < 90.0:
+                    call_active = True
+                else:
+                    inc_call["active"] = False
             recent_agent_tts = (now - float(state.get("lastAgentVoiceAt") or 0.0)) < AGENT_SPEECH_GUARD_SEC
             if voice_to_trigger and (call_active or recent_agent_tts):
                 voice_to_trigger = ""

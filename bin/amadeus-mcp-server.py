@@ -546,6 +546,21 @@ def normalize_purge_code(raw: str) -> str:
     return " ".join(stripped.strip().lower().split())
 
 
+INCOMING_CALL_TTL_SEC = 90.0
+
+
+def is_active_incoming_call(state: dict, now: float, ttl_sec: float = INCOMING_CALL_TTL_SEC) -> bool:
+    """Return True only for a fresh active incoming call; auto-expire stale calls left behind when the pane was closed."""
+    inc = state.get("incomingCall")
+    if not isinstance(inc, dict) or not inc.get("active"):
+        return False
+    created_at = float(inc.get("createdAt") or 0.0)
+    if created_at <= 0.0 or (now - created_at) >= ttl_sec:
+        inc["active"] = False
+        return False
+    return True
+
+
 def append_worldline_point(state: dict, wl: str, ev: str, label: str, now: float) -> None:
     pts = state.get("worldlineHistory")
     if not isinstance(pts, list):
@@ -1181,47 +1196,51 @@ def handle_tool_call(
                     "createdAt": now,
                 }
                 changed = True
-            elif cached_tts is not None:
-                tts_id, tts_mime = cached_tts
-                stop_prior_afplay(data_dir)
-                state["ttsAudioId"] = tts_id
-                state["ttsMime"] = tts_mime
-                state["ttsText"] = spoken_text
-                state["ttsPendingUntil"] = 0.0
-                if isinstance(voice, str) and voice in VALID_VOICES and voice:
+            else:
+                inc_pre = state.get("incomingCall")
+                if isinstance(inc_pre, dict) and inc_pre.get("active") and not is_active_incoming_call(state, now):
+                    changed = True
+                if cached_tts is not None:
+                    tts_id, tts_mime = cached_tts
+                    stop_prior_afplay(data_dir)
+                    state["ttsAudioId"] = tts_id
+                    state["ttsMime"] = tts_mime
+                    state["ttsText"] = spoken_text
+                    state["ttsPendingUntil"] = 0.0
+                    if isinstance(voice, str) and voice in VALID_VOICES and voice:
+                        state["voiceKey"] = voice
+                    state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
+                    state["lastVoiceAt"] = now
+                    state["lastAgentVoiceAt"] = now
+                    tm = state.get("taskMetrics")
+                    if isinstance(tm, dict):
+                        tm["agentSpokeInTurn"] = True
+                    changed = True
+                elif async_tts_pending:
+                    # Immediately show mood + subtitle and return to LLM in <10ms; background thread will trigger voiceNonce!
+                    stop_prior_afplay(data_dir)
+                    state["lastAgentVoiceAt"] = now
+                    state["ttsPendingUntil"] = now + 25.0
+                    tm = state.get("taskMetrics")
+                    if isinstance(tm, dict):
+                        tm["agentSpokeInTurn"] = True
+                    changed = True
+                elif isinstance(voice, str) and voice in VALID_VOICES and voice:
+                    stop_prior_afplay(data_dir)
+                    state["ttsAudioId"] = ""
+                    state["ttsMime"] = ""
+                    state["ttsText"] = ""
+                    state["ttsPendingUntil"] = 0.0
                     state["voiceKey"] = voice
-                state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
-                state["lastVoiceAt"] = now
-                state["lastAgentVoiceAt"] = now
-                tm = state.get("taskMetrics")
-                if isinstance(tm, dict):
-                    tm["agentSpokeInTurn"] = True
-                changed = True
-            elif async_tts_pending:
-                # Immediately show mood + subtitle and return to LLM in <10ms; background thread will trigger voiceNonce!
-                stop_prior_afplay(data_dir)
-                state["lastAgentVoiceAt"] = now
-                state["ttsPendingUntil"] = now + 25.0
-                tm = state.get("taskMetrics")
-                if isinstance(tm, dict):
-                    tm["agentSpokeInTurn"] = True
-                changed = True
-            elif isinstance(voice, str) and voice in VALID_VOICES and voice:
-                stop_prior_afplay(data_dir)
-                state["ttsAudioId"] = ""
-                state["ttsMime"] = ""
-                state["ttsText"] = ""
-                state["ttsPendingUntil"] = 0.0
-                state["voiceKey"] = voice
-                state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
-                state["lastVoiceAt"] = now
-                state["lastAgentVoiceAt"] = now
-                tm = state.get("taskMetrics")
-                if isinstance(tm, dict):
-                    tm["agentSpokeInTurn"] = True
-                rv = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
-                state["recentVoices"] = (rv + [voice])[-6:]
-                changed = True
+                    state["voiceNonce"] = int(state.get("voiceNonce") or 0) + 1
+                    state["lastVoiceAt"] = now
+                    state["lastAgentVoiceAt"] = now
+                    tm = state.get("taskMetrics")
+                    if isinstance(tm, dict):
+                        tm["agentSpokeInTurn"] = True
+                    rv = [v for v in state.get("recentVoices", []) if isinstance(v, str)]
+                    state["recentVoices"] = (rv + [voice])[-6:]
+                    changed = True
 
             if changed:
                 state["updatedAt"] = now
@@ -1252,9 +1271,8 @@ def handle_tool_call(
                     if st.get("systemPurged"):
                         return
                     st["ttsPendingUntil"] = 0.0
-                    # Never talk over an active Incoming Call or a newer user/agent voice that already fired
-                    inc = st.get("incomingCall")
-                    if isinstance(inc, dict) and inc.get("active"):
+                    # Never talk over a fresh active Incoming Call or a newer user/agent voice that already fired
+                    if is_active_incoming_call(st, done_now):
                         save_state(state_path, st)
                         return
                     if int(st.get("voiceNonce") or 0) > spawn_voice_nonce:
@@ -1353,6 +1371,9 @@ def handle_tool_call(
                 can_play_voice = False
                 can_ring_call = False
                 dirty = False
+                inc_poll = state.get("incomingCall")
+                if isinstance(inc_poll, dict) and inc_poll.get("active") and not is_active_incoming_call(state, now):
+                    dirty = True
 
                 if client_id and is_active_view:
                     cur_owner = str(state.get("activeClientId") or "")
